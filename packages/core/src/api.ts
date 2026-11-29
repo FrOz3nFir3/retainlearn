@@ -479,18 +479,20 @@ export type PlayerCardView = StadiumQuestion & PlayerCardStats;
 export type PlayerCardsPage = { cards: PlayerCardView[]; total: number; page: number; pages: number; counts: { all: number; fading: number; cost: number[] } };
 
 // POST /api/stadium/matches?tz=…  NewMatch: a match against one of the bots the stadium showed (its level and the
-// seed it was met with), or a path's final exam, dealt here and kept until it's finished. A match of yours still
-// playing is left first (a loss, unless it was relaxed).
+// seed it was met with), or a path's final exam, dealt here and kept: its intro shows what was dealt. A match of yours
+// dealt and never kicked off is dropped (nothing counts); one still playing is left first (a loss, unless relaxed).
 export const NewMatch = z
   .object({
     scope: StadiumScope.optional(),
     exam: ObjectIdHex.optional(),
     level: z.enum(BOT_LEVELS).default("rookie"),
     seed: z.string().regex(BotSeed, "must be a seed"),
-    relaxed: z.boolean().default(false),
   })
-  .refine((m) => Boolean(m.scope) !== Boolean(m.exam), "Choose what to play on, or a path's exam.")
-  .refine((m) => !(m.exam && m.relaxed), "A final exam is always timed.");
+  .refine((m) => Boolean(m.scope) !== Boolean(m.exam), "Choose what to play on, or a path's exam.");
+// POST /api/stadium/matches/:id/kickoff?tz=…  { relaxed }: the match begins, timed or relaxed (no clock, no trophies;
+// never a final exam). From here, leaving it is a loss, and its answers' times are checked against how long it lasts.
+export const MatchKickoff = z.object({ relaxed: z.boolean().default(false) });
+export type MatchKickoffBody = z.input<typeof MatchKickoff>;
 export type NewMatchBody = z.input<typeof NewMatch>;
 export type MatchQuestion = StadiumQuestion & MatchCard;
 export type MatchStart = {

@@ -4,6 +4,7 @@
 // session's cards hold still while it's on (fixed when it starts), so saving its answers doesn't fetch them again.
 import type {
   MatchFinishBody,
+  MatchKickoffBody,
   MatchResult,
   MatchStart,
   NewMatchBody,
@@ -46,6 +47,9 @@ export const stadiumApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Stadium", "
       // A match still playing was left to start this one: your trophies moved.
       invalidatesTags: (started, error) => (error || !started?.left ? [] : ["Stadium"]),
     }),
+    kickOffMatch: build.mutation<{ relaxed: boolean }, MatchKickoffBody & { id: string; tz: string }>({
+      query: ({ id, tz, ...body }) => ({ url: `/stadium/matches/${id}/kickoff`, method: "POST", params: { tz }, body }),
+    }),
     finishMatch: build.mutation<MatchResult, MatchFinishBody & { id: string; tz: string }>({
       query: ({ id, tz, ...body }) => ({ url: `/stadium/matches/${id}/finish`, method: "POST", params: { tz }, body }),
       invalidatesTags: (_result, error) => (error ? [] : [...counted, "Training"]),
@@ -77,6 +81,7 @@ export const {
   useSaveStadiumChoiceMutation,
   useGetPlayerCardsQuery,
   useStartMatchMutation,
+  useKickOffMatchMutation,
   useFinishMatchMutation,
   useGetPenaltiesQuery,
   useStartPenaltiesMutation,

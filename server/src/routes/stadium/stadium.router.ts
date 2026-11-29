@@ -14,8 +14,10 @@ import {
   getPenalties,
   getTraining,
   hubInput,
+  kickoffInput,
   newMatchInput,
   penaltiesInput,
+  postKickoff,
   postMatch,
   postMatchFinish,
   postPenalties,
@@ -34,6 +36,7 @@ stadiumRouter.get("/", validate(hubInput), getHub);
 stadiumRouter.put("/choice", signedIn, validate(choiceInput), putChoice);
 stadiumRouter.get("/cards", signedIn, validate(cardsInput), getCards);
 stadiumRouter.post("/matches", signedIn, validate(newMatchInput), postMatch);
+stadiumRouter.post("/matches/:id/kickoff", signedIn, validate(kickoffInput), postKickoff);
 stadiumRouter.post("/matches/:id/finish", signedIn, validate(finishMatchInput), postMatchFinish);
 stadiumRouter.get("/penalties", validate(penaltiesInput), getPenalties);
 stadiumRouter.post("/penalties", signedIn, validate(startPenaltiesInput), postPenalties);

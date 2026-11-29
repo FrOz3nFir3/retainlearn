@@ -77,7 +77,7 @@ import { addBellBonus, addSkill, addXp, finishStadium, pathsOf, stadiumOf } from
 import { countAnswers, finishMatchPeriod } from "#models/activity/activity.model.ts";
 import { logStadiumAnswers } from "#models/answers/answers.model.ts";
 import type { StadiumAnswer } from "#models/answers/answers.model.ts";
-import { cardOf, createMatch, endMatch, playingMatch } from "#models/matches/matches.model.ts";
+import { cardOf, createMatch, dropDealt, endMatch, kickOff, playingMatch } from "#models/matches/matches.model.ts";
 import type { MatchDoc } from "#models/matches/matches.mongo.ts";
 import { doneOf, finishPenalties, penaltiesOn, penaltiesTable, penaltiesTry, startPenalties } from "#models/dailyPenalties/dailyPenalties.model.ts";
 import type { DailyPenaltiesDoc } from "#models/dailyPenalties/dailyPenalties.mongo.ts";
@@ -386,10 +386,11 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
   const views = new Map(pool.map((l) => [l.q._id, l.view]));
   const misses = theirs.filter((c) => questionIn(progress, c.setId, c.id)?.missedOn != null).map((c) => c.id);
 
+  await dropDealt(userId);
   const left = await leavePlaying(userId, when, at);
   const seed = newSeed();
   const first = Math.random() < 0.5 ? "me" : "bot";
-  const relaxed = body.exam ? false : body.relaxed;
+  const relaxed = false; // chosen at kick-off
   const strip = ({ view: _view, ...card }: (typeof mine)[number]) => card;
   const doc = await createMatch({
     userId,
@@ -408,7 +409,7 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
     mine: mine.map(strip),
     theirs,
     misses,
-    startedAt: at,
+    dealtAt: at,
   } as Parameters<typeof createMatch>[0]);
   return {
     _id: String(doc._id),
@@ -456,7 +457,15 @@ async function saveStadiumAnswers(userId: string, key: string, seq: number, when
 // replayMatch) and checked: the times your answers took must fit in how long the match has lasted. Then it counts,
 // once: your trophies and the ladder (a timed match against a bot), XP (a match finished), your cards (the bot's
 // questions you answered), the streak and the day's match period (a match finished), and a final exam won's skill.
+// POST /api/stadium/matches/:id/kickoff: a match dealt, begun, timed or relaxed (a final exam is always timed).
+export async function kickOffMatch(match: MatchDoc, relaxed: boolean, at: Date): Promise<{ relaxed: boolean } | Refused> {
+  if (match.status !== "dealt") return refuse(409, "This match has kicked off already.");
+  if (relaxed && match.exam) return refuse(400, "A final exam is always timed.");
+  return (await kickOff(match._id, relaxed, at)) ? { relaxed } : refuse(409, "This match has kicked off already.");
+}
+
 export async function finishMatch(userId: string, match: MatchDoc, body: z.infer<typeof MatchFinish>, when: When, at: Date): Promise<MatchResult | Refused> {
+  if (match.status === "dealt") return refuse(409, "This match hasn't kicked off yet.");
   if (match.status !== "playing") return refuse(409, "This match is over.");
   const replayed = replayMatch(
     {
@@ -473,7 +482,7 @@ export async function finishMatch(userId: string, match: MatchDoc, body: z.infer
   );
   if (typeof replayed === "string") return refuse(400, replayed);
   if (!replayed.finished && !body.left) return refuse(400, "The match isn't over yet: send left if you left it.");
-  const lasted = at.getTime() - new Date(match.startedAt).getTime();
+  const lasted = at.getTime() - new Date(match.startedAt ?? match.dealtAt).getTime(); // from kick-off
   const took = replayed.answers.reduce((n, a) => n + a.ms, 0);
   if (took > lasted + ANSWER_SLACK_MS) return refuse(400, "Those answers took longer than the match has lasted.");
   // The bot thinks for at least 4 seconds over each card you send, and the screen waits for it: a match checked as

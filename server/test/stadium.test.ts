@@ -214,6 +214,13 @@ function playThrough(m: MatchStart, answer: (i: number) => AnswerPick, stopAfter
   return { state: s, actions };
 }
 const newMatch = (body: object, who = lee) => send("POST", `/api/stadium/matches?${tz}`, who, { scope: { subject: "Programming", topic: "JavaScript" }, level: "rookie", seed: "abc123", ...body });
+const kickOff = async (m: MatchStart, relaxed = false) => read<{ relaxed: boolean }>(await send("POST", `/api/stadium/matches/${m._id}/kickoff?${tz}`, lee, { relaxed }));
+// Dealt and kicked off, timed unless relaxed.
+const played = async (body: object = {}, relaxed = false) => {
+  const m = await read<MatchStart>(await newMatch(body), 201);
+  await kickOff(m, relaxed);
+  return m;
+};
 // The browser waits out the bot's thinking; here a match is played at once, so it's dated as if it had been played.
 const finish = async (m: MatchStart, body: object, { instant = false } = {}) => {
   if (!instant) await Match.updateOne({ _id: new ObjectId(m._id) }, { $set: { startedAt: new Date(Date.now() - 30 * 60 * 1000) } });
@@ -238,6 +245,9 @@ test("a match is dealt here, played in the browser, and counts once it's replaye
   assert.equal(m.bot.name, meetBots("abc123").rookie.name, "the bot the stadium showed");
   assert.notEqual(m.seed, "abc123", "the match's own seed, drawn here");
   assert.equal(m.left, null);
+  assert.equal((await finish(m, { actions: [] })).status, 409, "not before kick-off");
+  await kickOff(m);
+  assert.equal((await send("POST", `/api/stadium/matches/${m._id}/kickoff?${tz}`, lee, { relaxed: true })).status, 409, "kicked off once");
 
   const live = playThrough(m, (i) => (i % 2 ? "answer" : 0));
   const result = await read<MatchResult>(await finish(m, { actions: live.actions }));
@@ -255,8 +265,12 @@ test("a match is dealt here, played in the browser, and counts once it's replaye
   assert.equal(hub.arenas.find((a) => a.key === "programming/javascript")?.trophies, result.trophies?.total);
 });
 
-test("a match that doesn't add up is refused; one left halfway is a loss, its answers kept", async () => {
-  const forged = await read<MatchStart>(await newMatch({}), 201);
+test("a match that doesn't add up is refused; one left halfway is a loss, its answers kept; one never kicked off is dropped", async () => {
+  // Dealt, then another dealt before kick-off: the first is dropped, nothing counts.
+  const unplayed = await read<MatchStart>(await newMatch({}), 201);
+  const forged = await played();
+  assert.equal(forged.left, null, "a match never kicked off isn't a loss");
+  assert.equal((await finish(unplayed, { actions: [] })).status, 404, "it's gone");
   const quick = await finish(forged, { actions: playThrough(forged, () => "answer").actions }, { instant: true });
   assert.equal(quick.status, 400);
   assert.match(((await quick.json()) as { error: string }).error, /quicker than the bot can think/, "a script dealing and finishing matches at once");
@@ -266,7 +280,7 @@ test("a match that doesn't add up is refused; one left halfway is a loss, its an
   assert.equal((await finish(forged, { actions: unfinished.actions })).status, 400, "not over, and not said to be left");
 
   // Starting another leaves the one still playing.
-  const next = await read<MatchStart>(await newMatch({}), 201);
+  const next = await played();
   assert.equal(next.left?.outcome, "loss");
   assert.equal((await finish(forged, { actions: unfinished.actions, left: true })).status, 409, "it was left already");
   const half = playThrough(next, () => "answer", 3);
@@ -276,8 +290,7 @@ test("a match that doesn't add up is refused; one left halfway is a loss, its an
 });
 
 test("a relaxed match moves no trophies; the final exam is refused for a path without one, or not finished", async () => {
-  const relaxed = await read<MatchStart>(await newMatch({ relaxed: true }), 201);
-  assert.equal(relaxed.relaxed, true);
+  const relaxed = await played({}, true);
   const done = await read<MatchResult>(await finish(relaxed, { actions: playThrough(relaxed, () => "answer").actions }));
   assert.equal(done.trophies, null);
   assert.ok(done.xp >= 15);
@@ -292,7 +305,6 @@ test("a relaxed match moves no trophies; the final exam is refused for a path wi
   const exam = (id: string, more: object = {}) => send("POST", `/api/stadium/matches?${tz}`, lee, { exam: id, level: "master", seed: "x", ...more });
   assert.match(((await (await exam(noExam)).json()) as { error: string }).error, /no final exam/);
   assert.match(((await (await exam(withExam)).json()) as { error: string }).error, /Finish every step first/);
-  assert.equal((await exam(withExam, { relaxed: true })).status, 400, "an exam is always timed");
 });
 
 test("the campus: extra time is a setting, and the day ends with a match in your stadium topic", async () => {
