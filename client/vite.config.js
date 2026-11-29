@@ -48,6 +48,26 @@ export default defineConfig(() => {
     },
   ];
 
+  // The build fails if the three chunk (codeSplitting below) and any other chunk import each other, directly or through
+  // others: in a loop of imports one chunk can run before the other is ready, and a lazy chunk failing to load reloads
+  // the page (#80 shipped such a loop: the 3D pages reloaded endlessly).
+  plugins.push({
+    name: "three-chunk-stands-alone",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const three = Object.values(bundle).find((c) => c.type === "chunk" && c.name === "three");
+      if (!three) return;
+      const reaches = (file, seen = new Set()) => {
+        if (file === three.fileName) return true;
+        if (seen.has(file)) return false;
+        seen.add(file);
+        return (bundle[file]?.imports ?? []).some((next) => reaches(next, seen));
+      };
+      const loops = three.imports.filter((file) => reaches(file));
+      if (loops.length) this.error(`The three chunk and ${loops.join(", ")} import each other: move the packages they share into the three group.`);
+    },
+  });
+
   // Only add analyzer in analyze mode
   if (process.env.ANALYZE === "true") {
     plugins.push(analyzer());
@@ -68,11 +88,15 @@ export default defineConfig(() => {
       assetsInlineLimit: 0,
       rolldownOptions: {
         output: {
-          // three.js and its React bindings in a chunk of their own: loaded only with the 3D campus, and the same from
-          // one release to the next, so the browser keeps it while the campus's own code changes.
-          // Only those packages: their dependencies (React among them) stay where the app needs them.
+          // three.js and its React bindings in a chunk of their own: loaded only with the 3D scenes (the campus, the
+          // stadium's pitch), and the same from one release to the next, so the browser keeps it while the app changes.
+          // With the small packages only those bindings use (zustand, suspend-react, react-use-measure, its-fine, Babel's
+          // helpers): left out, they landed in the app's own 3D chunks, the three chunk imported from those and they
+          // from it, and a chunk could run before the other was ready ("C is not a constructor": a reload loop, #80).
+          // Their other dependencies (React among them) stay where the app needs them. The plugin
+          // "three-chunk-stands-alone" (above) fails the build if a loop comes back.
           codeSplitting: {
-            groups: [{ name: "three", test: /node_modules[\\/](three|three-stdlib|@react-three)[\\/]/, includeDependenciesRecursively: false }],
+            groups: [{ name: "three", test: /node_modules[\\/](three|three-stdlib|@react-three|zustand|suspend-react|react-use-measure|its-fine|@babel[\\/]runtime)[\\/]/, includeDependenciesRecursively: false }],
           },
         },
       },
