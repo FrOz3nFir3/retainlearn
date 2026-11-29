@@ -59,6 +59,7 @@ import type {
   SaveTraining,
   SavedTraining,
   StadiumHub,
+  StadiumPeriod,
   StadiumQuestion,
   StadiumScopeView,
   TrainingView,
@@ -194,6 +195,30 @@ export async function stadiumHub(userId: string | null, ask: { subject?: string 
     };
   }
   return { day: when.today, arenas, last: player?.last ?? null, extraTime: player?.extraTime ?? false, arena };
+}
+
+// The day's match, the timetable's last period (PLAN 5.6): in your stadium topic (the one you chose last, when it's in
+// one of your subjects and can be played in), else the topic of your subjects where you hold most cards (then the most
+// questions). A match once you hold enough cards there, else its daily penalties; none without a topic to play in.
+// Worked out at the day's first campus load, when the timetable is planned.
+export async function stadiumPeriod(userId: string, subjects: readonly string[], when: When): Promise<StadiumPeriod | null> {
+  if (!subjects.length) return null;
+  const [progressList, player] = await Promise.all([allProgressOf(userId), stadiumOf(userId)]);
+  const progress = bySetId(progressList);
+  const topics = [...topicsOf(await stadiumSets(userId, Object.keys(progress))).values()].filter((t) => subjects.includes(t.subject));
+  const playable = topics
+    .map((t) => {
+      const counts = countsOf(wholeSets(t.sets), progress, when);
+      const ready = matchReadiness({ arena: counts.questions, scope: null, cards: counts.cards }).kind === "ready";
+      const listed = t.sets.filter((s) => s.listed).reduce((n, s) => n + s.questions, 0);
+      return { t, counts, ready, listed };
+    })
+    .filter((r) => r.ready || r.listed >= READY.penalties);
+  const lastKey = player.last ? arenaKey(player.last.subject, player.last.topic) : null;
+  const chosen =
+    playable.find((r) => r.t.key === lastKey) ??
+    playable.toSorted((a, b) => b.counts.cards - a.counts.cards || b.counts.questions - a.counts.questions || a.t.key.localeCompare(b.t.key))[0];
+  return chosen ? { arena: chosen.t.key, subject: chosen.t.subject, topic: chosen.t.topic, ready: chosen.ready } : null;
 }
 
 // ---------- Questions and cards ----------

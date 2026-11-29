@@ -114,7 +114,7 @@ test("a player made from the old app's copied progress gets its subjects, and a 
     [{ category: "Biology", plot: 0, started: 1, mastery: 1, status: "cold" }],
   );
   assert.deepEqual(
-    first.timetable.map(({ setId, mode, why }) => ({ setId, mode, why })),
+    first.timetable.map((p) => ({ setId: p.kind === "class" ? p.setId : null, mode: p.mode, why: p.why })),
     [{ setId: String(ids.bio), mode: "review", why: { kind: "cold", n: 5 } }],
     "a set gone quiet for 5 days climbs back",
   );

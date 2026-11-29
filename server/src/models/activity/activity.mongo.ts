@@ -11,8 +11,10 @@ const periodSchema = new Schema(
   {
     kind: { type: String, enum: ["class", "match"], required: true },
     setId: { type: Schema.Types.ObjectId },
-    mode: { type: String },
-    arena: { type: String },
+    mode: { type: String }, // a class's kind, or a match's: "match" or "penalties"
+    arena: { type: String }, // a match's topic: its key, subject and name
+    subject: { type: String },
+    topic: { type: String },
     why: { type: Schema.Types.Mixed }, // why it's on today's timetable: { kind, n, of?, title? } (packages/core, planDay)
     step: { type: String }, // a path's step of picked flashcards ("pathId.stepId"), which its class keeps to
     set: { type: Schema.Types.Mixed }, // the set's { topic, subtopic, category }, copied, so the campus needs no lookup

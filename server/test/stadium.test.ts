@@ -291,8 +291,10 @@ test("a relaxed match moves no trophies; the final exam is refused for a path wi
   assert.equal((await exam(withExam, { relaxed: true })).status, 400, "an exam is always timed");
 });
 
-test("extra time is a setting", async () => {
+test("the campus: extra time is a setting, and the day ends with a match in your stadium topic", async () => {
   await read(await send("PATCH", `/api/campus/settings?${tz}`, lee, { extraTime: true }));
   const campus = await read<Campus>(await send("GET", `/api/campus?${tz}`, lee));
   assert.equal(campus.player.settings.extraTime, true);
+  const last = campus.timetable.at(-1);
+  assert.deepEqual(last?.kind === "match" ? [last.arena, last.topic, last.mode, last.why] : last, ["programming/javascript", "JavaScript", "match", { kind: "stadium" }]);
 });

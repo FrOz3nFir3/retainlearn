@@ -15,11 +15,11 @@ const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.
 
 // The day as the campus reads it. A period's why and set are kept as they were planned (planDay's shapes).
 const fromDoc = (doc: ActivityDoc | null): StoredDay => ({
-  timetable: (doc?.timetable ?? []).map(({ kind, setId, mode, arena, why, step, set, done }) => ({
+  timetable: (doc?.timetable ?? []).map(({ kind, setId, mode, arena, subject, topic, why, step, set, done }) => ({
     kind,
     ...(setId ? { setId: String(setId) } : {}),
     ...(mode ? { mode } : {}),
-    ...(arena ? { arena } : {}),
+    ...(arena ? { arena, subject: subject ?? "", topic: topic ?? "" } : {}),
     why,
     ...(step ? { step } : {}),
     done: done ?? false,
@@ -43,7 +43,7 @@ export async function activityOf(userId: string, day: Day, plan: () => Promise<{
   try {
     const saved = await Activity.findOneAndUpdate(
       filter,
-      { $set: { timetable: timetable.map((p) => ({ ...p, setId: p.setId ? oid(p.setId) : undefined })), fading } },
+      { $set: { timetable: timetable.map((p) => (p.kind === "class" ? { ...p, setId: oid(p.setId) } : p)), fading } },
       { upsert: true, new: true },
     ).lean<ActivityDoc>();
     return fromDoc(saved);

@@ -204,6 +204,6 @@ test("your path's current step as a period: its class, its place, and a picked s
   const period = pathPeriod("p1", "JS", path(doneA));
   const day = planDay({ sets: [a, b], progress: doneA, subjects: ["Programming"], today: when.today, timeZone: IST, path: period });
   assert.deepEqual(day[0], { kind: "class", setId: "b", mode: "reviewMissed", why: { kind: "path", n: 2, of: 2, title: "JS" }, done: false, step: "p1.s2" });
-  assert.ok(!day.slice(1).some((p) => p.setId === "b"));
+  assert.ok(!day.slice(1).some((p) => p.kind === "class" && p.setId === "b"));
   assert.ok(!planDay({ sets: [a, b], progress: doneA, subjects: ["Biology"], today: when.today, timeZone: IST, path: period }).length);
 });

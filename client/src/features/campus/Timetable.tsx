@@ -1,8 +1,9 @@
 // Today's timetable (the prototype's Timetable): the day's classes, picked across your subjects (packages/core
-// timetable.ts). Its periods and the last bell are buttons in a row (a toolbar: one tab stop, arrow keys between them;
-// guide: toolbar), each saying what it is; the box under them shows the one pressed, up next to start with. A period's
-// Start opens its class, which comes back here after. The last bell: your streak, and the bonus for finishing them all.
-// A section of the 2D campus, or on the 3D campus a slim bar over the world (look "slim"), its buttons by its heading.
+// timetable.ts), then a match in the stadium. Its periods and the last bell are buttons in a row (a toolbar: one tab
+// stop, arrow keys between them; guide: toolbar), each saying what it is; the box under them shows the one pressed, up
+// next to start with. A class's Start opens it, and it comes back here after; the match's opens the stadium (or today's
+// penalties, once a day). The last bell: your streak, and the bonus for finishing them all. A section of the 2D campus,
+// or on the 3D campus a slim bar over the world (look "slim"), its buttons by its heading.
 import { useId, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
@@ -12,6 +13,7 @@ import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, periodPath } from "#features/classes/modes.ts";
+import { matchPeriodHref } from "#features/stadium/addresses.ts";
 import { cx } from "#utils/cx.ts";
 import { TIMETABLE_LOOK, TimetableSection } from "./CampusSkeleton.tsx";
 import type { TimetableLook } from "./CampusSkeleton.tsx";
@@ -38,11 +40,19 @@ function whyText(why: Why): string {
       return "Not started yet";
     case "path":
       return `Your path, step ${why.n}`;
+    case "stadium":
+      return "The day ends in the stadium";
   }
 }
 
 type Period = Campus["timetable"][number];
-const titleOf = (p: Period) => p.set?.subtopic ?? "Study set";
+const titleOf = (p: Period) => (p.kind === "class" ? (p.set?.subtopic ?? "Study set") : p.mode === "match" ? "Match" : "Daily penalties");
+const iconOf = (p: Period): IconName => (p.kind === "class" ? ICON[p.mode] : p.mode === "match" ? "swords" : "calendar");
+const hrefOf = (p: Period) => (p.kind === "class" ? periodPath(p) : matchPeriodHref(p));
+// What it is and how long it takes: a class's kind, or the match's topic.
+const kindOf = (p: Period) => (p.kind === "class" ? `${CLASS_KINDS[p.mode].label}, about ${MINUTES[p.mode]} min` : `${p.topic}, about ${p.mode === "match" ? 5 : 2} min`);
+const whyOf = (p: Period) =>
+  p.kind === "class" ? whyText(p.why) : p.mode === "match" ? "Your player cards against a bot" : "Five penalties, the same for everyone today";
 
 // onStart: what a period's Start does instead of opening its class at once (the 3D campus walks you to its building
 // first); busy: a Start is under way, so no other.
@@ -58,7 +68,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false }: Prop
   const bell = periods.length; // the last bell, after the periods
   // The one tapped, for the timetable as it stood: once a period is done (or a new day's is drawn up), the box goes back
   // to what's up next.
-  const day = `${campus.day}|${periods.map((p) => `${p.setId}:${p.mode}:${p.done ? 1 : 0}`).join("|")}`;
+  const day = `${campus.day}|${periods.map((p) => `${p.kind === "class" ? p.setId : p.arena}:${p.mode}:${p.done ? 1 : 0}`).join("|")}`;
   const [picked, setPicked] = useState<{ day: string; i: number } | null>(null);
   const shown = picked?.day === day ? picked.i : next >= 0 ? next : bell;
   const [tabStop, setTabStop] = useState<number | null>(null); // the fallback's roving tab stop
@@ -78,8 +88,8 @@ export function Timetable({ campus, look = "page", onStart, busy = false }: Prop
 
   const dots = [
     ...periods.map((p, i) => ({
-      label: `${ordinal(i)}: ${titleOf(p)}, ${CLASS_KINDS[p.mode].label}${p.done ? ", done" : i === next ? ", up next" : ""}`,
-      icon: (p.done ? "check" : ICON[p.mode]) as IconName,
+      label: `${ordinal(i)}: ${titleOf(p)}, ${p.kind === "class" ? CLASS_KINDS[p.mode].label : `in ${p.topic}`}${p.done ? ", done" : i === next ? ", up next" : ""}`,
+      icon: (p.done ? "check" : iconOf(p)) as IconName,
       tone: p.done ? "bg-brand text-white" : i === next ? "bg-surface text-brand ring-2 ring-brand ring-inset" : "bg-ink/6 text-ink/50",
     })),
     {
@@ -149,26 +159,32 @@ export function Timetable({ campus, look = "page", onStart, busy = false }: Prop
               <p className={cx("text-sm leading-snug font-semibold", shape.line)}>{titleOf(p)}</p>
               <p className="flex items-center gap-1 text-xs text-ink/55">
                 <Icon name="clock" className="size-3.5 shrink-0" />
-                <span className={shape.line}>
-                  {CLASS_KINDS[p.mode].label}, about {MINUTES[p.mode]} min
-                </span>
+                <span className={shape.line}>{kindOf(p)}</span>
               </p>
-              <p className={cx("mt-0.5 text-[11px] font-semibold text-bell-ink", shape.line)}>Why: {whyText(p.why)}</p>
+              <p className={cx("mt-0.5 text-[11px] font-semibold text-bell-ink", shape.line)}>Why: {whyOf(p)}</p>
             </div>
-            <Link
-              to={periodPath(p)}
-              state={{ returnTo: "/" }}
-              aria-disabled={busy || undefined}
-              onClick={(e) => {
-                if (!onStart || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab: as it is
-                e.preventDefault();
-                if (!busy) onStart(p, periodPath(p));
-              }}
-              className={cx(buttonClass(p.done ? "quiet" : "primary"), "shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-60")}
-            >
-              <Icon name={ICON[p.mode]} className="size-4" />
-              {p.done ? "Go again" : "Start"}
-            </Link>
+            {p.kind === "match" && p.mode === "penalties" && p.done ? (
+              // The daily penalties are once a day.
+              <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-mint-ink">
+                <Icon name="check" className="size-4" /> Done for today
+              </span>
+            ) : (
+              <Link
+                to={hrefOf(p)}
+                state={{ returnTo: "/" }}
+                aria-disabled={busy || undefined}
+                onClick={(e) => {
+                  // The 3D campus walks you to a class's building first; the stadium's place comes with the 3D stadium.
+                  if (!onStart || p.kind !== "class" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab: as it is
+                  e.preventDefault();
+                  if (!busy) onStart(p, hrefOf(p));
+                }}
+                className={cx(buttonClass(p.done ? "quiet" : "primary"), "shrink-0 aria-disabled:cursor-wait aria-disabled:opacity-60")}
+              >
+                <Icon name={iconOf(p)} className="size-4" />
+                {p.done ? "Go again" : "Start"}
+              </Link>
+            )}
           </>
         ) : (
           <div className="min-w-0 flex-1">

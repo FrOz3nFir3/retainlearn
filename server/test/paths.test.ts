@@ -207,8 +207,8 @@ test("testing out of a step: as many of its questions as it asks, each once, 80%
   assert.deepEqual((await view(id, lee)).you?.testedOut, ["s1", "s2"]);
 });
 
-test("a path's skill: only once every step is done, kept for good with the title it had", async () => {
-  const id = await make(ada, [whole("s1", ids.js), whole("s2", big)], { title: "Skill path" });
+test("a path's skill: only once every step is done, kept for good with the title it had; with a final exam, the exam earns it", async () => {
+  const id = await make(ada, [whole("s1", ids.js), whole("s2", big)], { title: "Skill path", exam: false });
   const claim = () => send("POST", `/api/paths/${id}/skill?${tz}`, lee);
   assert.match((await read<{ error: string }>(await claim(), 409)).error, /0 of 2 done/);
   const testOut = (stepId: string, questions: string[]) => send("POST", `/api/paths/${id}/steps/${stepId}/test-out?${tz}`, lee, { answers: questions.map((questionId) => ({ questionId, right: true })) });
@@ -218,10 +218,15 @@ test("a path's skill: only once every step is done, kept for good with the title
   const skill = await read<PathSkill>(await claim());
   assert.equal(skill.title, "Skill path");
   const renamed = await view(id, ada);
-  await read<PathView>(await send("PUT", `/api/paths/${id}`, ada, { path: content([whole("s1", ids.js), whole("s2", big)], { title: "Renamed later" }), version: renamed.version }));
+  await read<PathView>(await send("PUT", `/api/paths/${id}`, ada, { path: content([whole("s1", ids.js), whole("s2", big)], { title: "Renamed later", exam: false }), version: renamed.version }));
   const again = await read<PathSkill>(await claim());
   assert.deepEqual([again.title, again.at], ["Skill path", skill.at]);
   assert.equal((await view(id, lee)).you?.skill?.at, skill.at);
+
+  // A path that ends with a final exam: every step done, its skill comes from winning the exam in the stadium.
+  const examined = await make(lee, [whole("s1", ids.js)], { title: "Examined path" }); // Ada's paths stay under her daily cap
+  await read<TestOutResult>(await send("POST", `/api/paths/${examined}/steps/s1/test-out?${tz}`, lee, { answers: [{ questionId: jsQuestion, right: true }] }));
+  assert.match((await read<{ error: string }>(await send("POST", `/api/paths/${examined}/skill?${tz}`, lee), 409)).error, /final exam/);
 });
 
 test("deleting: its author only; then it's gone for everyone, its history kept", async () => {
@@ -294,7 +299,8 @@ test("the path you follow on your campus: how far along it you are, and its curr
   await read(await send("PUT", `/api/paths/${id}/follow?${tz}`, omar));
   const campus = await read<Campus>(await send("GET", `/api/campus?${tz}`, omar));
   assert.deepEqual(campus.player.path, { _id: id, title: "Biology basics", category: "Biology", done: 0, total: 1, setIds: [String(ids.bio)], current: { n: 1, stepId: "s1", setId: String(ids.bio), name: "Basics", category: "Biology", step: null } });
-  assert.deepEqual([campus.timetable[0]?.setId, campus.timetable[0]?.why], [String(ids.bio), { kind: "path", n: 1, of: 1, title: "Biology basics" }]);
+  const first = campus.timetable[0];
+  assert.deepEqual([first?.kind === "class" ? first.setId : null, first?.why], [String(ids.bio), { kind: "path", n: 1, of: 1, title: "Biology basics" }]);
   assert.equal((await read<Campus>(await send("GET", `/api/campus?${tz}`, lee))).player.path, null);
 });
 

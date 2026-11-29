@@ -10,6 +10,7 @@ import { activityOf } from "#models/activity/activity.model.ts";
 import { classLeftDetail } from "#models/progress/progress.model.ts";
 import { setCounts } from "#models/studySets/studySets.model.ts";
 import { followedPath, planToday, subjectSummary, subjectsFromProgress } from "#services/campus.ts";
+import { stadiumPeriod } from "#services/stadium.ts";
 
 export const campusInput = { query: CampusQuery };
 export const addSubjectInput = { query: CampusQuery, body: AddSubject };
@@ -30,14 +31,10 @@ export async function getCampus(req: Request, res: Response) {
   // The path you follow: where you are along it, and its current step, today's first period when the day is planned.
   const followed = await followedPath(userId, player.paths, when);
   const [day, detail, sets] = await Promise.all([
-    activityOf(userId, when.today, () =>
-      planToday(
-        userId,
-        subjects.map((s) => s.category),
-        when,
-        followed?.period ?? null,
-      ),
-    ),
+    activityOf(userId, when.today, async () => {
+      const categories = subjects.map((s) => s.category);
+      return planToday(userId, categories, when, followed?.period ?? null, await stadiumPeriod(userId, categories, when));
+    }),
     left ? classLeftDetail(userId, left.setId, left.key) : null,
     setCounts(subjects.map((s) => s.category)),
   ]);

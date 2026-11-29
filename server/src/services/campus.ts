@@ -1,7 +1,7 @@
 // The campus's summaries (PLAN 14.3b, 14.10), worked out with the shared rules from your progress and the study sets'
 // counts: each subject's numbers, and today's timetable and fading cards.
 import { fadingBySubject, pathPeriod, pathProgress, planDay, subjectStats, testedOutKey } from "@retainlearn/core";
-import type { CampusPath, PathPeriod, When } from "@retainlearn/core";
+import type { CampusPath, PathPeriod, StadiumPeriod, When } from "@retainlearn/core";
 import { countedSets, stepSetsOf } from "#models/studySets/studySets.model.ts";
 import type { CountedSet } from "#models/studySets/studySets.model.ts";
 import { allProgressOf, progressInSets } from "#models/progress/progress.model.ts";
@@ -40,16 +40,23 @@ export async function subjectSummary(userId: string, category: string, when: Whe
   return summaryOf(category, sets.filter((s) => s.category === category), bySet(progress), when);
 }
 
-// Today's timetable and fading cards across your subjects, for the day's first load. Each period keeps its set's
-// titles, so the campus shows them without looking the set up again.
-export async function planToday(userId: string, categories: readonly string[], when: When, path: PathPeriod | null = null): Promise<{ timetable: PlannedPeriod[]; fading: Fading }> {
+// Today's timetable and fading cards across your subjects, for the day's first load. Each class keeps its set's
+// titles, so the campus shows them without looking the set up again. stadium: where the day's match is (the last
+// period), worked out by the stadium (services/stadium.ts, stadiumPeriod).
+export async function planToday(
+  userId: string,
+  categories: readonly string[],
+  when: When,
+  path: PathPeriod | null = null,
+  stadium: StadiumPeriod | null = null,
+): Promise<{ timetable: PlannedPeriod[]; fading: Fading }> {
   if (!categories.length) return { timetable: [], fading: [] };
   const progress = await allProgressOf(userId);
   const sets = (await countedSets(categories, progress.map((p) => p.setId))).filter((s) => categories.includes(s.category));
   const titles = new Map(sets.map((s) => [s._id, { topic: s.topic, subtopic: s.subtopic, category: s.category }]));
-  const timetable = planDay({ sets, progress: bySet(progress), subjects: categories, today: when.today, timeZone: when.timeZone, path }).map((period) => ({
+  const timetable = planDay({ sets, progress: bySet(progress), subjects: categories, today: when.today, timeZone: when.timeZone, path, stadium }).map((period) => ({
     ...period,
-    set: titles.get(period.setId) ?? null,
+    set: period.kind === "class" ? (titles.get(period.setId) ?? null) : null,
   }));
   return { timetable, fading: fadingBySubject(sets, bySet(progress), when) };
 }
