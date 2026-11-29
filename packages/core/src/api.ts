@@ -435,28 +435,29 @@ export type StadiumQuestion = { _id: string; setId: string; subtopic: string; to
 export type PenaltiesDone = { score: number; goals: boolean[] };
 
 // GET /api/stadium?tz=…&subject=…&topic=…: the stadium, for everyone (signed out: its topics and their questions).
+// Every topic with its study sets and its paths (each step in the topic), for the "Questions from" picker, which
+// searches and opens them all.
 export const StadiumQuery = z.object({ tz: TimeZone, subject: SubjectName.optional(), topic: ArenaTopic.optional() });
-export type StadiumArena = {
+// A topic, or one of its study sets or paths: its questions, your player cards there, how many are fading, and how many
+// of its questions you've answered.
+export type StadiumScopeView = { _id: string; title: string; questions: number; cards: number; fading: number; answered: number };
+export type StadiumArena = Omit<StadiumScopeView, "_id" | "title"> & {
   key: string;
   subject: string;
   topic: string;
-  questions: number;
   listed: number; // questions in its listed sets: what the daily penalties draw on
-  cards: number; // yours there, and how many are fading, and how many of its questions you've answered
-  fading: number;
-  answered: number;
   trophies: number;
   beaten: BotLevel[];
   penalties: PenaltiesDone | null; // today's, yours
+  sets: (StadiumScopeView & { listed: boolean })[];
+  paths: (StadiumScopeView & { steps: { setId: string; title: string }[] })[];
 };
-export type StadiumScopeView = { _id: string; title: string; questions: number; cards: number; fading: number; answered: number };
 export type StadiumHub = {
   day: Day;
   arenas: StadiumArena[]; // ready ones first, then your subjects', then by your cards, then by questions
   last: StadiumChoice | null;
   extraTime: boolean;
-  // The topic asked for, else the last you chose, else the first: its study sets, and its paths (every step in it).
-  arena: { key: string; subject: string; topic: string; sets: (StadiumScopeView & { listed: boolean })[]; paths: (StadiumScopeView & { steps: number })[] } | null;
+  chosen: string | null; // the topic asked for, else the last you chose, else the first (its key)
 };
 
 // PUT /api/stadium/choice  StadiumScope: what you chose to play on, remembered for next time and your other devices.

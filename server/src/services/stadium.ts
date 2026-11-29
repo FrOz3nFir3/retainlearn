@@ -58,6 +58,7 @@ import type {
   QuestionProgress,
   SaveTraining,
   SavedTraining,
+  StadiumArena,
   StadiumHub,
   StadiumPeriod,
   StadiumQuestion,
@@ -70,7 +71,7 @@ import { setsWithQuestions, stadiumSets, stepSetsOf } from "#models/studySets/st
 import type { SetQuestions, StadiumSetRow } from "#models/studySets/studySets.model.ts";
 import { allProgressOf, progressInSets, saveOutsideClass } from "#models/progress/progress.model.ts";
 import type { ProgressForRules } from "#models/progress/progress.model.ts";
-import { canSee, pathById, pathsInSubject, versionOf } from "#models/paths/paths.model.ts";
+import { canSee, pathById, pathsInSubjects, versionOf } from "#models/paths/paths.model.ts";
 import type { PathDoc } from "#models/paths/paths.mongo.ts";
 import { addBellBonus, addSkill, addXp, finishStadium, pathsOf, stadiumOf } from "#models/players/players.model.ts";
 import { countAnswers, finishMatchPeriod } from "#models/activity/activity.model.ts";
@@ -127,29 +128,38 @@ function countsOf(parts: readonly Part[], progress: ProgressBySetId, when: When)
   return counts;
 }
 
-// A topic's paths: the subject's listed public ones and yours, with every step in the topic, each with the questions
-// its steps hold (a question in two steps counted once).
-export type TopicPath = { doc: PathDoc; parts: Part[] };
-export async function topicPaths(topic: Topic, userId: string | null): Promise<TopicPath[]> {
-  const inTopic = new Set(topic.sets.map((s) => s._id));
-  const versions = (await pathsInSubject(topic.subject, userId))
+// Some topics' paths: their subjects' listed public ones and yours, each in the topic all of its steps are in, with the
+// questions its steps hold (a question in two steps counted once) and its steps' names (a step's own, else its set's).
+// One read of the paths, one of their steps' sets.
+export type TopicPath = { doc: PathDoc; parts: Part[]; steps: { setId: string; title: string }[] };
+async function pathsOfTopics(topics: readonly Topic[], userId: string | null): Promise<Map<string, TopicPath[]>> {
+  const versions = (await pathsInSubjects([...new Set(topics.map((t) => t.subject))], userId))
     .filter((doc) => canSee(doc, userId))
     .map((doc) => ({ doc, version: versionOf(doc) }))
-    .filter(({ version }) => version.steps.length > 0 && version.steps.every((step) => inTopic.has(step.setId)));
-  if (!versions.length) return [];
+    .filter(({ version }) => version.steps.length > 0);
+  const byTopic = new Map<string, TopicPath[]>();
+  if (!versions.length) return byTopic;
   const sets = await stepSetsOf(versions.flatMap(({ version }) => version.steps.map((s) => s.setId)));
-  return versions
-    .map(({ doc, version }) => {
-      const seen = new Set<string>();
-      const parts = version.steps.map((step) => {
-        const set = sets.get(step.setId);
-        const ids = set ? stepItems(step, set).questions.map((q) => String(q._id)) : [];
-        return { setId: step.setId, questionIds: ids.filter((id) => !seen.has(id) && Boolean(seen.add(id))) };
-      });
-      return { doc, parts };
-    })
-    .filter((p) => p.parts.some((part) => part.questionIds.length));
+  for (const topic of topics) {
+    const inTopic = new Set(topic.sets.map((s) => s._id));
+    const here = versions
+      .filter(({ version }) => version.category === topic.subject && version.steps.every((step) => inTopic.has(step.setId)))
+      .map(({ doc, version }) => {
+        const seen = new Set<string>();
+        const parts = version.steps.map((step) => {
+          const set = sets.get(step.setId);
+          const ids = set ? stepItems(step, set).questions.map((q) => String(q._id)) : [];
+          return { setId: step.setId, questionIds: ids.filter((id) => !seen.has(id) && Boolean(seen.add(id))) };
+        });
+        const steps = version.steps.map((step) => ({ setId: step.setId, title: step.title || sets.get(step.setId)?.title || "A study set" }));
+        return { doc, parts, steps };
+      })
+      .filter((p) => p.parts.some((part) => part.questionIds.length));
+    if (here.length) byTopic.set(topic.key, here);
+  }
+  return byTopic;
 }
+export const topicPaths = async (topic: Topic, userId: string | null): Promise<TopicPath[]> => (await pathsOfTopics([topic], userId)).get(topic.key) ?? [];
 
 // ---------- The stadium's page ----------
 
@@ -159,42 +169,30 @@ export async function stadiumHub(userId: string | null, ask: { subject?: string 
     : [[], null, new Map<string, never>()];
   const progress = bySetId(progressList);
   const topics = topicsOf(await stadiumSets(userId, Object.keys(progress)));
+  const paths = await pathsOfTopics([...topics.values()], userId);
   const standings = new Map((player?.arenas ?? []).map((a) => [a.key, a]));
   const yours = new Set(player?.subjects ?? []);
-  const arenas = [...topics.values()].map((t) => {
-    const counts = countsOf(wholeSets(t.sets), progress, when);
+  const arenas: StadiumArena[] = [...topics.values()].map((t) => {
     const standing = standings.get(t.key);
     return {
       key: t.key,
       subject: t.subject,
       topic: t.topic,
-      questions: counts.questions,
+      ...countsOf(wholeSets(t.sets), progress, when),
       listed: t.sets.filter((s) => s.listed).reduce((n, s) => n + s.questions, 0),
-      cards: counts.cards,
-      fading: counts.fading,
-      answered: counts.answered,
       trophies: standing?.trophies ?? 0,
       beaten: standing?.beaten ?? [],
       penalties: tries.get(t.key) ?? null,
+      sets: t.sets.map((s) => ({ _id: s._id, title: s.subtopic, listed: s.listed, ...countsOf(wholeSets([s]), progress, when) })),
+      paths: (paths.get(t.key) ?? []).map((p) => ({ _id: String(p.doc._id), title: p.doc.title, steps: p.steps, ...countsOf(p.parts, progress, when) })),
     };
   });
-  const ready = (a: (typeof arenas)[number]) => matchReadiness({ arena: a.questions, scope: null, cards: a.cards }).kind === "ready";
+  const ready = (a: StadiumArena) => matchReadiness({ arena: a.questions, scope: null, cards: a.cards }).kind === "ready";
   arenas.sort((a, b) => Number(ready(b)) - Number(ready(a)) || Number(yours.has(b.subject)) - Number(yours.has(a.subject)) || b.cards - a.cards || b.questions - a.questions || a.key.localeCompare(b.key));
-  const asked = ask.subject && ask.topic ? topics.get(arenaKey(ask.subject, ask.topic)) : undefined;
-  const last = player?.last ? topics.get(arenaKey(player.last.subject, player.last.topic)) : undefined;
-  const chosen = asked ?? last ?? (arenas[0] ? topics.get(arenas[0].key) : undefined);
-  let arena: StadiumHub["arena"] = null;
-  if (chosen) {
-    const paths = await topicPaths(chosen, userId);
-    arena = {
-      key: chosen.key,
-      subject: chosen.subject,
-      topic: chosen.topic,
-      sets: chosen.sets.map((s) => ({ _id: s._id, title: s.subtopic, listed: s.listed, ...countsOf(wholeSets([s]), progress, when) })),
-      paths: paths.map((p) => ({ _id: String(p.doc._id), title: p.doc.title, steps: p.doc.steps.length, ...countsOf(p.parts, progress, when) })),
-    };
-  }
-  return { day: when.today, arenas, last: player?.last ?? null, extraTime: player?.extraTime ?? false, arena };
+  const asked = ask.subject && ask.topic ? arenaKey(ask.subject, ask.topic) : null;
+  const last = player?.last ? arenaKey(player.last.subject, player.last.topic) : null;
+  const chosen = [asked, last, arenas[0]?.key].find((key): key is string => Boolean(key && topics.has(key))) ?? null;
+  return { day: when.today, arenas, last: player?.last ?? null, extraTime: player?.extraTime ?? false, chosen };
 }
 
 // The day's match, the timetable's last period (PLAN 5.6): in your stadium topic (the one you chose last, when it's in

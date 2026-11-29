@@ -86,8 +86,9 @@ test("the stadium's page, for a visitor: its topics (one spelling of a topic, ho
   const javascript = hub.arenas.find((a) => a.key === "programming/javascript");
   assert.ok(javascript);
   assert.deepEqual([javascript.topic, javascript.questions, javascript.listed, javascript.cards, javascript.trophies], ["JavaScript", 25, 25, 0, 0]);
-  assert.equal(hub.arena?.key, "programming/javascript");
-  assert.deepEqual(hub.arena?.sets.map((s) => [s.title, s.questions]), [["Fundamentals", 1], ["Deep dive", 24]]);
+  assert.equal(hub.chosen, "programming/javascript");
+  assert.deepEqual(javascript.sets.map((s) => [s.title, s.questions]), [["Fundamentals", 1], ["Deep dive", 24]]);
+  assert.deepEqual(javascript.paths, []);
   assert.equal(hub.last, null);
 });
 
@@ -285,6 +286,9 @@ test("a relaxed match moves no trophies; the final exam is refused for a path wi
   const path = (exam: boolean) => ({ title: exam ? "With an exam" : "No exam", category: "Programming", description: "", visibility: "public", exam, steps: [step] });
   const noExam = (await read<NewPath>(await send("POST", "/api/paths", ada, path(false)), 201))._id;
   const withExam = (await read<NewPath>(await send("POST", "/api/paths", ada, path(true)), 201))._id;
+  const hub = await read<StadiumHub>(await send("GET", `/api/stadium?${tz}`, lee));
+  const here = hub.arenas.find((a) => a.key === "programming/javascript")?.paths.find((p) => p._id === withExam);
+  assert.deepEqual([here?.title, here?.questions, here?.steps], ["With an exam", 24, [{ setId: String(deep), title: "Deep dive" }]], "a path is in the topic all its steps are in");
   const exam = (id: string, more: object = {}) => send("POST", `/api/stadium/matches?${tz}`, lee, { exam: id, level: "master", seed: "x", ...more });
   assert.match(((await (await exam(noExam)).json()) as { error: string }).error, /no final exam/);
   assert.match(((await (await exam(withExam)).json()) as { error: string }).error, /Finish every step first/);

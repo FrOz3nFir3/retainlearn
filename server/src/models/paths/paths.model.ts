@@ -63,14 +63,17 @@ export async function pathById(id: string): Promise<PathDoc | null> {
   return Path.findById(id).lean<PathDoc>();
 }
 
-// A subject's paths to play on in the stadium: its listed public ones, and the ones you write or edit (private ones
-// too). The most recently changed first, up to 50. On the category + contentAt index.
-export async function pathsInSubject(category: string, userId: string | null): Promise<PathDoc[]> {
+// Some subjects' paths to play on in the stadium: their listed public ones, and the ones you write or edit (private
+// ones too). The most recently changed first, up to 50 a subject's worth. On the category + contentAt index.
+// lean-ctx: every path of the stadium's subjects on each visit (none in production yet, 2026-11-29); page them, or keep
+// each topic's, once there are hundreds.
+export async function pathsInSubjects(categories: readonly string[], userId: string | null): Promise<PathDoc[]> {
+  if (!categories.length) return [];
   const me = userId && Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : null;
   const yours = me ? [{ authorId: me }, { editorIds: me }] : [];
-  return Path.find({ category, deletedAt: null, $or: [{ visibility: "public", ...listedFilter() }, ...yours] })
+  return Path.find({ category: { $in: [...categories] }, deletedAt: null, $or: [{ visibility: "public", ...listedFilter() }, ...yours] })
     .sort({ contentAt: -1 })
-    .limit(50)
+    .limit(50 * categories.length)
     .lean<PathDoc[]>();
 }
 
