@@ -62,6 +62,18 @@ test("plainText drops tags and the code block's header bar, and reads entities",
   assert.equal(plainText(null), "");
 });
 
+test("a question made to repeat its opening tags is still read in one pass", () => {
+  const hostile = {
+    question: `${"<pre".repeat(50_000)}${'<div class="code-block-header"'.repeat(20_000)}`,
+    answer: "<p>A</p>",
+    wrongAnswers: ["<br     ".repeat(20_000), "&#".repeat(50_000)],
+  };
+  const started = performance.now();
+  timeParts(hostile);
+  plainText(hostile.question);
+  assert.ok(performance.now() - started < 1000, `took ${Math.round(performance.now() - started)} ms`);
+});
+
 test("a short question is easy, 15 s, and costs 1; code makes it medium; tracing long code makes it hard", () => {
   const short = { question: "<p>What is 2 + 2?</p>", answer: "<p>4</p>", wrongAnswers: ["<p>5</p>", "<p>3</p>"] };
   assert.equal(difficultyOf(short).level, "easy");

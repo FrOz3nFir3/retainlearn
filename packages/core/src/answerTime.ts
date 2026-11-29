@@ -25,44 +25,77 @@ export const DIFFICULTY: Record<Difficulty, { label: string; think: number; cost
 export const ANSWER_TIME = { min: 15, max: 120, step: 5, timeOut: 20, extra: 1.5 } as const;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-const CODE_HEADER = /<div class="code-block-header"[\s\S]*?<\/div>/gi; // the editor's "JavaScript" bar over a code block
-const CODE = /<pre[\s\S]*?<\/pre>/gi;
+// The HTML is anyone's study set, so it's read in one pass at most per step: indexOf and a character scan, never a
+// regular expression that searches ahead for a closing tag (one of those can take quadratic time on content made to
+// repeat its opening tag, and the server reads every question in a topic).
 
-// Plain text from the editor's HTML, with a space at every block edge so "demonstrate:</p><p>The effect" doesn't run
-// together. No DOM: the server runs it too.
+// The parts between `open` and `close` taken out (each replaced by a space), and what they were. One that never closes
+// isn't one.
+function cut(html: string, open: string, close: string): { rest: string; parts: string[] } {
+  const lower = html.toLowerCase();
+  const parts: string[] = [];
+  let rest = "";
+  let at = 0;
+  for (;;) {
+    const start = lower.indexOf(open, at);
+    const end = start < 0 ? -1 : lower.indexOf(close, start + open.length);
+    if (end < 0) return { rest: rest + html.slice(at), parts };
+    rest += `${html.slice(at, start)} `;
+    parts.push(html.slice(start, end + close.length));
+    at = end + close.length;
+  }
+}
+// The editor's "JavaScript" bar over a code block isn't content.
+const withoutHeaders = (html: string): string => cut(html, '<div class="code-block-header"', "</div>").rest;
+
+// Every tag dropped, each leaving a space (so "demonstrate:</p><p>The effect" doesn't run together).
+function withoutTags(html: string): string {
+  let out = "";
+  let inTag = false;
+  for (const ch of html) {
+    if (inTag) {
+      if (ch === ">") {
+        inTag = false;
+        out += " ";
+      }
+    } else if (ch === "<") inTag = true;
+    else out += ch;
+  }
+  return out;
+}
+
+const entity = (whole: string, name: string): string => {
+  if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? whole;
+  const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+  return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+};
+
+// Plain text from the editor's HTML, for counting, searching and showing as text (never as HTML). No DOM: the server
+// runs it too.
 export function plainText(html: string | null | undefined): string {
   if (!html) return "";
-  return html
-    .replace(CODE_HEADER, " ")
-    .replace(/<\/(p|li|div|pre|h[1-6]|ul|ol|blockquote)>|<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
-      if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? entity;
-      const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
-      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-    })
+  return withoutTags(withoutHeaders(html))
+    .replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, entity)
     .replace(/\s+/g, " ")
     .trim();
 }
 
-// The lines of code in the HTML's code blocks, blank ones left out.
-const linesIn = (html = ""): number =>
-  [...html.matchAll(CODE)].reduce(
-    (n, [pre]) =>
-      n +
-      pre
-        .replace(CODE_HEADER, "")
-        .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/<[^>]+>/g, "")
-        .split("\n")
-        .filter((line) => line.trim()).length,
-    0,
-  );
-const proseWords = (html = ""): number => plainText(html.replace(CODE, " ")).split(" ").filter(Boolean).length;
+// A part of a question split into its code blocks' lines (blank ones left out) and the words of the rest.
+function measure(html = ""): { lines: number; words: number; prose: string } {
+  const { rest, parts } = cut(html, "<pre", "</pre>");
+  const lines = parts.reduce((n, pre) => n + withoutTags(withoutHeaders(pre).replace(/<br\s*\/?>/gi, "\n")).split("\n").filter((line) => line.trim()).length, 0);
+  const prose = plainText(rest);
+  return { lines, words: prose.split(" ").filter(Boolean).length, prose };
+}
 
 // "What will be logged / printed / returned…" over a code block: you have to run the code in your head.
 const TRACE = /\b(log|logs|logged|print|printed|output|outputs|console|return|returns|returned|result|evaluates?|order of)\b/i;
-export const isTrace = (q: Pick<QuestionContent, "question">): boolean => linesIn(q.question) > 0 && TRACE.test(plainText(q.question.replace(CODE, " ")));
+export const isTrace = (q: Pick<QuestionContent, "question">): boolean => {
+  const { lines, prose } = measure(q.question);
+  return lines > 0 && TRACE.test(prose);
+};
+const linesIn = (html = ""): number => measure(html).lines;
+const proseWords = (html = ""): number => measure(html).words;
 
 const partsOf = (q: QuestionContent): string[] => [q.question, q.answer, ...q.wrongAnswers];
 
