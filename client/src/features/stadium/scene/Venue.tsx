@@ -17,7 +17,8 @@ export const GOAL_LINE = PITCH.d / 2 - 0.3; // the end lines, where the goals st
 export const BOWL = { rx: 7.75, rz: 10.85, step: 0.8, tiers: 4 };
 export const tierHeight = (t: number): number => 0.5 + t * 0.55;
 export const BOWL_EDGE = { rx: BOWL.rx + BOWL.tiers * BOWL.step, rz: BOWL.rz + BOWL.tiers * BOWL.step }; // the outside of the top tier
-// The floodlights' colour: warm white; amber while a final exam is on; red in a golden goal.
+// The floodlights' colour: warm white; amber while goals count double (the last turns: "exam time", the prototype
+// called it); red in a golden goal.
 export type Rim = "normal" | "exam" | "overtime";
 export const LAMP: Record<Rim, string> = { normal: "#FFF1C9", exam: "#FFB020", overtime: "#FF4D6D" };
 const BOARD: Record<Rim, string> = { normal: "#3B33C4", exam: "#B45309", overtime: "#BE123C" };

@@ -1,7 +1,7 @@
 // Training's frame and its skeleton (PLAN 14.15), loaded with the app so /stadium/training shows it the moment it's
 // opened, while the session is checked and while your fading cards load. The skeleton is the screen before a session
-// starts: the header, the flat pitch, and the intro beside it (under it on a phone); the topic is in the address, so
-// only how many are fading waits.
+// starts: the header, the pitch, and the intro beside it (under it on a phone); the topic is in the address, so only how
+// many are fading waits.
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { PlayerCardView } from "@retainlearn/core";
@@ -9,7 +9,7 @@ import { Icon } from "#components/ui/Icon.tsx";
 import { SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { cx } from "#utils/cx.ts";
 import { FrameSkeleton, PitchAndPanel, StadiumHeader } from "./MatchSkeleton.tsx";
-import { FlatPitch } from "./PenaltiesSkeleton.tsx";
+import { SkeletonPitch } from "./PenaltiesSkeleton.tsx";
 import { COST_COLOR } from "./stadiumView.ts";
 
 // The screen: back to the stadium and what's being trained (the topic, and its study set or path if it's one); the
@@ -80,7 +80,7 @@ export function TrainingSkeleton() {
       <TrainingLayout
         topic={topic}
         on={null}
-        pitch={<FlatPitch call={null} />}
+        pitch={<SkeletonPitch />}
         body={
           <TrainingIntro
             topic={topic}

@@ -4,14 +4,14 @@
 // penalty has its own clock, and a quicker goal scores more (60, and up to 40 for speed). The next comes by itself a few
 // seconds after (longer after a miss, to read the answer; Why? holds it). One try a day, begun when the first penalty
 // shows; leaving sends what you took (the rest are misses). Then the score, "Copy result" and today's table. A guest
-// takes them in the browser: scored here, not kept. On a flat pitch until the 3D stadium comes.
+// takes them in the browser: scored here, not kept. On the 3D pitch where the stadium is played in 3D (the taker sized
+// by how hard the question is, the call once the ball's gone in or not), else on a flat one.
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
-import { answerSeconds, penaltiesShareLine, penaltyPoints } from "@retainlearn/core";
+import { answerSeconds, costOf, penaltiesShareLine, penaltyPoints } from "@retainlearn/core";
 import type { AnswerPick, PenaltiesTable, PenaltyQuestion } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
-import { buttonClass } from "#components/ui/Button.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
@@ -19,12 +19,20 @@ import { browserTimeZone, useCampus } from "#features/campus/campusApi.ts";
 import { cx } from "#utils/cx.ts";
 import { ordinal } from "#utils/format.ts";
 import { penaltiesHref, stadiumHref } from "./addresses.ts";
-import { MatchFrame } from "./MatchSkeleton.tsx";
+import { FrameMessage, MatchFrame } from "./MatchSkeleton.tsx";
 import { FlatPitch, PenaltiesIntro, PenaltiesLayout, PenaltiesSkeleton, Spots, TAKE_FIRST } from "./PenaltiesSkeleton.tsx";
 import type { Call } from "./PenaltiesSkeleton.tsx";
+import { YOUR_COLOR } from "./Board.tsx";
+import { TurnPitch } from "./Pitch3d.tsx";
+import type { SceneStage } from "./scene/PitchScene.tsx";
 import { useFinishPenaltiesMutation, useGetPenaltiesQuery, useStartPenaltiesMutation } from "./stadiumApi.ts";
 import { LETTERS } from "./stadiumView.ts";
 import { WhyDialog } from "./WhyDialog.tsx";
+
+// The keeper you take them against (on the 3D pitch: their look comes from the name), in their kit.
+const KEEPER = { name: "Keeper", color: "#0EA5A4" };
+// A penalty's question as a card has it: its right answer and the wrong ones (for how hard it is, and Why?).
+const contentOf = (q: PenaltyQuestion) => ({ ...q, answer: q.options.find((o) => o.pick === "answer")?.text ?? "", wrongAnswers: q.options.filter((o) => o.pick !== "answer").map((o) => o.text) });
 
 // What's called as a penalty ends.
 const CALLS: Record<Call, string> = { goal: "GOAL!", save: "Saved!", wide: "Wide!", over: "Over the bar!", post: "Off the post!" };
@@ -78,6 +86,14 @@ export default function Penalties() {
   const playing = started && !finished;
   const cutoff = (q: PenaltyQuestion) => answerSeconds(q.seconds, extraTime);
   const limit = current ? cutoff(current) * 1000 : 0;
+  // The penalty being taken, for the 3D pitch: from when its question showed, on its clock, and how it ended.
+  const [stage, setStage] = useState<SceneStage | null>(null);
+  const show = (i: number, q: PenaltyQuestion) => {
+    const at = performance.now();
+    shownAt.current = at;
+    setLeft(cutoff(q));
+    setStage({ id: i + 1, by: "me", cost: costOf(contentOf(q)), level: 1, power: 1, start: at, end: at + cutoff(q) * 1000 });
+  };
 
   // A penalty taken, or its clock run out (picked null): a goal or a miss, then the next comes by itself.
   const take = (picked: AnswerPick) => {
@@ -86,6 +102,7 @@ export default function Penalties() {
     const goal = picked === "answer" && ms <= limit;
     const shot: Shot = { picked, ms, goal, call: callFor(goal) };
     setShots((s) => (s.length > index ? s : [...s, shot]));
+    setStage((st) => (st && st.id === index + 1 && !st.resolvedAt ? { ...st, result: goal ? "goal" : "stop", call: shot.call, resolvedAt: performance.now() } : st));
     setNext(goal ? NEXT_AFTER.goal : NEXT_AFTER.miss);
   };
 
@@ -117,8 +134,7 @@ export default function Penalties() {
     const following = questions[index + 1];
     if (!following) return void finishTry(shots);
     setIndex(index + 1);
-    setLeft(cutoff(following));
-    shownAt.current = performance.now();
+    show(index + 1, following);
   };
 
   const begin = async () => {
@@ -135,8 +151,7 @@ export default function Penalties() {
       }
     }
     setStarted(true);
-    setLeft(cutoff(first));
-    shownAt.current = performance.now();
+    show(0, first);
   };
 
   // The clock while you answer, counted from when the penalty showed; out of time is a miss.
@@ -195,19 +210,8 @@ export default function Penalties() {
 
   // ---------- The screen ----------
   if (!subject || !topic || view.isError) {
-    return (
-      <MatchFrame>
-        <div className="grid flex-1 place-items-center p-6 text-center">
-          <div>
-            <h1 className="text-xs text-white/50">Daily penalties</h1>
-            <p className="mt-1 font-semibold">{view.isError ? problemOf(view.error, "Today's penalties didn't load. Check your connection, then try again.") : "Choose a topic in the stadium first."}</p>
-            <Link to={back} className={cx(buttonClass("quiet"), "mt-3 bg-surface! text-ink!")}>
-              Back to the stadium
-            </Link>
-          </div>
-        </div>
-      </MatchFrame>
-    );
+    const why = view.isError ? problemOf(view.error, "Today's penalties didn't load. Check your connection, then try again.") : "Choose a topic in the stadium first.";
+    return <FrameMessage title="Daily penalties" message={why} back={back} backLabel="Back to the stadium" />;
   }
   if (session === "checking" || !data) return <PenaltiesSkeleton />;
 
@@ -347,14 +351,25 @@ export default function Penalties() {
         onBack={() => navigate(back)}
         spots={<Spots goals={finished ? finished.goals : shots.map((s) => s.goal)} total={Math.max(questions.length, finished?.goals.length ?? 0)} taking={playing && !mine ? index : null} />}
         pitch={
-          <>
-            <FlatPitch call={playing && mine ? mine.call : null} />
-            {playing && mine && (
-              <div key={index} className="pointer-events-none absolute inset-x-0 top-[14%] grid place-items-center">
-                <span className={cx("rounded-2xl px-5 py-2 font-display text-3xl font-bold shadow-xl motion-safe:animate-[kit-land_0.4s_ease-out_both]", mine.goal ? "bg-mint text-white" : "bg-white text-night")}>{CALLS[mine.call]}</span>
-              </div>
-            )}
-          </>
+          <TurnPitch
+            mode="penalty"
+            stage={playing ? stage : null}
+            label={`Penalty ${index + 1}`}
+            flat={<FlatPitch call={playing && mine ? mine.call : null} />}
+            banner={
+              playing &&
+              mine && (
+                <div key={index} className="pointer-events-none absolute inset-x-0 top-[14%] grid place-items-center">
+                  <span className={cx("rounded-2xl px-5 py-2 font-display text-3xl font-bold shadow-xl motion-safe:animate-[kit-land_0.4s_ease-out_both]", mine.goal ? "bg-mint text-white" : "bg-white text-night")}>{CALLS[mine.call]}</span>
+                </div>
+              )
+            }
+            results={finished ? finished.goals : shots.map((s) => s.goal)}
+            score={(goals) => ({ left: "YOU", right: "KEEPER", me: goals.filter(Boolean).length, bot: goals.filter((g) => !g).length, sub: `DAILY PENALTIES: ${data.topic.toUpperCase()}` })}
+            team={{ me: YOUR_COLOR, bot: KEEPER.color }}
+            keeper={KEEPER.name}
+            winner={finished && finished.goals.filter(Boolean).length * 2 >= finished.goals.length ? "me" : null}
+          />
         }
         body={body}
         bodyKey={`${started}-${index}-${Boolean(finished)}`}
@@ -362,7 +377,7 @@ export default function Penalties() {
       />
       {why && current && mine && (
         <WhyDialog
-          question={{ ...current, answer: current.options.find((o) => o.pick === "answer")?.text ?? "", wrongAnswers: current.options.filter((o) => o.pick !== "answer").map((o) => o.text) }}
+          question={contentOf(current)}
           right={mine.goal}
           picked={mine.picked === null ? null : (current.options.find((o) => o.pick === mine.picked)?.text ?? null)}
           who="You"

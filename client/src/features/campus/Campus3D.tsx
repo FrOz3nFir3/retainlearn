@@ -6,8 +6,7 @@
 // from a finished class, its building sparkles. The clock tower says where the bell stands (a toast). While the world's
 // code and models load, its loading screen. If the world can't start or the GPU gives it up (onBroken), the 2D campus
 // takes over, offering 3D again.
-import { Component, Suspense, lazy, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -27,6 +26,7 @@ import { useGetSubjectQuery } from "#features/subjects/subjectsApi.ts";
 import { useToday } from "./campusApi.ts";
 import { subjectPath } from "./subjects.ts";
 import { Timetable } from "./Timetable.tsx";
+import { SceneBoundary } from "./view.ts";
 import type { MapCommand, WorldView } from "./view.ts";
 import type { Inside } from "./scene/Interior.tsx";
 import type { ClassWalk } from "./scene/World.tsx";
@@ -131,7 +131,7 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
           </div>
         </>
       )}
-      <WorldBoundary onBroken={onBroken}>
+      <SceneBoundary name="The 3D campus" onError={onBroken}>
         <Suspense
           fallback={
             <Loading label="Opening your campus">
@@ -159,27 +159,8 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
             onLost={onBroken}
           />
         </Suspense>
-      </WorldBoundary>
+      </SceneBoundary>
       {onCampus && coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} onGo={coachGo} />}
     </div>
   );
-}
-
-// The world not starting (no WebGL context after all, a model that won't load): the 2D campus instead. A class
-// component: React catches errors only in one of those.
-class WorldBoundary extends Component<{ onBroken: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: Error) {
-    if (import.meta.env.DEV) console.error("The 3D campus didn't start:", error);
-    this.props.onBroken();
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }

@@ -1,22 +1,28 @@
-// A match's board drawn flat (the prototype's Arena.jsx FlatBoard): your goal at the bottom, the bot's at the top, and
-// a dot (with what it plays as) crossing on the card's clock: your answer clock, or the bot's visible thinking. Beside
-// each goal its side's badge: points (counting up: first to 20 wins), how many it still needs, its energy, what just
-// happened, an emote and a hot streak. The referee calls each outcome in the middle. The rim turns amber when goals
-// count double and rose in a golden goal. It's the board in 2D, with reduced motion, and until the 3D stadium comes.
-import { useEffect, useRef } from "react";
+// A match's board (the prototype's Arena.jsx): in 3D where the stadium is played in 3D (useStadium3d: your campus in 3D,
+// motion not reduced), else drawn flat, as it is when the 3D pitch doesn't start. Beside each goal its side's badge:
+// points (counting up: first to 20 wins), how many it still needs, its energy, what just happened, an emote and a hot
+// streak; the card in play crosses on its clock (your answer clock, or the bot's visible thinking) under what it plays
+// as; the referee calls each outcome. In 3D (scene/PitchScene.tsx) the badges, the label and the call are kept over the
+// scene, and the board counts each outcome when the scene shows it (the ball in the net, the attack stopped), not when
+// the answer is checked a moment before. Flat: your goal at the bottom, the bot's at the top, a dot crossing, the call
+// in the middle, and the rim amber when goals count double and rose in a golden goal.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { MATCH, STAR_LEVEL, roleOf } from "@retainlearn/core";
 import type { Side } from "@retainlearn/core";
 import { Icon } from "#components/ui/Icon.tsx";
+import { useStadium3d } from "#features/campus/view.ts";
 import { cx } from "#utils/cx.ts";
+import { LANDS_BY, Pitch3d, PitchSwitch } from "./Pitch3d.tsx";
+import type { Impact } from "./scene/PitchScene.tsx";
 import { COST_COLOR } from "./stadiumView.ts";
 
 // The card in play, for the board: who sent it, when it left and when it lands (null: no clock, a relaxed match), and
 // how it ended. A pass has no card.
 export type Stage = { id: number; by: Side; cost: number; level: number; power: number; start: number; end: number | null; pass?: boolean; result?: "goal" | "stop"; resolvedAt?: number };
-// What just happened, for the badges and the referee: a goal (side: who conceded it), a stop (side: who stopped it), or
-// a pass (side: who passed).
-export type Pop = { key: string; kind: "goal" | "stop" | "pass"; side: Side; points: number };
+// What just happened, for the badges and the referee: a goal (side: who conceded it), a stop (side: who stopped it; how,
+// once the 3D pitch has shown it), or a pass (side: who passed).
+export type Pop = { key: string; kind: "goal" | "stop" | "pass"; side: Side; points: number; how?: Impact["how"] };
 export type Said = { text: string; key: number } | null;
 
 export const YOUR_COLOR = "#4F46E5";
@@ -36,9 +42,121 @@ type Props = {
   pop: Pop | null;
   say: Record<Side, Said>;
   streak: number;
+  winner: Side | "draw" | null; // at the final whistle
+  bowl: boolean; // the 3D pitch shows the whole bowl: before kick-off, after the final whistle
 };
 
-export function Board({ phase, active, doubled, goldenGoal, points, energy, answering, bot, stage, pop, say, streak }: Props) {
+// skeleton: the board before the deal (no switch to press, and nothing of the 3D pitch until it has drawn).
+export function Board({ skeleton = false, ...props }: Props & { skeleton?: boolean }) {
+  const { in3d, can3d, pick } = useStadium3d();
+  const [failed, setFailed] = useState(false);
+  const show3d = in3d && !failed;
+  return (
+    <>
+      {show3d ? !skeleton && <Board3d {...props} onFail={() => setFailed(true)} /> : <FlatBoard {...props} />}
+      {can3d && !failed && <PitchSwitch in3d={show3d} {...(skeleton ? {} : { onPick: pick })} />}
+    </>
+  );
+}
+
+function Board3d({ turn, phase, active, doubled, goldenGoal, points, energy, answering, bot, stage, pop, say, streak, winner, bowl, onFail }: Props & { onFail: () => void }) {
+  const me = useRef<HTMLDivElement>(null);
+  const them = useRef<HTMLDivElement>(null);
+  const unit = useRef<HTMLDivElement>(null);
+  const referee = useRef<HTMLDivElement>(null);
+  const team: Record<Side, string> = { me: YOUR_COLOR, bot: bot.color };
+  const names: Record<Side, string> = { me: "You", bot: bot.name };
+  // The points and the call as the scene shows them: each outcome when it lands, or a moment later whatever happens.
+  const [shown, setShown] = useState(points);
+  const [landed, setLanded] = useState<Impact | null>(null);
+  const latest = useRef(points);
+  useLayoutEffect(() => {
+    latest.current = points;
+  });
+  const onImpact = useCallback((impact: Impact) => {
+    setLanded(impact);
+    setShown(latest.current);
+  }, []);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(latest.current), LANDS_BY);
+    return () => clearTimeout(t);
+  }, [points.me, points.bot]);
+  const resolved = stage?.resolvedAt ? stage : null;
+  useEffect(() => {
+    if (!resolved) return;
+    const t = setTimeout(() => setLanded((l) => (l?.id === resolved.id ? l : { id: resolved.id, kind: resolved.pass ? "pass" : (resolved.result ?? "stop") })), LANDS_BY);
+    return () => clearTimeout(t);
+  }, [resolved]);
+  const call = pop && stage && landed?.id === stage.id ? { ...pop, how: landed.how } : null;
+
+  // The LED boards: the score, and what's on.
+  const leader: Side = shown.me >= shown.bot ? "me" : "bot";
+  const need = MATCH.points - shown[leader];
+  const upper = bot.name.toUpperCase();
+  const sub = winner
+    ? winner === "draw"
+      ? "DRAW"
+      : winner === "me"
+        ? "YOU WIN!"
+        : `${upper} WINS`
+    : goldenGoal
+      ? "GOLDEN GOAL: NEXT GOAL WINS"
+      : need <= 6
+        ? `${leader === "me" ? "YOU NEED" : `${upper} NEEDS`} ${need} TO WIN`
+        : doubled
+          ? "GOALS COUNT DOUBLE"
+          : `TURN ${Math.min(turn, MATCH.turns)} OF ${MATCH.turns}, FIRST TO ${MATCH.points}`;
+
+  const badge = (side: Side): ReactNode => (
+    <Badge
+      name={names[side]}
+      tag={side === "bot" ? "Bot" : undefined}
+      points={shown[side]}
+      energy={energy[side]}
+      color={team[side]}
+      side={side}
+      pop={call}
+      thinking={answering === side}
+      say={say[side]}
+      streak={side === "me" ? streak : 0}
+    />
+  );
+  // Each kept over the scene where it says (pinned by its top left corner), hidden until it's placed.
+  const pinned = "pointer-events-none absolute top-0 left-0 will-change-transform";
+  return (
+    <div className="absolute inset-0">
+      <Pitch3d
+        mode="match"
+        stage={stage}
+        active={phase === "over" ? null : active}
+        answering={answering}
+        winner={winner}
+        team={team}
+        keeper={bot.name}
+        rim={goldenGoal ? "overtime" : doubled ? "exam" : "normal"}
+        score={{ left: "YOU", right: upper, me: shown.me, bot: shown.bot, sub }}
+        anchors={{ me, bot: them, unit, ref: referee }}
+        bowl={bowl}
+        onImpact={onImpact}
+        onFail={onFail}
+      />
+      <div ref={them} className={cx(pinned, "invisible")}>
+        {badge("bot")}
+      </div>
+      <div ref={me} className={cx(pinned, "invisible")}>
+        {badge("me")}
+      </div>
+      <div ref={unit} className={cx(pinned, "opacity-0 transition-opacity duration-200")}>
+        {stage && !stage.pass && <UnitLabel stage={stage} color={team[stage.by]} className="-translate-x-1/2 -translate-y-full pb-1" />}
+      </div>
+      <div ref={referee} className={cx(pinned, "invisible z-10")}>
+        <div className="-translate-x-1/2 -translate-y-full">{call && <RefCall pop={call} names={names} />}</div>
+      </div>
+    </div>
+  );
+}
+
+function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answering, bot, stage, pop, say, streak }: Props) {
   const rim = goldenGoal ? "ring-rose-500" : doubled ? "ring-amber-500" : "ring-brand-deep";
   const team: Record<Side, string> = { me: YOUR_COLOR, bot: bot.color };
   const names: Record<Side, string> = { me: "You", bot: bot.name };
@@ -119,11 +237,12 @@ export function Board({ phase, active, doubled, goldenGoal, points, energy, answ
   );
 }
 
-// The referee's call after each answer: a goal and the points it scores, or the ball won back.
+// The referee's call after each answer: a goal and the points it scores, or the ball won back (in 3D, saved when the
+// keeper caught it).
 function RefCall({ pop, names }: { pop: Pop; names: Record<Side, string> }) {
   if (pop.kind === "pass") return null;
   const goal = pop.kind === "goal"; // pop.side: who conceded it, or who stopped it
-  const text = goal ? `Goal! ${names[other(pop.side)]} +${pop.points}` : `${names[pop.side]} won the ball, +1 energy`;
+  const text = goal ? `Goal! ${names[other(pop.side)]} +${pop.points}` : `${names[pop.side]} ${pop.how === "save" ? "saved it" : "won the ball"}, +1 energy`;
   const tone = !goal ? "bg-surface text-ink" : pop.side === "me" ? "bg-rose-500 text-white" : "bg-mint text-white";
   return (
     <span key={pop.key} role="status" className={cx("flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap shadow-lg ring-2 ring-white motion-safe:animate-[kit-rise_0.3s_ease-out_both]", tone)}>
@@ -133,11 +252,12 @@ function RefCall({ pop, names }: { pop: Pop; names: Record<Side, string> }) {
   );
 }
 
-// Over the dot: what the card plays as and what a goal from it scores (a gold star for a card you know well).
-function UnitLabel({ stage, color }: { stage: Stage; color: string }) {
+// Beside the dot (over the player, in 3D): what the card plays as and what a goal from it scores (a gold star for a
+// card you know well).
+function UnitLabel({ stage, color, className = "absolute top-1/2 right-full mr-2 -translate-y-1/2" }: { stage: Stage; color: string; className?: string }) {
   const star = stage.level >= STAR_LEVEL;
   return (
-    <div className="absolute top-1/2 right-full mr-2 -translate-y-1/2">
+    <div className={className}>
       <div className="flex items-center gap-1.5 rounded-full bg-night/85 py-0.5 pr-2.5 pl-1 text-[11px] font-semibold whitespace-nowrap text-white shadow-lg ring-2" style={{ "--tw-ring-color": star ? "#F5C542" : color } as React.CSSProperties}>
         <span className="grid size-4 place-items-center rounded-full text-[9px] font-bold" style={{ background: COST_COLOR[stage.cost] }}>
           {stage.cost}
