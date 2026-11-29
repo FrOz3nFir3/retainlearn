@@ -7,6 +7,13 @@ import { PathContent, StepId, TEST_OUT } from "./paths.ts";
 import type { PathStep, PathVersion, PathVisibility, StepCheck, StepSet } from "./paths.ts";
 import { CLASS_MODES } from "./timetable.ts";
 import type { ClassMode, Period } from "./timetable.ts";
+import { BOT_LEVELS, BotSeed } from "./bots.ts";
+import type { Bot, BotLevel } from "./bots.ts";
+import { MATCH } from "./match.ts";
+import type { MatchCard, Outcome, Side } from "./match.ts";
+import type { PlayerCardStats } from "./answerTime.ts";
+import { PENALTIES } from "./penalties.ts";
+import { TRAINING } from "./training.ts";
 import type { SubjectStatus } from "./progress.ts";
 import type { Day, FlashcardProgress, QuestionProgress } from "./types.ts";
 
@@ -39,11 +46,13 @@ export type Theme = (typeof THEMES)[number];
 // sky: the campus sky as your time has it ("auto"), or always one part of the day.
 export const SKIES = ["auto", "morning", "afternoon", "evening", "night"] as const;
 export type Sky = (typeof SKIES)[number];
+// extraTime: x1.5 on every answer clock in the stadium (the daily penalties still score speed against the standard time).
 export const SettingsPatch = z.object({
   studyView: z.enum(STUDY_VIEWS).optional(),
   theme: z.enum(THEMES).optional(),
   view3d: z.boolean().nullable().optional(),
   sky: z.enum(SKIES).optional(),
+  extraTime: z.boolean().optional(),
 });
 export type SettingsPatchBody = z.input<typeof SettingsPatch>;
 
@@ -403,3 +412,155 @@ export type CampusPath = {
   current: { n: number; stepId: string; setId: string; name: string; category: string; step: string | null } | null;
   setIds: string[]; // its steps' study sets, in its order (a classroom's banner, and its skeleton, know whether to show)
 };
+
+// ---------- The stadium (Phase 4): /api/stadium ----------
+// Matches against bots, the daily penalties and training, in a topic: a subject's main topic, as its study sets name it.
+// Its questions are the topic's listed study sets', plus your own and the ones you've studied (the daily penalties:
+// listed sets only, since everyone takes the same).
+
+export const ArenaTopic = z.string().trim().min(1, "Choose a topic.").max(60);
+// What a match, a session of training or your cards are on: a topic, or one of its study sets or paths.
+const scopeShape = { subject: SubjectName, topic: ArenaTopic, set: ObjectIdHex.optional(), path: ObjectIdHex.optional() };
+const oneScope = (s: { set?: string; path?: string }) => !(s.set && s.path);
+const ONE_SCOPE = "Choose a study set or a path, not both.";
+export const StadiumScope = z.object(scopeShape).refine(oneScope, ONE_SCOPE);
+export type StadiumScopeBody = z.input<typeof StadiumScope>;
+export type StadiumChoice = { subject: string; topic: string; set: string | null; path: string | null };
+
+// A question as the stadium shows it: its set, and its topic line (the short topic of the flashcard it's linked to,
+// else the set's subtopic).
+export type StadiumQuestion = { _id: string; setId: string; subtopic: string; topic: string; question: string; answer: string; wrongAnswers: string[]; flashcardId: string | null };
+
+// Today's daily penalties in a topic, done: the score and each penalty's goal or miss.
+export type PenaltiesDone = { score: number; goals: boolean[] };
+
+// GET /api/stadium?tz=…&subject=…&topic=…: the stadium, for everyone (signed out: its topics and their questions).
+export const StadiumQuery = z.object({ tz: TimeZone, subject: SubjectName.optional(), topic: ArenaTopic.optional() });
+export type StadiumArena = {
+  key: string;
+  subject: string;
+  topic: string;
+  questions: number;
+  listed: number; // questions in its listed sets: what the daily penalties draw on
+  cards: number; // yours there, and how many are fading, and how many of its questions you've answered
+  fading: number;
+  answered: number;
+  trophies: number;
+  beaten: BotLevel[];
+  penalties: PenaltiesDone | null; // today's, yours
+};
+export type StadiumScopeView = { _id: string; title: string; questions: number; cards: number; fading: number; answered: number };
+export type StadiumHub = {
+  day: Day;
+  arenas: StadiumArena[]; // ready ones first, then your subjects', then by your cards, then by questions
+  last: StadiumChoice | null;
+  extraTime: boolean;
+  // The topic asked for, else the last you chose, else the first: its study sets, and its paths (every step in it).
+  arena: { key: string; subject: string; topic: string; sets: (StadiumScopeView & { listed: boolean })[]; paths: (StadiumScopeView & { steps: number })[] } | null;
+};
+
+// PUT /api/stadium/choice  StadiumScope: what you chose to play on, remembered for next time and your other devices.
+
+// GET /api/stadium/cards?tz=…&subject=…&topic=…[&set=…|&path=…]&search=…&show=…&page=…: your player cards there, 24 a
+// page, the fading first, then by level. search: in the question and its answer. show: all, fading, or one cost.
+export const CARDS_PER_PAGE = 24;
+export const CARD_FILTERS = ["all", "fading", "cost1", "cost2", "cost3", "cost4"] as const;
+export const PlayerCardsQuery = z
+  .object({
+    ...scopeShape,
+    tz: TimeZone,
+    search: z.string().trim().max(100).default(""),
+    show: z.enum(CARD_FILTERS).default("all"),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+  })
+  .refine(oneScope, ONE_SCOPE);
+export type PlayerCardView = StadiumQuestion & PlayerCardStats;
+export type PlayerCardsPage = { cards: PlayerCardView[]; total: number; page: number; pages: number; counts: { all: number; fading: number; cost: number[] } };
+
+// POST /api/stadium/matches?tz=…  NewMatch: a match against one of the bots the stadium showed (its level and the
+// seed it was met with), or a path's final exam, dealt here and kept until it's finished. A match of yours still
+// playing is left first (a loss, unless it was relaxed).
+export const NewMatch = z
+  .object({
+    scope: StadiumScope.optional(),
+    exam: ObjectIdHex.optional(),
+    level: z.enum(BOT_LEVELS).default("rookie"),
+    seed: z.string().regex(BotSeed, "must be a seed"),
+    relaxed: z.boolean().default(false),
+  })
+  .refine((m) => Boolean(m.scope) !== Boolean(m.exam), "Choose what to play on, or a path's exam.")
+  .refine((m) => !(m.exam && m.relaxed), "A final exam is always timed.");
+export type NewMatchBody = z.input<typeof NewMatch>;
+export type MatchQuestion = StadiumQuestion & MatchCard;
+export type MatchStart = {
+  _id: string;
+  bot: Bot;
+  seed: string;
+  relaxed: boolean;
+  extraTime: boolean;
+  exam: { pathId: string; title: string } | null;
+  scope: { subject: string; topic: string; set: { _id: string; title: string } | null; path: { _id: string; title: string } | null };
+  first: Side;
+  mine: MatchQuestion[]; // in the order dealt: the first 4 held
+  theirs: MatchQuestion[];
+  misses: string[]; // which of theirs you'd missed before, as a Master bot aims (MatchSetup.yourMisses)
+  left: { outcome: Outcome; trophies: number } | null; // a match of yours still playing, left to start this one
+};
+
+// POST /api/stadium/matches/:id/finish?tz=…  MatchFinish: what you did (MatchAction, in order), replayed and checked
+// here before it counts. left: you left before the final whistle (what you'd answered still counts for your cards).
+export const MatchParams = z.object({ id: ObjectIdHex });
+const PickInput = z.union([z.literal("answer"), z.number().int().min(0).max(50)]).nullable();
+export const MatchActionInput = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("play"), card: ObjectIdHex }),
+  z.object({ kind: z.literal("pass") }),
+  z.object({ kind: z.literal("answer"), picked: PickInput, ms, timeOut: z.boolean().default(false) }),
+]);
+export const MatchFinish = z.object({ actions: z.array(MatchActionInput).max(MATCH.turns + MATCH.goldenGoalTurns), left: z.boolean().default(false) });
+export type MatchFinishBody = z.input<typeof MatchFinish>;
+export type MatchResult = {
+  outcome: Outcome;
+  finished: boolean;
+  points: { me: number; bot: number };
+  goldenGoal: boolean;
+  trophies: { change: number; total: number } | null; // null: a relaxed match or an exam
+  xp: number;
+  unlocked: BotLevel | null; // the bot this win opened
+  skill: { pathId: string; title: string; at: string } | null; // a final exam won
+  questions: Record<string, QuestionProgress>; // the bot's questions you answered, as your progress has them now
+  earned: number; // player cards won
+  streak: { count: number; firstToday: boolean };
+  timetableDone: boolean;
+};
+
+// GET /api/stadium/penalties?tz=…&subject=…&topic=…: today's five in a topic, for everyone (a guest takes them in the
+// browser and nothing is kept), each answer marked by its pick, in today's order. Signed in: your try and the table.
+export const PenaltiesQuery = z.object({ tz: TimeZone, subject: SubjectName, topic: ArenaTopic });
+export type PenaltyQuestion = Omit<StadiumQuestion, "answer" | "wrongAnswers"> & { options: { pick: "answer" | number; text: string }[]; seconds: number };
+export type PenaltiesTable = { rows: { rank: number; username: string; name: string; score: number; goals: number; you: boolean }[]; you: { rank: number; score: number } | null; players: number };
+export type PenaltiesTry = { _id: string; status: "started" | "done"; score: number; goals: boolean[] };
+export type PenaltiesView = { day: Day; subject: string; topic: string; questions: PenaltyQuestion[]; you: PenaltiesTry | null; table: PenaltiesTable | null };
+
+// POST /api/stadium/penalties?tz=…  PenaltiesStart: today's one try, begun (the first penalty is on screen). Again the
+// same day: 409, with the try.
+export const PenaltiesStart = z.object({ subject: SubjectName, topic: ArenaTopic });
+// POST /api/stadium/penalties/:id/finish?tz=…  PenaltiesFinish: the penalties taken, in order (picked, how long each
+// took). Sent when the last is taken, or when you leave (the rest count as misses). Once only.
+export const PenaltiesFinish = z.object({ shots: z.array(z.object({ picked: PickInput, ms })).max(PENALTIES.count) });
+export type PenaltiesFinishBody = z.input<typeof PenaltiesFinish>;
+export type PenaltiesResult = PenaltiesDone & { xp: number; table: PenaltiesTable; streak: { count: number; firstToday: boolean }; timetableDone: boolean };
+
+// GET /api/stadium/training?tz=…&subject=…&topic=…[&set=…|&path=…]: a session's cards (your fading ones there, up to 10,
+// the longest-forgotten first), and how many are fading in all.
+export const TrainingQuery = z.object({ ...scopeShape, tz: TimeZone }).refine(oneScope, ONE_SCOPE);
+export type TrainingView = { cards: PlayerCardView[]; fading: number };
+// POST /api/stadium/training?tz=…  SaveTraining: a session's answers, a few at a time as it goes (like a class's), so
+// leaving halfway loses nothing. session names one session, new each time it starts; seq numbers its batches, and a
+// batch sent twice counts once. Each answer must be to one of your player cards.
+export const SaveTraining = z.object({
+  session: z.string().min(1).max(80),
+  seq: z.number().int().min(1).max(1000),
+  answers: z.array(z.object({ setId: ObjectIdHex, questionId: ObjectIdHex, correct: z.boolean(), ms })).min(1).max(TRAINING.cards),
+});
+export type SaveTrainingBody = z.input<typeof SaveTraining>;
+export type SavedTraining = { saved: boolean; questions: Record<string, QuestionProgress>; xp: number };
