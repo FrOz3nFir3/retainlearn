@@ -47,7 +47,9 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
   // comes back here after). One at a time.
   const [walk, setWalk] = useState<ClassWalk | null>(null);
   const walkToClass = (category: string, to: string) => setWalk((w) => w ?? { category, then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() });
-  const startClass = (period: Campus["timetable"][number], to: string) => walkToClass(period.set?.category ?? "", to);
+  // The day's match period walks you to the stadium instead.
+  const startClass = (period: Campus["timetable"][number], to: string) =>
+    period.kind === "match" ? setWalk((w) => w ?? { category: "", place: "stadium", then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() }) : walkToClass(period.set?.category ?? "", to);
   // A walk that hasn't arrived in 20 s (a route that can't be walked, say): the class opens anyway, so Start is never
   // left waiting. The longest walk, across a big campus at a run, takes about 12 s.
   useEffect(() => {
@@ -151,6 +153,7 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
             onAddSubject={() => navigate("/subjects")}
             onReportCard={() => navigate("/report-card")}
             onPaths={() => navigate("/paths")}
+            onStadium={() => navigate("/stadium")}
             onTower={tower}
             onRing={() => setRinging(true)}
             onLost={onBroken}

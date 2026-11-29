@@ -1,11 +1,11 @@
 // Where you can walk on the campus (the prototype's scene/nav.js): a 1 m grid over the lot, with the buildings, the
-// clock tower, the fountain, the trees, the lamps and the coach's office blocked. A* finds a route on the grid; the
-// route is then pulled straight wherever nothing is in the way, so you walk in lines and round corners instead of
-// zig-zagging from cell to cell.
+// clock tower, the fountain, the trees, the lamps, the coach's office, the noticeboard and the stadium blocked. A*
+// finds a route on the grid; the route is then pulled straight wherever nothing is in the way, so you walk in lines and
+// round corners instead of zig-zagging from cell to cell.
 import * as THREE from "three";
 import { occupiedPoints } from "./layout.ts";
 import type { CampusLayout } from "./layout.ts";
-import { FOUNTAIN, LAMPS, NOTICEBOARD, OFFICE, treeSpots } from "./places.ts";
+import { FOUNTAIN, LAMPS, NOTICEBOARD, OFFICE, STADIUM, treeSpots } from "./places.ts";
 import type { XZ } from "./places.ts";
 import { facingCenter } from "./util.ts";
 
@@ -48,6 +48,7 @@ function build(layout: CampusLayout, fountain: boolean): Nav {
     ...LAMPS.map((p) => disc(p, 0.2 + BODY)),
     box(OFFICE.pos, OFFICE.rot, 3.3 + BODY, 2.5 + BODY), // the coach's office, on its base
     box(NOTICEBOARD.pos, NOTICEBOARD.rot, 1.9 + BODY, 0.3 + BODY), // the paths' noticeboard
+    box(STADIUM.pos, facingCenter(STADIUM.pos), STADIUM.size[0] / 2 + BODY, STADIUM.size[1] / 2 + BODY), // the stadium's bowl
   ];
   const n = Math.ceil(half * 2);
   const blocked = new Uint8Array(n * n);
