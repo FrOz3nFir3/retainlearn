@@ -27,6 +27,7 @@ import { SubjectsSkeleton } from "#features/subjects/SubjectsSkeleton.tsx";
 import { PathsSkeleton } from "#features/paths/PathsSkeleton.tsx";
 import { PathSkeleton } from "#features/paths/PathSkeleton.tsx";
 import { PathEditorSkeleton } from "#features/paths/PathEditorSkeleton.tsx";
+import { StadiumSkeleton } from "#features/stadium/StadiumSkeleton.tsx";
 import { SignInSkeleton } from "#features/sign-in/SignInSkeleton.tsx";
 // The home page for visitors comes with the app: most of them land there.
 import Landing from "#features/landing/Landing.tsx";
@@ -41,6 +42,7 @@ const Subject = lazy(() => import("#features/subjects/Subject.tsx"));
 const Paths = lazy(() => import("#features/paths/Paths.tsx"));
 const PathPage = lazy(() => import("#features/paths/Path.tsx"));
 const PathEditor = lazy(() => import("#features/paths/PathEditor.tsx"));
+const Stadium = lazy(() => import("#features/stadium/Stadium.tsx"));
 const ReportCard = lazy(() => import("#features/report-card/ReportCard.tsx"));
 const Profile = lazy(() => import("#features/profile/Profile.tsx"));
 const PublicProfile = lazy(() => import("#features/profile/PublicProfile.tsx"));
@@ -76,8 +78,8 @@ const HomeRoute = () =>
 const RootLayout = () => {
   useSessionCheck();
   const { pathname } = useLocation();
-  // A class, and signing in or up, take the whole screen: no bars.
-  const inClass = isClassPath(pathname) || pathname === "/sign-in" || pathname === "/sign-up";
+  // A class, a match, the daily penalties and training, and signing in or up, take the whole screen: no bars.
+  const inClass = isClassPath(pathname) || pathname.startsWith("/stadium/") || pathname === "/sign-in" || pathname === "/sign-up";
   return (
   <CrashScreen>
     <div className={`bg-chalk min-h-dvh flex flex-col ${inClass ? "" : "max-md:pb-[calc(3.75rem+max(0.25rem,env(safe-area-inset-bottom,0px)))]"}`}>
@@ -162,6 +164,14 @@ const router = createBrowserRouter([
         element: (
           <Suspense fallback={<PathEditorSkeleton />}>
             <PathEditor />
+          </Suspense>
+        ),
+      },
+      {
+        path: "stadium",
+        element: (
+          <Suspense fallback={<StadiumSkeleton />}>
+            <Stadium />
           </Suspense>
         ),
       },

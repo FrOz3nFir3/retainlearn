@@ -261,7 +261,7 @@ export function CardDialog({ card, onClose, actions }: { card: PlayerCardView; o
       }
     >
       <CardDetails card={card} set={set} reveal={reveal} />
-      {reveal && set && question && <Why question={question} flashcards={set.flashcards} className="mt-3 border border-ink/8" />}
+      {reveal && set && question && <Why question={question} flashcards={set.flashcards} className="mt-3 rounded-2xl border border-ink/8 bg-surface p-4" />}
     </Dialog>
   );
 }
