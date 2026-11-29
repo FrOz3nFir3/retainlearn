@@ -3,15 +3,18 @@
 // it) and you haven't asked for reduced motion. WebGL drawn in software only (no usable graphics card: a few frames a
 // second) starts in 2D, though the switch still offers 3D; without WebGL at all, 2D whatever the pick. This browser
 // keeps a copy of the answer, so the campus's skeleton, shown before the campus's data arrives, is the right one. Also
-// which pages the 3D world stays behind (useWorld), and whether 3D broke on this device. No three.js here: the
-// skeleton and the app's frame load it with the app.
-import { useSyncExternalStore } from "react";
+// which pages the 3D world stays behind (useWorld), whether 3D broke on this device, whether the stadium's screens play
+// in 3D (useStadium3d), and the boundary a 3D scene starts in (SceneBoundary). No three.js here: the skeleton and the
+// app's frame load it with the app.
+import { Component, useSyncExternalStore } from "react";
+import type { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
 import type { Campus } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
-import { useCampus } from "./campusApi.ts";
+import { useMedia } from "#hooks/useMedia.ts";
+import { useCampus, useSaveSettingsMutation } from "./campusApi.ts";
 
 const KEY = "retainlearn:campus-3d";
 
@@ -50,13 +53,22 @@ export function lastView(): boolean | null {
   }
 }
 
+const keptListeners = new Set<() => void>();
 export function keepView(in3d: boolean): void {
   try {
-    if (lastView() !== in3d) localStorage.setItem(KEY, in3d ? "3d" : "2d");
+    if (lastView() === in3d) return;
+    localStorage.setItem(KEY, in3d ? "3d" : "2d");
+    keptListeners.forEach((listener) => listener());
   } catch {
     // Not kept: the skeleton guesses from the device instead.
   }
 }
+// The copy, kept up to date as it changes (a visitor switching the stadium's pitch).
+const onKept = (listener: () => void) => {
+  keptListeners.add(listener);
+  return () => void keptListeners.delete(listener);
+};
+const useLastView = (): boolean | null => useSyncExternalStore(onKept, lastView, () => null);
 
 // The skeleton's guess, before the campus's data arrives.
 export const guessView = (): boolean => webglWorks() && (lastView() ?? shows3d(null));
@@ -168,3 +180,43 @@ export function forgetView(): void {
 
 // Whether you see your campus in 3D: from its data, or before it arrives, from this browser's copy (shown here before).
 export const plays3d = (campus: Campus | undefined): boolean => (campus ? shows3d(campus.player.settings.view3d) : webglWorks() && lastView() === true);
+
+// Whether the stadium's screens (a match, the daily penalties, training) are played in 3D (in3d): where your campus shows
+// in 3D (from its data; before it arrives, or for a visitor, the skeleton's guess: this browser's copy, or what the
+// device suits), never with reduced motion or once 3D broke on this device. can3d: whether this device can play them in
+// 3D at all, so the switch between the two (pick) is worth offering. The screens and their skeletons ask the same.
+// pick: your campus's own setting, as its switch saves it (the campus follows); a visitor's is kept in this browser.
+export function useStadium3d(): { in3d: boolean; can3d: boolean; pick: (in3d: boolean) => void } {
+  const session = useSession();
+  const campus = useCampus(session !== "in");
+  const [save] = useSaveSettingsMutation();
+  const isBroken = useBroken();
+  const still = useMedia("(prefers-reduced-motion: reduce)");
+  const kept = useLastView();
+  const can3d = webglWorks() && !isBroken && !still;
+  const pick = (in3d: boolean) => {
+    keepView(in3d);
+    if (session === "in") void save({ view3d: in3d });
+  };
+  return { in3d: can3d && (campus.data ? shows3d(campus.data.player.settings.view3d) : (kept ?? shows3d(null))), can3d, pick };
+}
+
+// A 3D scene that doesn't start (no WebGL context after all, a model that won't load): nothing in its place, and
+// onError says so, for the page to show its 2D instead. A class component: React catches errors only in one of those.
+// name: what didn't start, for development's console.
+export class SceneBoundary extends Component<{ name: string; onError: () => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error) {
+    if (import.meta.env.DEV) console.error(`${this.props.name} didn't start:`, error);
+    this.props.onError();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}

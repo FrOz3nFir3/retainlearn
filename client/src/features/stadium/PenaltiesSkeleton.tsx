@@ -1,7 +1,7 @@
 // The daily penalties' frame and its skeleton (PLAN 14.15). The skeleton is loaded with the app, so /stadium/penalties
 // shows it the moment it's opened, while the session is checked and while today's five load. It's the screen's own
-// frame: the header (the topic, the day, the five spots), the flat pitch, and the panel with the intro (beside the
-// pitch on a wide screen, under it on a phone); the topic is in the address, so only today's clocks wait.
+// frame: the header (the topic, the day, the five spots), the pitch, and the panel with the intro (beside the pitch on
+// a wide screen, under it on a phone); the topic is in the address, so only today's clocks wait.
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PENALTIES } from "@retainlearn/core";
@@ -9,6 +9,8 @@ import { useSession } from "#app/session.ts";
 import { Icon } from "#components/ui/Icon.tsx";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
 import { useToday } from "#features/campus/campusApi.ts";
+import { useStadium3d } from "#features/campus/view.ts";
+import { PitchSwitch } from "./Pitch3d.tsx";
 import { cx } from "#utils/cx.ts";
 import { dayName } from "#utils/format.ts";
 import { FrameSkeleton, PitchAndPanel, StadiumHeader } from "./MatchSkeleton.tsx";
@@ -58,7 +60,7 @@ export function Spots({ goals, total, taking }: { goals: readonly boolean[]; tot
   );
 }
 
-// Without 3D (until the 3D stadium comes): the goal and the ball, and where the ball went.
+// The pitch without 3D: the goal and the ball, and where the ball went.
 export function FlatPitch({ call }: { call: Call | null }) {
   return (
     <div className="grid h-full place-items-center bg-linear-to-b from-emerald-700 to-emerald-900">
@@ -67,6 +69,17 @@ export function FlatPitch({ call }: { call: Call | null }) {
         <Icon name="ball" className={cx("size-7 text-white motion-safe:transition-transform motion-safe:duration-500", call && BALL[call])} />
       </div>
     </div>
+  );
+}
+// The pitch in a skeleton: the flat one, or nothing where the stadium is played in 3D (the 3D pitch shows nothing until
+// it has drawn); and the switch between the two where this device can play in 3D.
+export function SkeletonPitch() {
+  const { in3d, can3d } = useStadium3d();
+  return (
+    <>
+      {!in3d && <FlatPitch call={null} />}
+      {can3d && <PitchSwitch in3d={in3d} />}
+    </>
   );
 }
 const BALL: Record<Call, string> = {
@@ -144,7 +157,7 @@ export function PenaltiesSkeleton() {
         topic={topic}
         day={today}
         spots={<Spots goals={[]} total={PENALTIES.count} taking={null} />}
-        pitch={<FlatPitch call={null} />}
+        pitch={<SkeletonPitch />}
         body={<PenaltiesIntro topic={topic} count={PENALTIES.count} clocks={null} signedIn={signedIn} />}
         footer={<SkeletonBlock className="ml-auto h-9 w-52 rounded-xl" />}
       />

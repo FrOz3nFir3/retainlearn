@@ -5,23 +5,26 @@
 // takes on a drill. Right, and the card is back to full strength (and up a level); a miss leaves it fading, on your list
 // to go over. No clock and no score: that's a match and the daily penalties. Each answer is saved as it's given,
 // numbered within the session, so one sent twice counts once; the next card comes by itself (4 s after a right answer,
-// 8 after a miss, to read the answer; Why? holds it). On a flat pitch until the 3D stadium comes.
+// 8 after a miss, to read the answer; Why? holds it). On the 3D pitch where the stadium is played in 3D (the squad in
+// training bibs on the touchline, each card's player on its drill), else on a flat one.
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { playerCardStats } from "@retainlearn/core";
 import type { PlayerCardView } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
-import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { browserTimeZone, useToday } from "#features/campus/campusApi.ts";
 import { cx } from "#utils/cx.ts";
 import { stadiumHref, trainingHref } from "./addresses.ts";
 import type { StadiumPlace } from "./addresses.ts";
-import { MatchFrame } from "./MatchSkeleton.tsx";
+import { YOUR_COLOR } from "./Board.tsx";
+import { FrameMessage, MatchFrame } from "./MatchSkeleton.tsx";
 import { FlatPitch } from "./PenaltiesSkeleton.tsx";
+import { TurnPitch } from "./Pitch3d.tsx";
 import { PlayerCard } from "./PlayerCard.tsx";
+import type { SceneStage } from "./scene/PitchScene.tsx";
 import { useGetTrainingQuery, useSaveTrainingMutation } from "./stadiumApi.ts";
 import { COST_COLOR, LETTERS, shuffledAnswers } from "./stadiumView.ts";
 import type { Shown } from "./stadiumView.ts";
@@ -47,6 +50,7 @@ function drillsFor(n: number): Drill[] {
 }
 // The next card comes by itself this many seconds after a right answer, or after a miss (the answer to read).
 const WAIT = { right: 4, miss: 8 };
+const COACH_COLOR = "#0EA5A4"; // the empty goal's net, on the 3D pitch
 // An answer not saved is sent again after these pauses (the same number, so it counts once).
 const RETRY_MS = [0, 1_000, 3_000, 10_000];
 
@@ -110,11 +114,19 @@ function Session() {
     }
     note({ problem: "This answer wasn't saved: check your connection." });
   };
+  // The card on its drill, for the 3D pitch: from when it showed, and how it went.
+  const [stage, setStage] = useState<SceneStage | null>(null);
+  const show = (i: number, item: Item | undefined) => {
+    const at = performance.now();
+    shownAt.current = at;
+    if (item) setStage({ id: i + 1, by: "me", cost: item.card.cost, level: item.card.level, power: item.card.power, start: at, end: null, drill: item.drill });
+  };
   const pick = (o: Shown) => {
     if (!playing || !current || mine) return;
     const correct = o.pick === "answer";
     const ms = Math.round(performance.now() - shownAt.current);
     setAnswers((all) => (all.length > index ? all : [...all, { pick: o.pick, correct, after: null, problem: null }]));
+    setStage((st) => (st && st.id === index + 1 && !st.resolvedAt ? { ...st, result: correct ? "goal" : "stop", resolvedAt: performance.now() } : st));
     setNext(correct ? WAIT.right : WAIT.miss);
     void send(index, current.card, correct, ms);
   };
@@ -123,12 +135,14 @@ function Session() {
     setWhy(false);
     if (index + 1 >= items.length) return setDone(true);
     setIndex(index + 1);
-    shownAt.current = performance.now();
+    show(index + 1, items[index + 1]);
   };
   const start = () => {
     setRun(preview);
-    shownAt.current = performance.now();
+    show(0, preview[0]);
   };
+  // The squad on the touchline, for the 3D pitch: each card's player, in a training bib until it's back to full strength.
+  const squad = useMemo(() => items.map((it, i) => ({ id: it.card._id, cost: it.card.cost, number: 2 + ((i * 7) % 23), restored: answers[i]?.correct === true })), [items, answers]);
 
   // Answered: the next card (or the end) a few seconds later, held while Why? is open.
   const goOnNow = useEffectEvent(goOn);
@@ -162,32 +176,13 @@ function Session() {
     </Link>
   );
   if (session === "out" || !asked || view.isError) {
-    return (
-      <MatchFrame>
-        <div className="grid flex-1 place-items-center p-6 text-center">
-          <div className="max-w-sm">
-            <h1 className="text-xs text-white/50">Training</h1>
-            <p className="mt-1 font-semibold">
-              {session === "out"
-                ? "Training brings your own fading player cards back to full strength: sign in to train yours."
-                : view.isError
-                  ? problemOf(view.error, "Your fading cards didn't load. Check your connection, then try again.")
-                  : "Choose a topic in the stadium first."}
-            </p>
-            <div className="mt-3 flex justify-center gap-2">
-              {session === "out" && (
-                <Link to="/sign-in" state={{ returnTo: trainingHref(place) }} className={cx(buttonClass("primary"), "bg-bell! text-night!")}>
-                  Sign in
-                </Link>
-              )}
-              <Link to={back} className={cx(buttonClass("quiet"), "bg-surface! text-ink!")}>
-                Back to the stadium
-              </Link>
-            </div>
-          </div>
-        </div>
-      </MatchFrame>
-    );
+    const why =
+      session === "out"
+        ? "Training brings your own fading player cards back to full strength: sign in to train yours."
+        : view.isError
+          ? problemOf(view.error, "Your fading cards didn't load. Check your connection, then try again.")
+          : "Choose a topic in the stadium first.";
+    return <FrameMessage title="Training" message={why} back={back} backLabel="Back to the stadium" signIn={session === "out" ? trainingHref(place) : null} />;
   }
   if (session === "checking" || !view.data) return <TrainingSkeleton />;
 
@@ -342,16 +337,29 @@ function Session() {
         on={on}
         onBack={() => navigate(back)}
         pitch={
-          <>
-            <FlatPitch call={playing && mine ? (mine.correct ? "goal" : "save") : null} />
-            {playing && mine && current && (
-              <div key={index} className="pointer-events-none absolute inset-x-0 top-[14%] grid place-items-center">
-                <span className={cx("rounded-2xl px-5 py-2 font-display text-3xl font-bold shadow-xl motion-safe:animate-[kit-land_0.4s_ease-out_both]", mine.correct ? "bg-mint text-white" : "bg-white text-night")}>
-                  {mine.correct ? "Back to full strength!" : DRILLS[current.drill].miss}
-                </span>
-              </div>
-            )}
-          </>
+          <TurnPitch
+            mode="training"
+            stage={playing ? stage : null}
+            label={`Card ${index + 1}`}
+            flat={<FlatPitch call={playing && mine ? (mine.correct ? "goal" : "save") : null} />}
+            banner={
+              playing &&
+              mine &&
+              current && (
+                <div key={index} className="pointer-events-none absolute inset-x-0 top-[14%] grid place-items-center">
+                  <span className={cx("rounded-2xl px-5 py-2 font-display text-3xl font-bold shadow-xl motion-safe:animate-[kit-land_0.4s_ease-out_both]", mine.correct ? "bg-mint text-white" : "bg-white text-night")}>
+                    {mine.correct ? "Back to full strength!" : DRILLS[current.drill].miss}
+                  </span>
+                </div>
+              )
+            }
+            results={answers.map((a) => a.correct)}
+            score={(counted) => ({ left: "RESTORED", right: "TO GO", me: counted.filter(Boolean).length, bot: items.length - counted.length, sub: `TRAINING: ${scope.topic.toUpperCase()}` })}
+            team={{ me: YOUR_COLOR, bot: COACH_COLOR }}
+            keeper="Coach"
+            winner={done && items.length > 0 && restored === items.length ? "me" : null}
+            squad={squad}
+          />
         }
         body={body}
         bodyKey={`${Boolean(run)}-${index}-${done}`}

@@ -6,11 +6,11 @@
 // sent at the final whistle, to be replayed and checked before it counts. Leaving after kick-off asks first and counts
 // as a loss; closing the tab sends what you'd done, so your answers still count.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { BOTS, BOT_LEVELS, MATCH, advance, affordable, answerCard, answerSeconds, botMove, botReply, botThinkMs, isDoubled, meetBots, nextCard, passTurn, plainText, playCard, startMatch, takeTimeOut } from "@retainlearn/core";
 import type { AnswerPick, MatchAction, MatchQuestion, MatchResult, MatchStart, MatchState, Side } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
-import { buttonClass } from "#components/ui/Button.tsx";
+import { useSession } from "#app/session.ts";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { toast } from "#components/ui/Toast.tsx";
 import { browserTimeZone, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
@@ -30,13 +30,15 @@ import type { Shown } from "./stadiumView.ts";
 import { cardView } from "./MatchPanels.tsx";
 import { useFinishMatchMutation, useKickOffMatchMutation, useStartMatchMutation } from "./stadiumApi.ts";
 import { WhyDialog } from "./WhyDialog.tsx";
-import { KICK_OFF, MatchFrame, MatchIntro, MatchSkeleton, StadiumHeader, StadiumPanel, TurnLabel, WIDE, matchAsked } from "./MatchSkeleton.tsx";
+import { FrameMessage, KICK_OFF, MatchFrame, MatchIntro, MatchSkeleton, StadiumHeader, StadiumPanel, TurnLabel, WIDE, matchAsked } from "./MatchSkeleton.tsx";
 
 const wait = (min: number, max: number) => min + Math.random() * (max - min);
 
 export default function Match() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const session = useSession();
   const tz = browserTimeZone();
   const wide = useMedia(WIDE);
   const [dealMatch] = useStartMatchMutation();
@@ -52,7 +54,7 @@ export default function Match() {
   const [round, setRound] = useState(0); // a rematch deals again
   const dealing = useRef(-1);
   useEffect(() => {
-    if (dealing.current === round) return; // once a round (React's development double run included)
+    if (dealing.current === round || session === "out") return; // once a round (React's development double run included); signed out, none
     dealing.current = round;
     const body = exam
       ? { exam, level: "master" as const, seed: "exam" }
@@ -353,21 +355,13 @@ export default function Match() {
   };
 
   // ---------- The screen ----------
-  if (dealError) {
-    return (
-      <MatchFrame>
-        <div className="grid flex-1 place-items-center p-6 text-center">
-          <div>
-            <h1 className="text-xs text-white/50">{exam ? "Final exam" : "Match"}</h1>
-            <p className="mt-1 font-semibold">{dealError}</p>
-            <Link to={backTo} className={cx(buttonClass("quiet"), "mt-3 bg-surface! text-ink!")}>
-              {exam ? "Back to the path" : "Back to the stadium"}
-            </Link>
-          </div>
-        </div>
-      </MatchFrame>
-    );
+  const title = exam ? "Final exam" : "Match";
+  const backLabel = exam ? "Back to the path" : "Back to the stadium";
+  if (session === "out") {
+    const why = exam ? "A path's final exam, won, earns you its skill: sign in to take it." : "Matches are played with your own player cards: sign in to play.";
+    return <FrameMessage title={title} message={why} back={backTo} backLabel={backLabel} signIn={`${location.pathname}${location.search}`} />;
   }
+  if (dealError) return <FrameMessage title={title} message={dealError} back={backTo} backLabel={backLabel} />;
   if (!match || !bot) return <MatchSkeleton />;
   const scopeName = match.scope.set?.title ?? match.scope.path?.title ?? null;
 
@@ -545,6 +539,8 @@ export default function Match() {
               pop={pop}
               say={say}
               streak={streak}
+              winner={over && s ? s.winner : null}
+              bowl={!started || over}
             />
           </section>
           {!wide && panel}

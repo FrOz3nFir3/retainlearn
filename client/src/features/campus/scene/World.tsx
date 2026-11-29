@@ -25,9 +25,10 @@ import type { CampusBuilding } from "./layout.ts";
 import { navFor } from "./nav.ts";
 import { Coach, Students, You } from "./People.tsx";
 import type { Door } from "./People.tsx";
-import { NOTICEBOARD, OFFICE } from "./places.ts";
+import { NOTICEBOARD, OFFICE, STADIUM } from "./places.ts";
 import { Trail } from "./Trail.tsx";
 import { Bus, BusStop, ClockTower, CoachOffice, Fountain, Hills, Lamps, Noticeboard, Trees } from "./Props.tsx";
+import { Stadium } from "./Stadium.tsx";
 import { Sky } from "./Sky.tsx";
 import { COLORS, doorPoint, facingCenter, prefersReducedMotion, roundedRectShape } from "./util.ts";
 import { you, walkTo } from "./you.ts";
@@ -35,8 +36,9 @@ import { you, walkTo } from "./you.ts";
 // The coach, as the HUD has them (Coach.tsx's useCoach): who they are, whether they have news and are coming over
 // with it, whether you're talking, and how to start a talk.
 export type CoachState = { who: CoachLook; news: boolean; comes: boolean; talking: boolean; onTalk: () => void };
-// A walk to a class's building before the class (the timetable's Start): its subject, and what follows (n: a new one).
-export type ClassWalk = { category: string; then: () => void; n: number };
+// A walk before the timetable's Start opens its page: to a class's building (its subject), or to the stadium (place,
+// for the day's match period); then what follows (n: a new one).
+export type ClassWalk = { category: string; then: () => void; n: number; place?: "stadium" };
 
 export type WorldProps = {
   campus: Campus;
@@ -56,6 +58,7 @@ export type WorldProps = {
   onAddSubject: () => void;
   onReportCard: () => void;
   onPaths: () => void; // the noticeboard: skill paths
+  onStadium: () => void;
   onTower: () => void;
   onRing: () => void;
   // The GPU gave up the canvas (a driver reset, or a phone short of memory): the campus goes 2D, offering 3D again.
@@ -337,7 +340,7 @@ function useVisible(): boolean {
   return visible;
 }
 
-export default function World({ campus, view, category, inside, coach, hour, command, walk, celebrate, onEnter, onAddSubject, onReportCard, onPaths, onTower, onRing, onLost }: WorldProps) {
+export default function World({ campus, view, category, inside, coach, hour, command, walk, celebrate, onEnter, onAddSubject, onReportCard, onPaths, onStadium, onTower, onRing, onLost }: WorldProps) {
   const layout = useMemo(() => layoutCampus(campus.subjects), [campus.subjects]);
   const onCampus = view.kind === "campus";
   // The building you're in, behind its subject's page or one of its classrooms, and the camera's shot of it.
@@ -386,10 +389,16 @@ export default function World({ campus, view, category, inside, coach, hour, com
     you.inside = "paths";
     onPaths();
   };
+  const openStadium = () => {
+    you.inside = "stadium";
+    onStadium();
+  };
+  const todaysMatch = campus.timetable.find((p) => p.kind === "match");
   const doors: Door[] = [
     ...layout.buildings.map((b) => ({ id: b.id, name: b.name, at: doorPoint(b, 1.9), go: () => enter(b) })),
     { id: "office", name: "the coach's office", say: "See your report card", at: new THREE.Vector3(OFFICE.door[0], 0, OFFICE.door[1]), go: openOffice },
     { id: "paths", name: "the noticeboard", say: "See the paths", at: new THREE.Vector3(NOTICEBOARD.stand[0], 0, NOTICEBOARD.stand[1]), go: openPaths },
+    { id: "stadium", name: "the stadium", say: "Play in the stadium", at: new THREE.Vector3(STADIUM.door[0], 0, STADIUM.door[1]), go: openStadium },
   ];
   // The keys steer you while nothing else has focus, or one of the world's own labels does.
   const steerable = () => {
@@ -400,6 +409,17 @@ export default function World({ campus, view, category, inside, coach, hour, com
   // A class's Start: you walk to its building first (straight to the class if it isn't on your campus).
   useEffect(() => {
     if (!walk) return;
+    if (walk.place === "stadium") {
+      walkTo({
+        door: "stadium",
+        locked: true,
+        then: () => {
+          you.inside = "stadium";
+          walk.then();
+        },
+      });
+      return;
+    }
     const b = layout.buildings.find((x) => x.id === slug(walk.category));
     if (!b) return walk.then();
     walkTo({
@@ -451,6 +471,14 @@ export default function World({ campus, view, category, inside, coach, hour, com
         {fountain && <Fountain />}
         {!insideId && <CoachOffice who={coach.who} onOpen={openOffice} onTap={onCampus ? () => walkTo({ door: "office", then: openOffice }) : openOffice} onFocus={lookAt} />}
         {!insideId && <Noticeboard onOpen={openPaths} onTap={onCampus ? () => walkTo({ door: "paths", then: openPaths }) : openPaths} onFocus={lookAt} />}
+        <Stadium
+          match={todaysMatch?.kind === "match" ? todaysMatch : null}
+          open={view.kind === "stadium"}
+          labels={!insideId}
+          onOpen={openStadium}
+          onTap={onCampus ? () => walkTo({ door: "stadium", then: openStadium }) : openStadium}
+          onFocus={lookAt}
+        />
         {onCampus && campus.player.path && pathBuilding && <Trail path={campus.player.path} building={pathBuilding} nav={nav} />}
         <Trees avoid={avoid} half={layout.half} />
         {!insideId && <Lamps />}

@@ -1,6 +1,6 @@
-// Where the campus's fixed things stand (the prototype's data/campus.js), for the props that draw them (Props.tsx) and
-// the paths you walk round them (nav.ts): the coach's office, the street lamps, the fountain, the trees and the bus
-// stop. x and z in metres from the clock tower, in the middle.
+// Where the campus's fixed things stand (the prototype's data/campus.js), for the props that draw them (Props.tsx,
+// Stadium.tsx) and the paths you walk round them (nav.ts): the coach's office, the noticeboard, the stadium, the street
+// lamps, the fountain, the trees and the bus stop. x and z in metres from the clock tower, in the middle.
 export type XZ = readonly [number, number];
 const polar = (deg: number, r: number): XZ => [Math.round(Math.cos((deg * Math.PI) / 180) * r * 10) / 10, Math.round(Math.sin((deg * Math.PI) / 180) * r * 10) / 10];
 const BASE_HALF = 42; // half the lot's width with the first two rings
@@ -10,6 +10,9 @@ const BASE_HALF = 42; // half the lot's width with the first two rings
 export const OFFICE = { pos: [-6.4, 15.2] as XZ, rot: Math.PI / 2, door: [-2.6, 15.2] as XZ, coach: [-2.9, 17.6] as XZ };
 // The noticeboard of skill paths, where the quad's west path meets the ring; stand: where you stop to read it.
 export const NOTICEBOARD = { pos: [-10.6, 1.6] as XZ, rot: Math.PI / 4, stand: [-9.4, 2.8] as XZ };
+// The stadium (matches, the daily penalties and training), past the first ring where no plot is ever placed (the rings
+// leave it free), its long side facing the quad: 17 m along it, 13 deep. door: where you stand to go in.
+export const STADIUM = { pos: polar(-95, 29), size: [17, 13] as const, door: polar(-95, 21) };
 export const LAMPS = [20, 100, 200, 250, 290, 330].map((deg) => polar(deg, 13.2));
 // On the quad's lawn, once you've unlocked it.
 export const FOUNTAIN: XZ = [-5.4, 5.4];
@@ -23,10 +26,10 @@ const TREES: (readonly [number, number, number?])[] = [
   [14.9, -4, 0.8], [11, 11, 0.85], [-12.7, 8.9, 0.8], [-15.3, -2.7, 0.85], [3, -15.5, 0.8],
 ]; // prettier-ignore
 
-// The trees on the lot: everywhere but near the plots in use (avoid) and the office; a bigger lot gets trees in its
-// new outer band too. Each spot is [x, z, scale].
+// The trees on the lot: everywhere but near the plots in use (avoid), the office, the noticeboard and the stadium; a
+// bigger lot gets trees in its new outer band too. Each spot is [x, z, scale].
 export function treeSpots(avoid: readonly XZ[], half: number): (readonly [number, number, number?])[] {
-  const keepClear = [...avoid, OFFICE.pos, NOTICEBOARD.pos];
+  const keepClear = [...avoid, OFFICE.pos, NOTICEBOARD.pos, STADIUM.pos];
   const extra: (readonly [number, number, number])[] = [];
   for (let x = -half + 5; x <= half - 5; x += 9) {
     for (let z = -half + 5; z <= half - 5; z += 9) {

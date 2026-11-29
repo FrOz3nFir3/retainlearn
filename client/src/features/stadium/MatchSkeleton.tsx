@@ -4,9 +4,10 @@
 // with the bot met in the stadium (its level and seed are in the address, and the server meets the same one); only
 // what the deal decides waits (what it will ask, the clocks, who goes first).
 import type { ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ANSWER_TIME, BOTS, BOT_LEVELS, MATCH, TEMPERAMENTS, answerSeconds, examinerBot, meetBots, reasonsOf } from "@retainlearn/core";
 import type { Bot, BotLevel, MatchStart, OpponentReason } from "@retainlearn/core";
+import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { browserTimeZone, campusApi } from "#features/campus/campusApi.ts";
@@ -21,6 +22,31 @@ export const WIDE = "(min-width: 768px)";
 
 export function MatchFrame({ children }: { children: ReactNode }) {
   return <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#2B2766_0%,#1E1B4B_55%,#15123A_100%)] text-white">{children}</div>;
+}
+
+// A stadium screen that can't be played (signed out where it takes an account, nothing chosen, or it didn't load): what
+// it is (the h1), why, and the way back; signIn: where to come back to after signing in, when that's the way on.
+export function FrameMessage({ title, message, back, backLabel, signIn }: { title: string; message: string; back: string; backLabel: string; signIn?: string | null }) {
+  return (
+    <MatchFrame>
+      <div className="grid flex-1 place-items-center p-6 text-center">
+        <div className="max-w-sm">
+          <h1 className="text-xs text-white/50">{title}</h1>
+          <p className="mt-1 font-semibold">{message}</p>
+          <div className="mt-3 flex justify-center gap-2">
+            {signIn && (
+              <Link to="/sign-in" state={{ returnTo: signIn }} className={cx(buttonClass("primary"), "bg-bell! text-night!")}>
+                Sign in
+              </Link>
+            )}
+            <Link to={back} className={cx(buttonClass("quiet"), "bg-surface! text-ink!")}>
+              {backLabel}
+            </Link>
+          </div>
+        </div>
+      </div>
+    </MatchFrame>
+  );
 }
 
 // A skeleton in the frame: hidden from screen readers, which hear what's loading; dark, so its shapes show on the
@@ -289,6 +315,7 @@ export function MatchSkeleton() {
         <div className="flex min-h-0 flex-1 flex-col">
           <section aria-label="The pitch" className="relative min-h-[24dvh] flex-1 overflow-hidden">
             <Board
+              skeleton
               turn={1}
               phase="choose"
               active={null}
@@ -302,6 +329,8 @@ export function MatchSkeleton() {
               pop={null}
               say={{ me: null, bot: null }}
               streak={0}
+              winner={null}
+              bowl
             />
           </section>
           {!wide && panel}

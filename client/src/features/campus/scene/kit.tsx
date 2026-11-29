@@ -2,11 +2,13 @@
 // walls, Nature Kit for trees and Mini Characters for people, in public/models (README there). No Draco or Meshopt:
 // their decoders need WebAssembly, which the site's CSP doesn't allow. The people use KHR_mesh_quantization instead,
 // which three reads natively, and textures stay separate files because the CSP also blocks blob: images.
-// The stadium's crowds come with the stadium; its team kits are the clothes cut here (the coach wears one).
+// The stadium's crowds are baked here from the same characters (useFans), and its team kits are the clothes cut here
+// (the coach wears one).
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { onSkyLight } from "./daylight.ts";
 import { CELL } from "./layout.ts";
@@ -337,20 +339,26 @@ function dominantBones(geometry: THREE.BufferGeometry, skeleton: THREE.Skeleton)
   });
 }
 
-// Clothes cut from a character's own body mesh, face by face (the prototype's team kit, which the stadium will dress
-// its players in): the shirt (torso and sleeves), shorts, socks and boots, each pushed out a hair along its normals so
-// it sits on top, keeping the body's skinning, so they move with every animation. Cut once per character.
+// Clothes cut from a character's own body mesh, face by face (the prototype's team kit, which the stadium's players
+// wear): the shirt (torso and sleeves), shorts, socks and boots, gloves for a keeper and a captain's armband, each
+// pushed out a hair along its normals so it sits on top, and a patch on the back of the torso for the shirt's number.
+// All keep the body's skinning, so they move with every animation. Cut once per character.
 // All twelve characters share one skeleton, modelled in a T-pose: arms straight out along x from the shoulder (0.1 from
 // the middle) to the fingertips (0.38), legs straight down from the hip (y 0.176) to the soles. The cuts below are in
 // those units; they fall between the meshes' rings of vertices, and every face goes whole to one part.
-type Part = "shirt" | "shorts" | "socks" | "boots";
-export type Dress = Partial<Record<Part, string>>;
+type Part = "shirt" | "shorts" | "socks" | "boots" | "gloves" | "armband";
+// What a character wears: each part's colour, and the number on their back (a texture, drawn by whoever dresses them).
+export type Dress = Partial<Record<Part, string>> & { number?: THREE.Texture | null };
+const PARTS: readonly Part[] = ["shirt", "shorts", "socks", "boots", "gloves", "armband"];
 const SLEEVE = 0.305; // |x|: a sleeve ends by here (each character keeps its own sleeve length)
+const HAND = 0.32; // |x|: the hands
+const BAND = [0.17, 0.215] as const; // |x|: an armband round the upper left arm, over the sleeve
 const HEM = 0.11; // y: the bottom of the shorts
 const ANKLE = 0.06; // y: the top of the boots
-const PUSH: Record<Part, number> = { shirt: 0.012, shorts: 0.01, socks: 0.008, boots: 0.012 }; // of the body's height
-const CUTS = new WeakMap<THREE.BufferGeometry, Record<Part, THREE.BufferGeometry>>();
-function clothesFor(mesh: THREE.SkinnedMesh): Record<Part, THREE.BufferGeometry> {
+const PUSH: Record<Part, number> = { shirt: 0.012, shorts: 0.01, socks: 0.008, boots: 0.012, gloves: 0.016, armband: 0.024 }; // of the body's height
+type Clothes = Record<Part, THREE.BufferGeometry> & { back: THREE.BufferGeometry };
+const CUTS = new WeakMap<THREE.BufferGeometry, Clothes>();
+function clothesFor(mesh: THREE.SkinnedMesh): Clothes {
   const g = mesh.geometry;
   const known = CUTS.get(g);
   if (known) return known;
@@ -366,18 +374,22 @@ function clothesFor(mesh: THREE.SkinnedMesh): Record<Part, THREE.BufferGeometry>
   const toModel = (root >= 0 ? mesh.skeleton.boneInverses[root] : undefined) ?? new THREE.Matrix4();
   const p = new THREE.Vector3();
   const model = Array.from({ length: pos.count }, (_, v) => p.fromBufferAttribute(pos, v).applyMatrix4(toModel).toArray());
-  // Each face's part: by the bone most of its corners follow, and how far along the limb it reaches.
+  // Each face's part: by the bone most of its corners follow, and how far along the limb it reaches. The armband's
+  // faces are the sleeve's too (it goes on over it).
   const faces: (Part | null)[] = [];
+  const band: boolean[] = [];
   for (let t = 0; t < index.length; t += 3) {
     const [a, b, c] = [index[t]!, index[t + 1]!, index[t + 2]!];
     const bone = bones[a] === bones[b] || bones[a] === bones[c] ? bones[a]! : bones[b] === bones[c] ? bones[b]! : bones[a]!;
-    const outer = Math.max(...[a, b, c].map((v) => Math.abs(model[v]![0])));
+    const xs = [a, b, c].map((v) => Math.abs(model[v]![0]));
+    const [inner, outer] = [Math.min(...xs), Math.max(...xs)];
     const ys = [a, b, c].map((v) => model[v]![1]);
     let part: Part | null = null;
     if (bone === "torso") part = "shirt";
-    else if (bone.startsWith("arm")) part = outer <= SLEEVE ? "shirt" : null;
+    else if (bone.startsWith("arm")) part = outer <= SLEEVE ? "shirt" : inner >= HAND ? "gloves" : null;
     else if (bone.startsWith("leg")) part = Math.min(...ys) >= HEM ? "shorts" : Math.max(...ys) <= ANKLE ? "boots" : "socks";
     faces.push(part);
+    band.push(bone === "arm-left" && inner >= BAND[0] && outer <= BAND[1]);
   }
   g.computeBoundingBox();
   const size = g.boundingBox ? g.boundingBox.max.y - g.boundingBox.min.y : 1;
@@ -385,7 +397,7 @@ function clothesFor(mesh: THREE.SkinnedMesh): Record<Part, THREE.BufferGeometry>
     const push = size * PUSH[part];
     const out = { position: [] as number[], normal: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
     for (let t = 0; t < index.length; t += 3) {
-      if (faces[t / 3] !== part) continue;
+      if (part === "armband" ? !band[t / 3] : faces[t / 3] !== part) continue;
       for (const v of [index[t]!, index[t + 1]!, index[t + 2]!]) {
         const n = [nrm.getX(v), nrm.getY(v), nrm.getZ(v)] as const;
         out.position.push(pos.getX(v) + n[0] * push, pos.getY(v) + n[1] * push, pos.getZ(v) + n[2] * push);
@@ -403,16 +415,39 @@ function clothesFor(mesh: THREE.SkinnedMesh): Record<Part, THREE.BufferGeometry>
     geo.setAttribute("skinWeight", new THREE.Float32BufferAttribute(out.skinWeight, 4));
     return geo;
   };
-  const clothes = { shirt: cut("shirt"), shorts: cut("shorts"), socks: cut("socks"), boots: cut("boots") };
+  // The number's patch: a square on the back of the torso, just behind the shirt, following the torso bone (in the
+  // file's own units, as the body's geometry is). Seen from behind, x runs right to left, so u does too and the number
+  // reads the right way round.
+  const torso = Math.max(0, mesh.skeleton.bones.findIndex((b) => b.name === "torso"));
+  let [backZ, low, high] = [Infinity, Infinity, -Infinity];
+  for (let v = 0; v < pos.count; v++) {
+    if (bones[v] !== "torso") continue;
+    backZ = Math.min(backZ, pos.getZ(v));
+    low = Math.min(low, pos.getY(v));
+    high = Math.max(high, pos.getY(v));
+  }
+  const h = (high - low) * 0.55;
+  const cy = low + (high - low) * 0.55;
+  const z = backZ - size * 0.03;
+  const back = new THREE.BufferGeometry();
+  back.setAttribute("position", new THREE.Float32BufferAttribute([h / 2, cy - h / 2, z, -h / 2, cy - h / 2, z, h / 2, cy + h / 2, z, -h / 2, cy + h / 2, z], 3));
+  back.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+  back.setAttribute("normal", new THREE.Float32BufferAttribute([0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1], 3));
+  back.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(Array.from({ length: 4 }, () => [torso, 0, 0, 0]).flat(), 4));
+  back.setAttribute("skinWeight", new THREE.Float32BufferAttribute(Array.from({ length: 4 }, () => [1, 0, 0, 0]).flat(), 4));
+  back.setIndex([0, 1, 2, 1, 3, 2]); // facing -z, out of the character's back
+  const clothes = { ...(Object.fromEntries(PARTS.map((part) => [part, cut(part)])) as Record<Part, THREE.BufferGeometry>), back };
   CUTS.set(g, clothes);
   return clothes;
 }
 
-// One of Kenney's mini characters (variant 0 to 11), animated: idle, walk, sprint, sit, emote-yes, jump and more.
-// Change what they're doing through the ref (play(name, speed, once)); the clip blends over in a moment, and a clip
-// played once holds its last pose. offset: seconds into the first clip, so a crowd doesn't move in step. dress: clothes
-// in colours of their own (the coach's training top), set once per character.
+// One of Kenney's mini characters (variant 0 to 11), animated: idle, walk, sprint, sit, emote-yes, jump, fall, crouch,
+// attack-kick-right, interact-right and more. Change what they're doing through the ref (play(name, speed, once)); the
+// clip blends over in a moment, and a clip played once holds its last pose. offset: seconds into the first clip, so a
+// crowd doesn't move in step. dress: clothes in colours of their own (the coach's training top, a team kit with its
+// number), set once per character.
 export type PersonApi = { play: (name: string, timeScale?: number, once?: boolean) => void };
+export const YOU_VARIANT = 2; // which of the characters is you: on the campus, and in goal for you in the stadium
 type PersonProps = { variant?: number; action?: string; speed?: number; offset?: number; scale?: number; dress?: Dress };
 export const KitPerson = forwardRef<PersonApi, PersonProps>(function KitPerson({ variant = 0, action = "idle", speed = 1, offset = 0, scale = 3, dress }, ref) {
   const { scene } = useModel(PEOPLE[variant % PEOPLE.length] ?? PEOPLE[0]!);
@@ -427,11 +462,14 @@ export const KitPerson = forwardRef<PersonApi, PersonProps>(function KitPerson({
     const made: THREE.Material[] = [];
     for (const body of dress ? bodies : []) {
       const clothes = clothesFor(body);
-      for (const part of Object.keys(PUSH) as Part[]) {
+      const worn: [THREE.BufferGeometry, THREE.Material][] = [];
+      for (const part of PARTS) {
         const colour = dress?.[part];
-        if (!colour) continue;
-        const material = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 });
-        const layer = new THREE.SkinnedMesh(clothes[part], material);
+        if (colour) worn.push([clothes[part], new THREE.MeshStandardMaterial({ color: colour, roughness: 0.8 })]);
+      }
+      if (dress?.number) worn.push([clothes.back, new THREE.MeshBasicMaterial({ map: dress.number, transparent: true, depthWrite: false, toneMapped: false })]);
+      for (const [geometry, material] of worn) {
+        const layer = new THREE.SkinnedMesh(geometry, material);
         layer.castShadow = true;
         layer.position.copy(body.position);
         layer.quaternion.copy(body.quaternion);
@@ -474,3 +512,84 @@ export const KitPerson = forwardRef<PersonApi, PersonProps>(function KitPerson({
   useFrame((_, dt) => mixer.update(Math.min(dt, 0.1)));
   return <primitive object={model} scale={scale} />;
 });
+
+// ---------- crowds ----------
+
+// Fans for the stadium (the prototype's): the first six characters baked once into still poses, standing and mid-jump
+// with their arms up, so a whole bowl draws as a few instanced meshes. Each pose comes with its shirt as a layer of its
+// own (the clothes cut above), which the crowd colours fan by fan for the team they support.
+export const FAN_VARIANTS = 6;
+const POSES = [
+  ["idle", 0],
+  ["jump", 0.2],
+] as const;
+export type Fan = { body: THREE.BufferGeometry; shirt: THREE.BufferGeometry; material: THREE.Material };
+// Where a skinned mesh's vertices are in this pose (in the model's space), face by face: positions, and uvs if wanted.
+function posed(mesh: THREE.SkinnedMesh, positions: number[], uvs?: number[]): void {
+  const g = mesh.geometry;
+  const uv = g.getAttribute("uv");
+  const count = g.getAttribute("position").count;
+  const index = g.index ? Array.from(g.index.array) : Array.from({ length: count }, (_, i) => i);
+  const p = new THREE.Vector3();
+  for (const v of index) {
+    positions.push(...mesh.getVertexPosition(v, p).applyMatrix4(mesh.matrixWorld).toArray());
+    if (uvs && uv) uvs.push(uv.getX(v), uv.getY(v));
+  }
+}
+function bake(scene: THREE.Object3D, clip: THREE.AnimationClip | undefined, time: number): Fan {
+  const model = cloneSkinned(scene);
+  const mixer = new THREE.AnimationMixer(model);
+  if (clip) {
+    mixer.clipAction(clip).play();
+    mixer.setTime(time);
+  }
+  model.updateMatrixWorld(true);
+  const parts: THREE.BufferGeometry[] = [];
+  const shirt: number[] = [];
+  let material: THREE.Material | null = null;
+  const meshes: THREE.SkinnedMesh[] = [];
+  model.traverse((o) => void (isSkinned(o) && meshes.push(o)));
+  for (const mesh of meshes) {
+    material ??= Array.isArray(mesh.material) ? (mesh.material[0] ?? null) : mesh.material;
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    posed(mesh, positions, uvs);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+    parts.push(geo);
+    if (!/body/i.test(mesh.name)) continue;
+    // The shirt as worn in this pose: its layer bound to the body's skeleton, as KitPerson dresses a character.
+    const layer = new THREE.SkinnedMesh(clothesFor(mesh).shirt);
+    layer.position.copy(mesh.position);
+    layer.quaternion.copy(mesh.quaternion);
+    layer.scale.copy(mesh.scale);
+    layer.bind(mesh.skeleton, mesh.bindMatrix);
+    mesh.parent?.add(layer);
+    layer.updateMatrixWorld(true);
+    posed(layer, shirt);
+    layer.removeFromParent();
+  }
+  const body = mergeGeometries(parts) ?? new THREE.BufferGeometry();
+  body.computeVertexNormals();
+  parts.forEach((g) => g.dispose());
+  const shirtGeo = new THREE.BufferGeometry();
+  shirtGeo.setAttribute("position", new THREE.Float32BufferAttribute(shirt, 3));
+  shirtGeo.computeVertexNormals();
+  mixer.stopAllAction();
+  return { body, shirt: shirtGeo, material: material ?? new THREE.MeshStandardMaterial() };
+}
+const FANS = new WeakMap<object, Fan[][]>();
+// [variant][pose]: { body, shirt, material }, baked once per page.
+export function useFans(): Fan[][] {
+  const people = useGLTF(PEOPLE.slice(0, FAN_VARIANTS), false, false);
+  const { animations } = useModel(ANIMS);
+  return useMemo(() => {
+    const first = people[0];
+    const known = first && FANS.get(first);
+    if (known) return known;
+    const baked = people.map((gltf) => POSES.map(([name, t]) => bake(gltf.scene, animations.find((a) => a.name === name), t)));
+    if (first) FANS.set(first, baked);
+    return baked;
+  }, [people, animations]);
+}

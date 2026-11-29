@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { cx } from "#utils/cx.ts";
 import type { Coach as CoachLook } from "../coach.ts";
 import { pointer } from "./Building.tsx";
-import { KitPerson, PEOPLE_COUNT } from "./kit.tsx";
+import { KitPerson, PEOPLE_COUNT, YOU_VARIANT } from "./kit.tsx";
 import type { Dress, PersonApi } from "./kit.tsx";
 import { Label } from "./Label.tsx";
 import type { CampusBuilding } from "./layout.ts";
@@ -94,7 +94,6 @@ export function Seated({ seed }: { seed: number }) {
 // A place you can go into from its door: a subject's building, or the coach's office (your report card).
 export type Door = { id: string; name: string; say?: string; at: THREE.Vector3; go: () => void };
 
-const YOU_VARIANT = 2; // which of the kit's characters is you
 const WALK = 6.5; // metres a second on foot
 // A trip longer than RUN_FROM is a run, at one pace every time (a far building doesn't come at a zoom).
 const RUN = 10;

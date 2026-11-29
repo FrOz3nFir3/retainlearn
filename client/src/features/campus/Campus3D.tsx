@@ -6,8 +6,7 @@
 // from a finished class, its building sparkles. The clock tower says where the bell stands (a toast). While the world's
 // code and models load, its loading screen. If the world can't start or the GPU gives it up (onBroken), the 2D campus
 // takes over, offering 3D again.
-import { Component, Suspense, lazy, useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -27,6 +26,7 @@ import { useGetSubjectQuery } from "#features/subjects/subjectsApi.ts";
 import { useToday } from "./campusApi.ts";
 import { subjectPath } from "./subjects.ts";
 import { Timetable } from "./Timetable.tsx";
+import { SceneBoundary } from "./view.ts";
 import type { MapCommand, WorldView } from "./view.ts";
 import type { Inside } from "./scene/Interior.tsx";
 import type { ClassWalk } from "./scene/World.tsx";
@@ -47,7 +47,9 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
   // comes back here after). One at a time.
   const [walk, setWalk] = useState<ClassWalk | null>(null);
   const walkToClass = (category: string, to: string) => setWalk((w) => w ?? { category, then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() });
-  const startClass = (period: Campus["timetable"][number], to: string) => walkToClass(period.set?.category ?? "", to);
+  // The day's match period walks you to the stadium instead.
+  const startClass = (period: Campus["timetable"][number], to: string) =>
+    period.kind === "match" ? setWalk((w) => w ?? { category: "", place: "stadium", then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() }) : walkToClass(period.set?.category ?? "", to);
   // A walk that hasn't arrived in 20 s (a route that can't be walked, say): the class opens anyway, so Start is never
   // left waiting. The longest walk, across a big campus at a run, takes about 12 s.
   useEffect(() => {
@@ -129,7 +131,7 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
           </div>
         </>
       )}
-      <WorldBoundary onBroken={onBroken}>
+      <SceneBoundary name="The 3D campus" onError={onBroken}>
         <Suspense
           fallback={
             <Loading label="Opening your campus">
@@ -151,32 +153,14 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
             onAddSubject={() => navigate("/subjects")}
             onReportCard={() => navigate("/report-card")}
             onPaths={() => navigate("/paths")}
+            onStadium={() => navigate("/stadium")}
             onTower={tower}
             onRing={() => setRinging(true)}
             onLost={onBroken}
           />
         </Suspense>
-      </WorldBoundary>
+      </SceneBoundary>
       {onCampus && coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} onGo={coachGo} />}
     </div>
   );
-}
-
-// The world not starting (no WebGL context after all, a model that won't load): the 2D campus instead. A class
-// component: React catches errors only in one of those.
-class WorldBoundary extends Component<{ onBroken: () => void; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: Error) {
-    if (import.meta.env.DEV) console.error("The 3D campus didn't start:", error);
-    this.props.onBroken();
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
 }
