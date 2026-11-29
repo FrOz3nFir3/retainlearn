@@ -1,7 +1,34 @@
-// What the stadium's screens share: what a page is on within its topic, and a topic's mark.
+// What the stadium's screens share: what a page is on within its topic, a topic's mark, and how cards and answers look.
+// Light (no components), so the skeletons loaded with the app can use it too.
 import { READY } from "@retainlearn/core";
-import type { StadiumArena, StadiumScopeView } from "@retainlearn/core";
+import type { AnswerPick, OpponentReason, StadiumArena, StadiumScopeView } from "@retainlearn/core";
+import type { ChipTone } from "#components/ui/Chip.tsx";
 import type { StadiumPlace } from "./addresses.ts";
+
+// An answer's letter on screen, and the key that picks it.
+export const LETTERS = "ABCDEFGH";
+// An answer as shown: the right one or a wrong one by its number, and its HTML.
+export type Shown = { pick: Exclude<AnswerPick, null>; html: string };
+// A question's answers, shuffled for the screen (looks only: what's picked is named by its pick, never its place).
+export function shuffledAnswers(card: { answer: string; wrongAnswers: readonly string[] }): Shown[] {
+  const all: Shown[] = [{ pick: "answer", html: card.answer }, ...card.wrongAnswers.map((html, i) => ({ pick: i, html }))];
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const a = all[i];
+    const b = all[j];
+    if (a && b) [all[i], all[j]] = [b, a];
+  }
+  return all;
+}
+// Each cost's colour (1 to 4: slate, teal, indigo, purple), on its card, the board and the hand.
+export const COST_COLOR = ["", "#94A3B8", "#0EA5A4", "#4F46E5", "#9B6BDF"] as const;
+// Why a bot's card is in its deck, as you'd say it.
+export const REASONS: Record<OpponentReason, { label: string; tone: ChipTone }> = {
+  missed: { label: "Missed before", tone: "rose" },
+  fading: { label: "Fading", tone: "bell" },
+  new: { label: "New to you", tone: "brand" },
+  rotation: { label: "Rotation", tone: "neutral" },
+};
 
 // A topic's two-letter mark ("JavaScript" → "JA", "Data Structures" → "DS").
 export const initials = (topic: string): string =>

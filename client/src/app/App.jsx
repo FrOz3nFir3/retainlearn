@@ -28,6 +28,9 @@ import { PathsSkeleton } from "#features/paths/PathsSkeleton.tsx";
 import { PathSkeleton } from "#features/paths/PathSkeleton.tsx";
 import { PathEditorSkeleton } from "#features/paths/PathEditorSkeleton.tsx";
 import { StadiumSkeleton } from "#features/stadium/StadiumSkeleton.tsx";
+import { MatchSkeleton } from "#features/stadium/MatchSkeleton.tsx";
+import { PenaltiesSkeleton } from "#features/stadium/PenaltiesSkeleton.tsx";
+import { TrainingSkeleton } from "#features/stadium/TrainingSkeleton.tsx";
 import { SignInSkeleton } from "#features/sign-in/SignInSkeleton.tsx";
 // The home page for visitors comes with the app: most of them land there.
 import Landing from "#features/landing/Landing.tsx";
@@ -43,6 +46,9 @@ const Paths = lazy(() => import("#features/paths/Paths.tsx"));
 const PathPage = lazy(() => import("#features/paths/Path.tsx"));
 const PathEditor = lazy(() => import("#features/paths/PathEditor.tsx"));
 const Stadium = lazy(() => import("#features/stadium/Stadium.tsx"));
+const Match = lazy(() => import("#features/stadium/Match.tsx"));
+const Penalties = lazy(() => import("#features/stadium/Penalties.tsx"));
+const Training = lazy(() => import("#features/stadium/Training.tsx"));
 const ReportCard = lazy(() => import("#features/report-card/ReportCard.tsx"));
 const Profile = lazy(() => import("#features/profile/Profile.tsx"));
 const PublicProfile = lazy(() => import("#features/profile/PublicProfile.tsx"));
@@ -172,6 +178,30 @@ const router = createBrowserRouter([
         element: (
           <Suspense fallback={<StadiumSkeleton />}>
             <Stadium />
+          </Suspense>
+        ),
+      },
+      {
+        path: "stadium/match",
+        element: (
+          <Suspense fallback={<MatchSkeleton />}>
+            <Match />
+          </Suspense>
+        ),
+      },
+      {
+        path: "stadium/penalties",
+        element: (
+          <Suspense fallback={<PenaltiesSkeleton />}>
+            <Penalties />
+          </Suspense>
+        ),
+      },
+      {
+        path: "stadium/training",
+        element: (
+          <Suspense fallback={<TrainingSkeleton />}>
+            <Training />
           </Suspense>
         ),
       },

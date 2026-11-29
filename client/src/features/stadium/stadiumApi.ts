@@ -23,6 +23,9 @@ import { apiSlice } from "#api/apiSlice.js";
 import type { StadiumPlace } from "./addresses.ts";
 
 const scope = ({ subject, topic, set, path }: StadiumPlace) => ({ subject, topic, ...(set ? { set } : {}), ...(path ? { path } : {}) });
+// A match or the penalties, sent; keepalive: the browser finishes the request even if the page is closed meanwhile
+// (sent as you leave, when the page is hidden).
+type Finishing = { id: string; tz: string; keepalive?: boolean };
 const counted = ["Stadium", "PlayerCards", "Campus", "ReportCard", "Progress"] as const;
 
 export const stadiumApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Stadium", "PlayerCards", "Penalties", "Training", "Campus", "ReportCard", "Progress"] }).injectEndpoints({
@@ -50,8 +53,8 @@ export const stadiumApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Stadium", "
     kickOffMatch: build.mutation<{ relaxed: boolean }, MatchKickoffBody & { id: string; tz: string }>({
       query: ({ id, tz, ...body }) => ({ url: `/stadium/matches/${id}/kickoff`, method: "POST", params: { tz }, body }),
     }),
-    finishMatch: build.mutation<MatchResult, MatchFinishBody & { id: string; tz: string }>({
-      query: ({ id, tz, ...body }) => ({ url: `/stadium/matches/${id}/finish`, method: "POST", params: { tz }, body }),
+    finishMatch: build.mutation<MatchResult, MatchFinishBody & Finishing>({
+      query: ({ id, tz, keepalive = false, ...body }) => ({ url: `/stadium/matches/${id}/finish`, method: "POST", params: { tz }, body, keepalive }),
       invalidatesTags: (_result, error) => (error ? [] : [...counted, "Training"]),
     }),
     getPenalties: build.query<PenaltiesView, { tz: string; subject: string; topic: string }>({
@@ -61,8 +64,8 @@ export const stadiumApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Stadium", "
     startPenalties: build.mutation<PenaltiesTry, { tz: string; subject: string; topic: string }>({
       query: ({ tz, subject, topic }) => ({ url: "/stadium/penalties", method: "POST", params: { tz }, body: { subject, topic } }),
     }),
-    finishPenalties: build.mutation<PenaltiesResult, PenaltiesFinishBody & { id: string; tz: string }>({
-      query: ({ id, tz, ...body }) => ({ url: `/stadium/penalties/${id}/finish`, method: "POST", params: { tz }, body }),
+    finishPenalties: build.mutation<PenaltiesResult, PenaltiesFinishBody & Finishing>({
+      query: ({ id, tz, keepalive = false, ...body }) => ({ url: `/stadium/penalties/${id}/finish`, method: "POST", params: { tz }, body, keepalive }),
       invalidatesTags: (_result, error) => (error ? [] : ["Penalties", "Stadium", "Campus", "ReportCard"]),
     }),
     getTraining: build.query<TrainingView, StadiumPlace & { tz: string }>({

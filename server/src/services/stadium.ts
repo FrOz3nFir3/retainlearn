@@ -58,6 +58,7 @@ import type {
   QuestionProgress,
   SaveTraining,
   SavedTraining,
+  ScopeOn,
   StadiumArena,
   StadiumHub,
   StadiumPeriod,
@@ -250,6 +251,13 @@ function questionsIn(content: ReadonlyMap<string, SetQuestions>, parts: readonly
 // What a match, your cards or training is on: a topic, or one of its study sets or paths (the ones you can see).
 type ScopeAsk = { subject: string; topic: string; set?: string | undefined; path?: string | undefined };
 type Scope = { topic: Topic; set: StadiumSetRow | null; path: TopicPath | null; parts: Part[] };
+// A scope by name, for the screen.
+const scopeOn = (scope: Scope): ScopeOn => ({
+  subject: scope.topic.subject,
+  topic: scope.topic.topic,
+  set: scope.set ? { _id: scope.set._id, title: scope.set.subtopic } : null,
+  path: scope.path ? { _id: String(scope.path.doc._id), title: scope.path.doc.title } : null,
+});
 async function scopeOf(userId: string, ask: ScopeAsk, studied: readonly string[]): Promise<Scope | Refused> {
   const topic = topicsOf(await stadiumSets(userId, studied)).get(arenaKey(ask.subject, ask.topic));
   if (!topic) return refuse(404, "There's no such topic in the stadium.");
@@ -359,12 +367,7 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
     if (!isUnlocked(level, beaten)) return refuse(409, `Beat the ${BOTS[unlockedBy(level) ?? "rookie"].name} bot first.`);
     bot = meetBots(body.seed)[level];
     arena = scope.topic.key;
-    scopeView = {
-      subject: scope.topic.subject,
-      topic: scope.topic.topic,
-      set: scope.set ? { _id: scope.set._id, title: scope.set.subtopic } : null,
-      path: scope.path ? { _id: String(scope.path.doc._id), title: scope.path.doc.title } : null,
-    };
+    scopeView = scopeOn(scope);
   }
 
   // Your cards, at the level each plays at (one lower while fading).
@@ -420,7 +423,7 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
     exam,
     scope: scopeView,
     first,
-    mine: mine.map((c) => ({ ...c.view, ...strip(c) })),
+    mine: mine.map((c) => ({ ...c.view, ...strip(c), fading: isFading(questionIn(progress, c.setId, c.id), when) })),
     theirs: theirs.map((c) => ({ ...(views.get(c.id) as StadiumQuestion), ...c })),
     misses,
     left,
@@ -458,10 +461,10 @@ async function saveStadiumAnswers(userId: string, key: string, seq: number, when
 // once: your trophies and the ladder (a timed match against a bot), XP (a match finished), your cards (the bot's
 // questions you answered), the streak and the day's match period (a match finished), and a final exam won's skill.
 // POST /api/stadium/matches/:id/kickoff: a match dealt, begun, timed or relaxed (a final exam is always timed).
-export async function kickOffMatch(match: MatchDoc, relaxed: boolean, at: Date): Promise<{ relaxed: boolean } | Refused> {
+export async function kickOffMatch(match: MatchDoc, choice: { relaxed: boolean; extraTime?: boolean | undefined }, at: Date): Promise<{ relaxed: boolean } | Refused> {
   if (match.status !== "dealt") return refuse(409, "This match has kicked off already.");
-  if (relaxed && match.exam) return refuse(400, "A final exam is always timed.");
-  return (await kickOff(match._id, relaxed, at)) ? { relaxed } : refuse(409, "This match has kicked off already.");
+  if (choice.relaxed && match.exam) return refuse(400, "A final exam is always timed.");
+  return (await kickOff(match._id, choice, at)) ? { relaxed: choice.relaxed } : refuse(409, "This match has kicked off already.");
 }
 
 export async function finishMatch(userId: string, match: MatchDoc, body: z.infer<typeof MatchFinish>, when: When, at: Date): Promise<MatchResult | Refused> {
@@ -681,7 +684,7 @@ export async function trainingView(userId: string, ask: ScopeAsk, when: When): P
   const content = await setsWithQuestions(scope.parts.map((p) => p.setId));
   const located = questionsIn(content, scope.parts).map((l) => ({ id: l.q._id, l, progress: questionIn(progress, l.set._id, l.q._id) }));
   const fading = located.filter((c) => isFading(c.progress, when));
-  return { cards: trainingCards(fading, when).map((c) => cardView(c.l, progress, when)), fading: fading.length };
+  return { cards: trainingCards(fading, when).map((c) => cardView(c.l, progress, when)), fading: fading.length, scope: scopeOn(scope) };
 }
 
 // POST /api/stadium/training: a session's answers, each to one of your player cards in its set, saved as a class's are

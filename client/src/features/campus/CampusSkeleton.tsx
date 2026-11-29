@@ -16,6 +16,7 @@ import { Page } from "#components/ui/Page.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
 import { Loading, SkeletonBlock, SkeletonCircle, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { cx } from "#utils/cx.ts";
+import { dayName } from "#utils/format.ts";
 import { useToday } from "./campusApi.ts";
 import { PHASES, localHour, phaseOf } from "./daytime.ts";
 import { guessView, webglWorks } from "./view.ts";
@@ -23,9 +24,6 @@ import type { MapCommand } from "./view.ts";
 
 export const SUBJECTS_HEADING = "mb-3 font-display text-xl font-semibold";
 export const SUBJECTS_GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3";
-
-// The player's day ("2026-11-24") in words, as it is where they are: the date alone, so no time zone can shift it.
-export const dayName = (day: string) => new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
 // Today's timetable's look: a section of the 2D page ("page"), or the 3D campus's slim bar ("slim", the prototype's),
 // its period buttons in its header and its lines cut short to keep it low.

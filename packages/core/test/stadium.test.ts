@@ -45,7 +45,7 @@ import {
   trainingCards,
   trophiesAfter,
   trophyChange,
-  useTimeOut,
+  takeTimeOut,
   yourCard,
 } from "@retainlearn/core";
 import type { AnswerPick, AskedAbout, MatchAction, MatchCard, MatchSetup, MatchState } from "@retainlearn/core";
@@ -318,7 +318,7 @@ function playThrough(setup: MatchSetup, answer: (card: MatchCard, i: number) => 
       else {
         s = playCard(s, theirs.id) as MatchState;
         const a = answer(theirs, answered++);
-        if (a.timeOut) s = useTimeOut(s) as MatchState;
+        if (a.timeOut) s = takeTimeOut(s) as MatchState;
         actions.push({ kind: "answer", ...a });
         s = answerCard(s, a.picked) as MatchState;
       }

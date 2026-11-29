@@ -126,6 +126,7 @@ test("what you chose to play on is remembered", async () => {
 test("training: your fading cards, answered back to full strength once (a batch sent twice counts once)", async () => {
   const session = await read<TrainingView>(await send("GET", `/api/stadium/training?${tz}&${js}`, lee));
   assert.equal(session.fading, 3);
+  assert.deepEqual(session.scope, { subject: "Programming", topic: "JavaScript", set: null, path: null }, "what it's on, by name");
   assert.deepEqual(new Set(session.cards.map((c) => c._id)), new Set(questions.slice(7, 10).map(String)));
   const answers = session.cards.map((c) => ({ setId: c.setId, questionId: c._id, correct: true, ms: 3000 }));
   const saved = await read<SavedTraining>(await send("POST", `/api/stadium/training?${tz}`, lee, { session: "train-1", seq: 1, answers }));

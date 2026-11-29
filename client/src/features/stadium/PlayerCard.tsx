@@ -17,9 +17,9 @@ import { RichText } from "#components/ui/RichText.tsx";
 import { Why } from "#features/classes/Why.tsx";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { cx } from "#utils/cx.ts";
+import { COST_COLOR } from "./stadiumView.ts";
 
-// Each cost's colour (1 to 4: slate, teal, indigo, purple), and a deeper one for the band and the topic line.
-export const COST_COLOR = ["", "#94A3B8", "#0EA5A4", "#4F46E5", "#9B6BDF"] as const;
+// Each cost's deeper colour, for the band and the topic line.
 const COST_DEEP = ["", "#475569", "#0F766E", "#3730A3", "#6D3FB8"] as const;
 const colorOf = (cost: number) => COST_COLOR[cost] ?? COST_COLOR[2];
 const deepOf = (cost: number) => COST_DEEP[cost] ?? COST_DEEP[2];

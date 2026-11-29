@@ -16,8 +16,9 @@ export async function dropDealt(userId: string): Promise<void> {
 }
 
 // A match dealt, kicked off: timed or relaxed. Once only (false: it was kicked off already, or it's gone).
-export async function kickOff(id: Types.ObjectId, relaxed: boolean, at: Date): Promise<boolean> {
-  const result = await Match.updateOne({ _id: id, status: "dealt" }, { $set: { status: "playing", relaxed, startedAt: at } });
+export async function kickOff(id: Types.ObjectId, choice: { relaxed: boolean; extraTime?: boolean | undefined }, at: Date): Promise<boolean> {
+  const extra = choice.extraTime === undefined ? {} : { extraTime: choice.extraTime };
+  const result = await Match.updateOne({ _id: id, status: "dealt" }, { $set: { status: "playing", relaxed: choice.relaxed, ...extra, startedAt: at } });
   return result.modifiedCount === 1;
 }
 

@@ -94,7 +94,7 @@ export async function postKickoff(req: Request, res: Response) {
   const { params, body } = inputOf<typeof kickoffInput>(res);
   const match = await matchOf(params.id, userIdOf(req));
   if (!match) return res.status(404).json({ error: "There's no such match." });
-  reply(res, await kickOffMatch(match, body.relaxed, new Date()));
+  reply(res, await kickOffMatch(match, body, new Date()));
 }
 
 // POST /api/stadium/matches/:id/finish?tz=…  MatchFinish
