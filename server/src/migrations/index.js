@@ -5,5 +5,6 @@ import * as newCollections from "./0003-new-collections.js";
 import * as copyProgress from "./0004-copy-progress.js";
 import * as copyProgressAgain from "./0005-copy-progress-again.js";
 import * as paths from "./0006-paths.js";
+import * as stadium from "./0007-stadium.js";
 
-export default [indexes, studySetNames, newCollections, copyProgress, copyProgressAgain, paths];
+export default [indexes, studySetNames, newCollections, copyProgress, copyProgressAgain, paths, stadium];

@@ -19,7 +19,7 @@ const answerSchema = new Schema(
     point: { type: String }, // the recall point's key, for kind "point"
     correct: { type: Boolean, required: true },
     ms: { type: Number },
-    source: { type: String, enum: ["class", "battle", "daily", "training"], required: true },
+    source: { type: String, enum: ["class", "match", "penalties", "training"], required: true }, // where it was given
   },
   { timeseries: { timeField: "at", metaField: "meta", granularity: "seconds" }, versionKey: false }
 );

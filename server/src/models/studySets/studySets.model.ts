@@ -192,6 +192,77 @@ export async function subjectsPage(search: string, page: number, perPage = SUBJE
   };
 }
 
+// ---------- The stadium (Phase 4) ----------
+
+// The study sets the stadium draws on, as rows: the listed ones, plus your own and the ones you've studied (listed or
+// not). Each with its subject, topic and subtitle, whether it's listed, and how many questions it has; grouped into
+// topics by the caller (core's arenaKey, which also evens out spacing). One read.
+// lean-ctx: every listed set's row on each stadium visit (8 sets in production, 2026-11-29); group in the database,
+// or keep topics' counts, once there are thousands (P1-12).
+export type StadiumSetRow = { _id: string; category: string; topic: string; subtopic: string; listed: boolean; questions: number; questionIds: string[] };
+export async function stadiumSets(userId: string | null, studied: readonly string[]): Promise<StadiumSetRow[]> {
+  const yours = userId ? [{ author: new Types.ObjectId(userId) }, { _id: { $in: studied.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)) } }] : [];
+  const rows = await Card.aggregate<StoredSet & { questionIds: Types.ObjectId[] }>([
+    { $match: { $or: [listedFilter(), ...yours] } },
+    { $project: { category: 1, "main-topic": 1, "sub-topic": 1, listed: 1, listAt: 1, questionIds: { $ifNull: ["$quizzes._id", []] } } },
+    { $sort: { category: 1, _id: 1 } },
+  ]);
+  return rows
+    .filter((row) => row.category && row["main-topic"]?.trim())
+    .map((row) => ({
+      _id: String(row._id),
+      category: row.category,
+      topic: row["main-topic"].trim().replace(/\s+/g, " "),
+      subtopic: row["sub-topic"] ?? "",
+      listed: isListed(row),
+      questions: row.questionIds.length,
+      questionIds: row.questionIds.map(String),
+    }));
+}
+
+// Some sets' questions, with their text, and their flashcards' questions (a player card's topic line is its flashcard's
+// short topic): for dealing a match, the daily penalties, training and your cards. One read; a set that's gone isn't
+// in the map.
+export type SetQuestions = {
+  _id: string;
+  category: string;
+  topic: string;
+  subtopic: string;
+  version: number;
+  listed: boolean;
+  flashcards: { _id: string; question: string }[];
+  questions: StudySetContent["questions"];
+};
+export async function setsWithQuestions(ids: readonly string[]): Promise<Map<string, SetQuestions>> {
+  const wanted = [...new Set(ids)].filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
+  if (!wanted.length) return new Map();
+  const sets = await Card.find(
+    { _id: { $in: wanted } },
+    { category: 1, "main-topic": 1, "sub-topic": 1, listed: 1, listAt: 1, updatedAt: 1, "review._id": 1, "review.question": 1, quizzes: 1 },
+  ).lean<StoredSet[]>();
+  return new Map(
+    sets.map((set) => [
+      String(set._id),
+      {
+        _id: String(set._id),
+        category: set.category,
+        topic: set["main-topic"],
+        subtopic: set["sub-topic"],
+        version: versionOf(set),
+        listed: isListed(set),
+        flashcards: (set.review ?? []).map((card) => ({ _id: String(card._id), question: card.question ?? "" })),
+        questions: (set.quizzes ?? []).map((quiz) => ({
+          _id: String(quiz._id),
+          question: quiz.quizQuestion ?? "",
+          answer: quiz.quizAnswer ?? "",
+          wrongAnswers: (quiz.options ?? []).map((option) => option.value),
+          flashcardId: quiz.flashcardId ? String(quiz.flashcardId) : null,
+        })),
+      },
+    ]),
+  );
+}
+
 // The study sets a path's steps draw on, as core's rules need them (StepSet): name, subject, and the ids of their
 // flashcards and questions (each question with its flashcard), with whether each is listed (a public path takes only
 // listed sets: decision 6). Every set in one read; one that's gone isn't in the map.

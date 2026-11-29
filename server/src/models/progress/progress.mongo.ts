@@ -30,7 +30,6 @@ const questionSchema = new Schema(
     right: { type: Number, default: 0 },
     wrong: { type: Number, default: 0 },
     missedOn: { type: String, default: null },
-    opponent: { type: new Schema({ asked: Number, lastAt: Date, right: Number }, { _id: false }), default: undefined },
   },
   { _id: false },
 );
