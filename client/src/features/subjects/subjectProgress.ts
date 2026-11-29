@@ -3,6 +3,7 @@
 // the campus and the classroom. A set is counted with its live counts, as the campus counts it.
 import { fadingCount, studySetStats, studySetStatus, subjectStats } from "@retainlearn/core";
 import type { ReportCard, StudySet, StudySetStats, StudySetStatus, Subject, SubjectSet, SubjectStats, When } from "@retainlearn/core";
+import { plural } from "#utils/format.ts";
 
 export type Room = { set: SubjectSet; stats: StudySetStats; status: StudySetStatus; fading: number };
 export type SubjectProgress = { rooms: Room[]; stats: SubjectStats };
@@ -23,7 +24,6 @@ export function subjectProgress(subject: Subject, card: ReportCard | null, when:
 }
 
 const missedIn = (r: Room) => r.stats.missedFlashcards + r.stats.missedQuestions;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // The room with the most of something (the first of those level).
 const mostOf = (rooms: readonly Room[], count: (r: Room) => number): Room | undefined =>
   rooms.reduce<Room | undefined>((best, r) => (!best || count(r) > count(best) ? r : best), undefined);

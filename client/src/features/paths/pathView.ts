@@ -6,13 +6,13 @@ import type { PathProgress, PathStepView, PathView, StepProgress, StepState, Whe
 import { classPath } from "#features/classes/modes.ts";
 import type { IconName } from "#components/ui/Icon.tsx";
 import type { ChipTone } from "#components/ui/Chip.tsx";
+import { plural } from "#utils/format.ts";
 
 export const pathPath = (id: string): string => `/paths/${id}`;
 export const pathEditPath = (id: string): string => `/paths/${id}/edit`;
 // A step as classes carry it (?step=): "pathId.stepId", as your test outs are kept.
 export const stepParam = testedOutKey;
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 
 // Where you are along the path: your progress in its steps' sets and the steps you tested out of (none signed out).
 export function along(view: PathView, when: When): PathProgress {

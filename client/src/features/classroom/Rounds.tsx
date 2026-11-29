@@ -15,6 +15,7 @@ import { Icon } from "#components/ui/Icon.tsx";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { classPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
 import { Stars } from "./Stars.tsx";
 
@@ -36,7 +37,6 @@ type Props = {
   onRead: (item: Reading) => void;
 };
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const TAG = "shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand";
 
 const BUTTON = "relative flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors pointer-coarse:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand";

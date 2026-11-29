@@ -15,7 +15,8 @@ import { RichEditor, RichField } from "#components/ui/RichEditor.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { useSaveStudySetMutation } from "./editorApi.ts";
 import type { SetChange } from "./editorApi.ts";
-import { SAVE_LABEL, flashcardOptions, isBlank, plural, sameText, savedNotice } from "./shared.ts";
+import { plural } from "#utils/format.ts";
+import { SAVE_LABEL, flashcardOptions, isBlank, sameText, savedNotice } from "./shared.ts";
 import type { Access, Notice } from "./shared.ts";
 
 const MAX_WRONG = 7;

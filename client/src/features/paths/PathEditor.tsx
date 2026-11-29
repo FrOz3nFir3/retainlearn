@@ -30,6 +30,7 @@ import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { subjectsApi, useGetSubjectQuery } from "#features/subjects/subjectsApi.ts";
 import { textOf } from "#utils/safeHtml.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { pathPath } from "./pathView.ts";
 import { PATH_WIDTH } from "./PathSkeleton.tsx";
 import { EDITOR_FIELDS, EDITOR_FOOTER, PathEditorSkeleton } from "./PathEditorSkeleton.tsx";
@@ -44,7 +45,6 @@ import {
   useSuggestPathChangeMutation,
 } from "./pathsApi.ts";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 const blank = (category: string): PathVersion => ({ title: "", category, description: "", visibility: "public", exam: true, steps: [] });

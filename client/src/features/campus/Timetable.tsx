@@ -15,6 +15,7 @@ import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, periodPath } from "#features/classes/modes.ts";
 import { matchPeriodHref } from "#features/stadium/addresses.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { TIMETABLE_LOOK, TimetableSection } from "./CampusSkeleton.tsx";
 import type { TimetableLook } from "./CampusSkeleton.tsx";
 
@@ -22,7 +23,6 @@ const nativeFocusgroup = typeof HTMLElement !== "undefined" && "focusGroup" in H
 const ORDINAL = ["1st period", "2nd period", "3rd period"];
 const ICON: Record<ClassMode, IconName> = { review: "review", quiz: "quiz", reviewMissed: "focus", retryMissed: "focus" };
 const MINUTES: Record<ClassMode, number> = { review: 5, quiz: 3, reviewMissed: 5, retryMissed: 3 };
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ordinal = (i: number) => ORDINAL[i] ?? `Period ${i + 1}`;
 
 // Why a period is on today, in a few words (the prototype's whyShort).

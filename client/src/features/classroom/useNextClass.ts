@@ -6,7 +6,7 @@
 // set's classroom instead.
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { reviewLoad, roundState, setRounds, studyPlan } from "@retainlearn/core";
+import { isClassStep, reviewLoad, roundState, setRounds, studyPlan } from "@retainlearn/core";
 import type { ProgressView, StudySetContent } from "@retainlearn/core";
 import { useAppDispatch } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
@@ -51,7 +51,8 @@ export function useNextClass(): { open: (setId: string) => Promise<void>; prefet
       ]);
       const rounds = setRounds(set, progress.order, loadOf);
       const plan = studyPlan({ rounds, states: rounds.map((r) => roundState(r, progress, when)), progress, when, view, loadOf });
-      navigate(plan.next ? stepPath(setId, plan.next.action) : setPath(setId), { state: { returnTo } });
+      // A class (no stadium is offered here: the next class is a class).
+      navigate(plan.next && isClassStep(plan.next.action) ? stepPath(setId, plan.next.action) : setPath(setId), { state: { returnTo } });
     } catch {
       navigate(setPath(setId));
     } finally {

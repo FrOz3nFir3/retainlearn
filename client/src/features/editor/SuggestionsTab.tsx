@@ -17,7 +17,8 @@ import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
 import { textOf } from "#utils/safeHtml.ts";
 import { useAcceptSuggestionMutation, useGetSuggestionsQuery, useRejectSuggestionMutation } from "./editorApi.ts";
 import type { SuggestedChange, Suggestion } from "./editorApi.ts";
-import { clip, daysAgo, plural } from "./shared.ts";
+import { plural } from "#utils/format.ts";
+import { clip, daysAgo } from "./shared.ts";
 import type { Access, Notice } from "./shared.ts";
 
 type Props = { setId: string; access: Exclude<Access, "guest">; onNotice: (notice: Notice) => void };

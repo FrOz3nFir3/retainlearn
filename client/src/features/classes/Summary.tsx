@@ -9,11 +9,11 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useSignedIn } from "#app/hooks.ts";
 import { buttonClass } from "#components/ui/Button.tsx";
+import { pct } from "#utils/format.ts";
 import { useReturnTo } from "./ClassShell.tsx";
 
 export type ClassResult = { xp: number; streak?: number; firstToday?: boolean; timetableDone?: boolean; masteryBefore?: number; masteryAfter?: number };
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 // A number counting up from 0, quickly; straight to it with reduced motion.

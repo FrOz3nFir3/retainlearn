@@ -20,13 +20,13 @@ import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi
 import { pennantOf, subjectPath } from "#features/campus/subjects.ts";
 import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { problemOf } from "#api/problem.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { useAddSubjectMutation, useGetSubjectsQuery } from "./subjectsApi.ts";
 import { DirectoryTabs } from "./DirectoryTabs.tsx";
 import { DIRECTORY_DESCRIPTION, DIRECTORY_TITLE, DirectorySkeleton, LIST_HEADING, SEARCH_BOX, SUBJECTS_GRID, TOOLBAR } from "./SubjectsSkeleton.tsx";
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 const NEW_SUBJECT = "new-subject";
 
 // The directory's address for a search and a page: no search and page 1 are left out.

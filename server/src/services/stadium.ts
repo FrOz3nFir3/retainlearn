@@ -13,6 +13,7 @@ import {
   READY,
   answerSeconds,
   arenaKey,
+  cardTopic,
   dealHand,
   effectiveLevel,
   examinerBot,
@@ -31,7 +32,6 @@ import {
   playerCardStats,
   poolCardOf,
   replayMatch,
-  shortTopic,
   stepItems,
   timeParts,
   todaysPenalties,
@@ -236,12 +236,11 @@ function questionsIn(content: ReadonlyMap<string, SetQuestions>, parts: readonly
     const flashcards = new Map(set.flashcards.map((f) => [f._id, f.question]));
     for (const q of set.questions) {
       if (only && !only.has(q._id)) continue;
-      const linked = q.flashcardId ? flashcards.get(q.flashcardId) : undefined;
-      const topic = linked ? shortTopic(plainText(linked)) : "";
+      const topic = cardTopic(q.flashcardId ? flashcards.get(q.flashcardId) : undefined, set.subtopic);
       found.push({
         set,
         q,
-        view: { _id: q._id, setId: set._id, subtopic: set.subtopic, topic: topic || set.subtopic, question: q.question, answer: q.answer, wrongAnswers: q.wrongAnswers, flashcardId: q.flashcardId },
+        view: { _id: q._id, setId: set._id, subtopic: set.subtopic, topic, question: q.question, answer: q.answer, wrongAnswers: q.wrongAnswers, flashcardId: q.flashcardId },
       });
     }
   }

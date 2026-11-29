@@ -18,7 +18,8 @@ import { FlashcardDialog } from "./FlashcardDialog.tsx";
 import { QuestionDialog } from "./QuestionDialog.tsx";
 import { useSaveStudySetMutation } from "./editorApi.ts";
 import type { SetChange, Suggestion } from "./editorApi.ts";
-import { clip, plural, savedNotice } from "./shared.ts";
+import { plural } from "#utils/format.ts";
+import { clip, savedNotice } from "./shared.ts";
 import type { Access, Notice } from "./shared.ts";
 
 type Props = { set: StudySetContent; access: Access; suggestions: Suggestion[]; onNotice: (notice: Notice) => void };

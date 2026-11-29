@@ -1,11 +1,11 @@
 // The campus (/), for a signed-in player: in 3D (drawn by the app's frame, WorldHost.tsx) or as the 2D page, by your pick
 // on its switch or, until you pick, what the device suits (view.ts). The 2D page (the prototype's World2D): your coach
 // (Coach.tsx), today's timetable, then each subject you study as a card (how warm it is, what you missed, what's fading,
-// your mastery), your report card, and a way to add a subject. While the session is checked or the campus loads, its
-// skeleton. The stadium and paths join it with their features.
+// your mastery), the stadium, skill paths, your report card, and a way to add a subject. While the session is checked
+// or the campus loads, its skeleton.
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
-import type { Campus as CampusData, CampusSubject } from "@retainlearn/core";
+import type { Campus as CampusData, CampusSubject, MatchPeriod } from "@retainlearn/core";
 import { useMyUsername } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
@@ -15,16 +15,14 @@ import { Chip } from "#components/ui/Chip.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
+import { dayName, pct, plural } from "#utils/format.ts";
 import { useCampus, useSaveSettingsMutation } from "./campusApi.ts";
-import { dayName } from "#utils/format.ts";
 import { CampusSkeleton, SUBJECTS_GRID, SUBJECTS_HEADING, ViewSwitch } from "./CampusSkeleton.tsx";
 import { CoachCard, CoachTalk, useCoach } from "./Coach.tsx";
 import { SUBJECT_STATUS, pennantOf, subjectPath } from "./subjects.ts";
 import { Timetable } from "./Timetable.tsx";
 import { keepView, setBroken, shows3d, useBroken, useWorld, webglWorks } from "./view.ts";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function Campus() {
   const session = useSession();
@@ -60,6 +58,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
   const fading = new Map(campus.fading.map((f) => [f.category, f.count]));
   const subjects = campus.subjects.toSorted((a, b) => a.plot - b.plot);
   const coach = useCoach(campus, useMyUsername());
+  const todaysMatch = campus.timetable.find((p) => p.kind === "match");
   return (
     <Page title="Your campus" eyebrow={dayName(campus.day)} back={false} actions={webglWorks() ? <ViewSwitch in3d={false} onPick={onPick} /> : undefined}>
       {broken && (
@@ -96,15 +95,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
               </li>
             ))}
             <li>
-              <article className={cardClass}>
-                <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                  <Icon name="report" className="size-5 shrink-0 text-brand" />
-                  <Link to="/report-card" data-card-link className={cardLinkClass}>
-                    Report card
-                  </Link>
-                </h3>
-                <p className="mt-1 text-xs text-ink/50">How you're doing overall, set by set.</p>
-              </article>
+              <StadiumTile match={todaysMatch?.kind === "match" ? todaysMatch : null} />
             </li>
             <li>
               {/* Skill paths (the prototype's noticeboard, as a tile): and the path you follow, how far along it you are. */}
@@ -124,6 +115,17 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
               </article>
             </li>
             <li>
+              <article className={cardClass}>
+                <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                  <Icon name="report" className="size-5 shrink-0 text-brand" />
+                  <Link to="/report-card" data-card-link className={cardLinkClass}>
+                    Report card
+                  </Link>
+                </h3>
+                <p className="mt-1 text-xs text-ink/50">How you're doing overall, set by set.</p>
+              </article>
+            </li>
+            <li>
               <Link
                 to="/subjects"
                 className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
@@ -135,6 +137,28 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
         )}
       </section>
     </Page>
+  );
+}
+
+// The stadium (the 3D campus's stadium, as a tile): matches and the daily penalties, and the day's match when the
+// timetable has one (its own topic, not any: the prototype said "done" for a daily in any topic).
+function StadiumTile({ match }: { match: MatchPeriod | null }) {
+  const today = match && (match.mode === "match" ? `Today's match in ${match.topic}` : `Today's penalties in ${match.topic}`);
+  return (
+    <article className={cardClass}>
+      <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+        <Icon name="swords" className="size-5 shrink-0 text-brand" />
+        <Link to="/stadium" data-card-link className={cardLinkClass}>
+          Stadium
+        </Link>
+      </h3>
+      <p className="mt-1 text-xs text-ink/50">Matches and the daily penalties.</p>
+      {match && today && (
+        <div className="mt-auto pt-3">
+          <Chip tone={match.done ? "mint" : "bell"}>{match.done ? `${today}: done` : today}</Chip>
+        </div>
+      )}
+    </article>
   );
 }
 

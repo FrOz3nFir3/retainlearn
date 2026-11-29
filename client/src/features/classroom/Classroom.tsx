@@ -8,8 +8,8 @@
 import { Suspense, lazy, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { isPlayerCard, reviewLoad, roundState, setRounds, shortTopic, studyPlan, studySetStats } from "@retainlearn/core";
-import type { PathView, ProgressView, StudySetContent, StudyView, When } from "@retainlearn/core";
+import { isClassStep, isPlayerCard, reviewLoad, roundState, setRounds, shortTopic, studyPlan, studySetStats } from "@retainlearn/core";
+import type { NextStep, PathView, ProgressView, StudySetContent, StudyView, When } from "@retainlearn/core";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useGetPathQuery } from "#features/paths/pathsApi.ts";
 import { PathStepBanner } from "#features/paths/PathStepBanner.tsx";
@@ -24,7 +24,7 @@ import type { IconName } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
-import { useCampus, useToday } from "#features/campus/campusApi.ts";
+import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
 import { subjectPath } from "#features/campus/subjects.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { setPath, stepPath } from "#features/classes/modes.ts";
@@ -33,7 +33,11 @@ import { useGetHistoryInfiniteQuery, useGetSuggestionsQuery } from "#features/ed
 import { daysAgo } from "#features/editor/shared.ts";
 import type { Notice } from "#features/editor/shared.ts";
 import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
+import { stadiumHref } from "#features/stadium/addresses.ts";
+import { useGetStadiumQuery } from "#features/stadium/stadiumApi.ts";
+import { stadiumReady } from "#features/stadium/stadiumView.ts";
 import { cx } from "#utils/cx.ts";
+import { pct, plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
 import { useGetProgressQuery, useGetStudySetQuery, useReportStudySetMutation } from "./classroomApi.ts";
 import { ABOUT_LABEL, ClassroomGuestNote, ClassroomSkeleton, DESK_ROW, STUDY_VIEWS_ITEMS } from "./ClassroomSkeleton.tsx";
@@ -44,8 +48,6 @@ import { RoundList } from "./Rounds.tsx";
 import type { Reading, SetRound } from "./Rounds.tsx";
 import { useStudyView } from "./useStudyView.ts";
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export default function Classroom() {
   const { id = "" } = useParams();
@@ -61,6 +63,10 @@ export default function Classroom() {
   const followed = campus.data?.player.path;
   const inPath = signedIn && followed?.setIds.includes(id) ? followed._id : null;
   const path = useGetPathQuery(inPath ?? skipToken);
+  // The stadium: whether a match is ready in the set's topic, for "Play in the stadium" once you hold cards from here.
+  // Asked from the start, and waited for only then, so the page doesn't move when it comes.
+  const hub = useGetStadiumQuery({ tz: browserTimeZone() }, { skip: !signedIn });
+  const holdsCards = Object.values(progress.data?.questions ?? {}).some((q) => isPlayerCard(q));
   if (set.isError) {
     return (
       <Page title="Not found" back="/subjects">
@@ -68,7 +74,8 @@ export default function Classroom() {
       </Page>
     );
   }
-  const waiting = session === "checking" || (signedIn && (progress.isLoading || (!campus.data && !campus.isError) || (!!inPath && !path.data && !path.isError))) || study.loading;
+  const waiting =
+    session === "checking" || (signedIn && (progress.isLoading || (!campus.data && !campus.isError) || (!!inPath && !path.data && !path.isError) || (holdsCards && hub.isLoading))) || study.loading;
   if (!set.data || waiting) return <ClassroomSkeleton />;
   // In 3D, a classroom whose subject is on your campus is a panel over its room, in its building (D-20).
   const overRoom = world.shown && world.view.kind === "room";
@@ -82,12 +89,14 @@ export default function Classroom() {
       onView={study.setView}
       overRoom={overRoom}
       path={inPath ? (path.data ?? null) : null}
+      stadium={signedIn ? stadiumReady(hub.data, set.data) : null}
     />
   );
 }
 
-// A way into a class, as a row: what it is, why, and Start. returnTo: where the class goes back to (the classroom).
-function Action({ to, returnTo, icon, title, body }: { to: string; returnTo: string; icon: IconName; title: string; body: string }) {
+// A way into a class (or the stadium), as a row: what it is, why, and Start (Play). returnTo: where the class goes back
+// to (the classroom).
+function Action({ to, returnTo, icon, title, body, go = "Start" }: { to: string; returnTo: string; icon: IconName; title: string; body: string; go?: string }) {
   return (
     <div className="panel flex items-center gap-3 bg-surface p-4">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
@@ -98,7 +107,7 @@ function Action({ to, returnTo, icon, title, body }: { to: string; returnTo: str
         <p className="text-sm text-ink/55">{body}</p>
       </div>
       <Link to={to} state={{ returnTo }} className={buttonClass("quiet")}>
-        Start
+        {go}
       </Link>
     </div>
   );
@@ -144,9 +153,19 @@ function UpNext({ next, returnTo }: { next: Next; returnTo: string }) {
 
 // overRoom: in 3D, the classroom is a panel over the world (the side panel): over its room, the building opened up
 // behind it, or over the campus for a subject that isn't on it (no building).
-type ViewProps = { set: StudySetContent; progress: ProgressView | null; when: When; signedIn: boolean; view: StudyView; onView: (view: StudyView) => void; overRoom: boolean; path: PathView | null };
+type ViewProps = {
+  set: StudySetContent;
+  progress: ProgressView | null;
+  when: When;
+  signedIn: boolean;
+  view: StudyView;
+  onView: (view: StudyView) => void;
+  overRoom: boolean;
+  path: PathView | null;
+  stadium: { set: boolean; topic: string } | null;
+};
 
-function ClassroomView({ set, progress, when, signedIn, view: picked, onView, overRoom, path }: ViewProps) {
+function ClassroomView({ set, progress, when, signedIn, view: picked, onView, overRoom, path, stadium }: ViewProps) {
   const order = progress?.order ?? null;
   const rounds: SetRound[] = useMemo(() => setRounds(set, order, (f) => reviewLoad(recallPoints(f.answer).length)), [set, order]);
   const states = rounds.map((r) => roundState(r, progress, when));
@@ -163,16 +182,17 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
 
   // Up next and what else there is to do here: one rule for everywhere that suggests it (core's studyPlan). A set
   // with only flashcards, or only questions, shows what it has.
-  const plan = studyPlan({ rounds, states, progress, when, view: picked, loadOf: (f) => reviewLoad(recallPoints(f.answer).length) });
+  const plan = studyPlan({ rounds, states, progress, when, view: picked, loadOf: (f) => reviewLoad(recallPoints(f.answer).length), stadium });
   const view = plan.view;
   const next = plan.next;
+  const hrefOf = (action: NextStep["action"]) => (isClassStep(action) ? stepPath(set._id, action) : stadiumHref({ subject: set.category, topic: stadium?.topic ?? set.topic, set: action.stadium.set ? set._id : null }));
   // In Both, a round says its first topic.
   const topicOf = (n: number) => {
     const first = rounds[n - 1]?.flashcards[0];
     return first ? shortTopic(textOf(first.question)) : "quiz questions";
   };
   const upNextButton: Next | null = next && {
-    to: stepPath(set._id, next.action),
+    to: hrefOf(next.action),
     icon: next.icon,
     label: next.kind === "round" && view === "both" && next.round ? `${next.label}: ${topicOf(next.round)}` : next.label,
     note: next.note,
@@ -259,7 +279,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
             <>
               {upNextButton && <UpNext next={upNextButton} returnTo={home} />}
               {plan.others.map((step) => (
-                <Action key={step.kind} returnTo={home} to={stepPath(set._id, step.action)} icon={step.icon} title={step.label} body={step.note} />
+                <Action key={step.kind} returnTo={home} to={hrefOf(step.action)} icon={step.icon} title={step.label} body={step.note} go={step.kind === "stadium" ? "Play" : "Start"} />
               ))}
 
               <div className="pt-2">

@@ -7,6 +7,7 @@ import type { Campus, ClassMode, Day, Why } from "@retainlearn/core";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
 import { matchPeriodHref } from "#features/stadium/addresses.ts";
+import { plural } from "#utils/format.ts";
 
 // key: what the line is about, so the coach comes over only with something you haven't heard. act: its button, a
 // page or a class (null: "Thanks"); a class's subject (category), so the 3D campus can walk you to its building first.
@@ -27,7 +28,6 @@ export function coachFor(username: string | null | undefined): Coach {
   return { name: NAMES[h % NAMES.length] ?? "Riley", top: TOPS[Math.floor(h / 13) % TOPS.length] ?? "#F59E0B", variant: VARIANTS[Math.floor(h / 7) % VARIANTS.length] ?? 0 };
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const ICON: Record<ClassMode, IconName> = { review: "review", quiz: "quiz", reviewMissed: "focus", retryMissed: "focus" };

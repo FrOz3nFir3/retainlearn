@@ -17,6 +17,7 @@ import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
 import { useCampus } from "#features/campus/campusApi.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { initials } from "./stadiumView.ts";
 import type { Scope } from "./stadiumView.ts";
@@ -31,7 +32,6 @@ type PathIn = { path: StadiumArena["paths"][number]; arena: StadiumArena };
 type SetIn = { set: StadiumArena["sets"][number]; arena: StadiumArena };
 type Row = { key: string; icon?: IconName; mark?: string; label: string; note: string; on?: boolean; off?: boolean; trophies?: number; drill?: () => void; pick?: () => void };
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 const ready = (a: StadiumArena) => a.questions >= READY.arena && a.cards >= READY.cards;
 const status = (a: StadiumArena) =>
   ready(a) ? plural(a.cards, "player card") : a.questions < READY.arena ? `${a.questions} of ${READY.arena} questions so far` : `${a.cards} of ${MATCH.deck} cards to play`;

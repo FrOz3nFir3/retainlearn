@@ -20,10 +20,11 @@ const streakOf = (player: Pick<PlayerDoc, "streak"> | null): Streak => ({
 
 // Your player's totals for the report card, read only: no player is made here (one not made yet, before your first
 // campus visit or class, has none).
-export async function playerTotals(userId: string, today: Day): Promise<Pick<ReportCard, "xp" | "level" | "streak" | "subjects">> {
-  const player = await Player.findById(userId, { xp: 1, streak: 1, subjects: 1 }).lean<Pick<PlayerDoc, "xp" | "streak" | "subjects">>();
+export async function playerTotals(userId: string, today: Day): Promise<Pick<ReportCard, "xp" | "level" | "streak" | "subjects" | "trophies">> {
+  const player = await Player.findById(userId, { xp: 1, streak: 1, subjects: 1, "stadium.arenas.trophies": 1 }).lean<Pick<PlayerDoc, "xp" | "streak" | "subjects" | "stadium">>();
   const xp = player?.xp ?? 0;
-  return { xp, level: levelOf(xp), streak: { count: currentStreak(streakOf(player), today), freezes: player?.streak?.freezes ?? 0 }, subjects: player?.subjects?.length ?? 0 };
+  const trophies = (player?.stadium?.arenas ?? []).reduce((n, a) => n + (a.trophies ?? 0), 0);
+  return { xp, level: levelOf(xp), streak: { count: currentStreak(streakOf(player), today), freezes: player?.streak?.freezes ?? 0 }, subjects: player?.subjects?.length ?? 0, trophies };
 }
 
 // The player as the campus shows it, every field there: one missing from the document (written before the field

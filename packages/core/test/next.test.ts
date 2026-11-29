@@ -78,6 +78,30 @@ test("every round done: today's misses, then a mixed quiz, then round 1 again", 
   assert.deepEqual(again.next?.action, { mode: "review", round: 1 });
 });
 
+test("a match ready in the stadium: Up next once every round is done and nothing comes before it, else among the others", () => {
+  const withStadium = (progress: P, stadium: { set: boolean; topic: string } | null, view: StudyView = "both") =>
+    studyPlan({ rounds, states: rounds.map((r) => roundState(r, progress, when)), progress, when, view, loadOf: whole, stadium });
+  const all = { flashcards: reviewedFirst(set, 8) };
+  // Every round done, everything remembered today: no misses, nothing to mix yet.
+  const done = withStadium({ ...all, questions: cardsFirst(set, 8, 1, "2026-11-24") }, { set: false, topic: "JavaScript" });
+  assert.equal(done.next?.label, "Play in the stadium");
+  assert.equal(done.next?.note, "Every round is done. Matches on all of JavaScript");
+  assert.deepEqual(done.next?.action, { stadium: { set: false } });
+
+  // A mixed quiz comes first; the stadium waits among the others, on this set when it's enough for a match alone.
+  const mixed = withStadium({ ...all, questions: cardsFirst(set, 8, 1, "2026-11-20") }, { set: true, topic: "JavaScript" });
+  assert.equal(mixed.next?.kind, "mixed");
+  assert.deepEqual(
+    mixed.others.map((o) => [o.label, o.note]),
+    [["Play in the stadium", "Matches on this study set"]],
+  );
+
+  // Not without a player card from here, nor in Review only (as the prototype).
+  assert.ok(![withStadium(all, { set: false, topic: "JavaScript" }).next, ...withStadium(all, { set: false, topic: "JavaScript" }).others].some((s) => s?.kind === "stadium"));
+  const reviewOnly = withStadium({ ...all, questions: cardsFirst(set, 8, 1, "2026-11-24") }, { set: false, topic: "JavaScript" }, "review");
+  assert.ok(![reviewOnly.next, ...reviewOnly.others].some((s) => s?.kind === "stadium"));
+});
+
 test("a mixed quiz needs three questions that can be mixed, not just three player cards", () => {
   // Three held, but two remembered today: one to mix.
   const progress = { flashcards: reviewedFirst(set, 8), questions: { ...cardsFirst(set, 8, 1, "2026-11-24"), ...cardsFirst(set, 1, 1, "2026-11-20") } };

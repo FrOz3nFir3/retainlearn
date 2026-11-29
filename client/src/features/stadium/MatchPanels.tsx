@@ -12,6 +12,7 @@ import { Why } from "#features/classes/Why.tsx";
 import { whySource } from "#features/classes/why.ts";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { EMOTES, EMOTE_COOL_DOWN_MS } from "./botLines.ts";
 import { CardDetails, PlayerCard, clip } from "./PlayerCard.tsx";
 import { COST_COLOR, LETTERS, REASONS } from "./stadiumView.ts";
@@ -21,7 +22,6 @@ import type { Shown } from "./stadiumView.ts";
 export type Entry = { turn: number; by: Side; card: MatchQuestion | null; picked: AnswerPick; result: "pass" | "stop" | "goal"; points: number; shown: Shown[] };
 
 const excerpt = (html: string, n: number) => clip(plainText(html), n);
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // A match card as "Your card" shows it.
 export const cardView = (c: MatchQuestion): PlayerCardView => {
   const time = timeParts(c);

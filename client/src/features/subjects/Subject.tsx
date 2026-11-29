@@ -26,6 +26,7 @@ import { plays3d, useBroken, useWorld } from "#features/campus/view.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { useNextClass } from "#features/classroom/useNextClass.ts";
 import { cx } from "#utils/cx.ts";
+import { pct, plural } from "#utils/format.ts";
 import { useReportCard } from "#features/report-card/reportCardApi.ts";
 import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 import { NewStudySet } from "./NewStudySet.tsx";
@@ -43,8 +44,6 @@ import { useGetPathQuery } from "#features/paths/pathsApi.ts";
 import { FollowedHere, PathsHereLinks } from "#features/paths/PathsHere.tsx";
 
 const FLOORS_PER_PAGE = SETS_PER_PAGE / ROOMS_PER_FLOOR; // the lift: page 2 is floors 4 to 6
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 const ORDERS = [
   { value: "building", label: "Building order" },
   { value: "attention", label: "Needs attention" },

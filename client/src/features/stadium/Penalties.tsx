@@ -445,28 +445,33 @@ function Table({ table }: { table: PenaltiesTable }) {
 }
 
 // "Copy result" (guide: copy-button): the line to share, copied; the status beside it says "Copied" (or that it
-// couldn't be), seen and heard alike, then clears. Never disabled: copying again is harmless.
+// couldn't be), seen and heard alike, then clears. Never disabled: copying again is harmless. Said again, it gets a
+// no-break space, since VoiceOver skips a message the same as the last one.
 function CopyButton({ text }: { text: string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const [said, setSaid] = useState<{ ok: boolean; message: string } | null>(null);
+  const last = useRef("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const copy = async () => {
     if (timer.current) clearTimeout(timer.current);
+    let ok = true;
     try {
       await navigator.clipboard.writeText(text);
-      setState("copied");
     } catch {
-      setState("failed");
+      ok = false;
     }
-    timer.current = setTimeout(() => setState("idle"), 2000);
+    const message = ok ? "Copied" : "Copy failed";
+    last.current = message === last.current ? `${message} ` : message;
+    setSaid({ ok, message: last.current });
+    timer.current = setTimeout(() => setSaid(null), 2000);
   };
   return (
     <span className="flex items-center gap-2">
       <button type="button" onClick={() => void copy()} className="flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20">
-        <Icon name={state === "copied" ? "check" : "copy"} className="size-4" /> Copy result
+        <Icon name={said?.ok ? "check" : "copy"} className="size-4" /> Copy result
       </button>
-      <span role="status" className={cx("text-xs font-semibold", state === "failed" ? "text-rose-300" : "text-mint")}>
-        {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : ""}
+      <span role="status" className={cx("text-xs font-semibold", said && !said.ok ? "text-rose-300" : "text-mint")}>
+        {said?.message ?? ""}
       </span>
     </span>
   );

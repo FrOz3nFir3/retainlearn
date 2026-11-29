@@ -1,9 +1,9 @@
 // A path's page (/paths/:id, the prototype's PathPanel): where you are along it, its steps, following it, Up next for
 // its current step, testing out of a step, its skill, its suggestions and history. Editors edit it and decide on
 // suggestions; anyone else signed in suggests changes or copies it. In 3D, the side panel over the campus (D-20).
-// Decisions of 2026-11-27 (TRACKER step 4) where it differs from the prototype: no exam match until the stadium, so
-// the skill is claimed once every step is done; a declined suggestion's note and outcome shown to its suggester; and
-// "Report this path".
+// Decisions of 2026-11-27 (TRACKER step 4) where it differs from the prototype: a declined suggestion's note and
+// outcome shown to its suggester, and "Report this path". A path with a final exam earns its skill by winning the
+// exam's match in the stadium; one without, by claiming it once every step is done.
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { fadingCount, studySetStats, studySetStatus } from "@retainlearn/core";
@@ -25,8 +25,10 @@ import { ReportDialog } from "#features/classroom/ReportDialog.tsx";
 import { useNextClass } from "#features/classroom/useNextClass.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { daysAgo } from "#features/editor/shared.ts";
+import { examHref } from "#features/stadium/addresses.ts";
 import { upNextHere } from "#features/subjects/subjectProgress.ts";
 import { cx } from "#utils/cx.ts";
+import { fullDate, plural } from "#utils/format.ts";
 import { STATE_CHIP, along, fixText, pathEditPath, pickedClass, stepCounts, stepName, testOutHref } from "./pathView.ts";
 import {
   useAcceptPathSuggestionMutation,
@@ -43,9 +45,7 @@ import {
 } from "./pathsApi.ts";
 import { PATH_INTRO, PATH_WIDTH, PROGRESS_BLOCK, PathSkeleton, STEPS_LIST, STEP_NUMBER, STEP_ROW } from "./PathSkeleton.tsx";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 const SECTION_HEADING = "mb-2 flex items-baseline gap-2 font-display text-lg font-semibold";
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
 
 export default function Path() {
   const { id = "" } = useParams();
@@ -349,8 +349,8 @@ function StepRow({ view, entry, n, signedIn, upNext }: { view: PathView; entry: 
   );
 }
 
-// The skill: earned once every step is done. With the exam on, the match against Professor Quill comes with the
-// stadium (decision 1); until then, finishing every step earns it.
+// The skill. With a final exam: a match against Professor Quill on this path's questions, open once every step is
+// done, and winning it earns the skill (decision 1; a claim is refused). Without: claimed once every step is done.
 function SkillCard({ view, done, total, complete, signedIn }: { view: PathView; done: number; total: number; complete: boolean; signedIn: boolean }) {
   const [claim, claiming] = useClaimPathSkillMutation();
   const skill = view.you?.skill;
@@ -371,17 +371,22 @@ function SkillCard({ view, done, total, complete, signedIn }: { view: PathView; 
       </h2>
       <p className="mt-1 text-sm text-pretty text-ink/65">
         {view.exam
-          ? "A match against Professor Quill with this path's questions, once the stadium opens. Until then, mastering every step earns the skill. It shows on your profile and your report card."
+          ? "A match against Professor Quill with this path's questions. Win it to earn the skill. It shows on your profile and your report card."
           : "This path has no final exam: master every step to earn the skill. It shows on your profile and your report card."}
       </p>
       {skill ? (
-        <p className="mt-2 text-sm font-semibold text-mint-ink">{`Earned on ${formatDay(skill.at)}.`}</p>
+        <p className="mt-2 text-sm font-semibold text-mint-ink">{`Earned on ${fullDate(skill.at)}.`}</p>
       ) : (
-        signedIn && (
+        signedIn &&
+        (view.exam && complete ? (
+          <Link to={examHref(view._id)} className={cx(buttonClass("primary"), "mt-3")}>
+            <Icon name="trophy" className="size-4" /> Take the final exam
+          </Link>
+        ) : (
           <Button tone={complete ? "primary" : undefined} icon="trophy" disabled={!complete || claiming.isLoading} onClick={() => void claimIt()} className="mt-3">
             {complete ? (claiming.isLoading ? "Claiming…" : "Claim the skill") : `Finish ${plural(left, "more step")} first`}
           </Button>
-        )
+        ))
       )}
     </section>
   );

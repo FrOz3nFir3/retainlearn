@@ -191,14 +191,16 @@ function Session() {
   }
   if (session === "checking" || !view.data) return <TrainingSkeleton />;
 
-  const on = view.data.scope.set?.title ?? view.data.scope.path?.title ?? null;
+  // What it's on, by name (a server from before the name, while a release is going out: the address's topic).
+  const scope = view.data.scope ?? { subject: place.subject, topic: place.topic, set: null, path: null };
+  const on = scope.set?.title ?? scope.path?.title ?? null;
   let body: React.ReactNode;
   let footer: React.ReactNode;
   if (!items.length) {
     body = (
       <div className="py-6 text-center">
         <Icon name="check" className="mx-auto size-8 text-mint" />
-        <h2 className="mt-2 font-semibold">Nothing is fading in {on ?? view.data.scope.topic}</h2>
+        <h2 className="mt-2 font-semibold">Nothing is fading in {on ?? scope.topic}</h2>
         <p className="mt-1 text-sm text-white/60">Every card plays at full strength. Cards fade when you haven't answered them for a while.</p>
       </div>
     );
@@ -229,7 +231,7 @@ function Session() {
     const more = view.data.fading - items.length;
     body = (
       <TrainingIntro
-        topic={view.data.scope.topic}
+        topic={scope.topic}
         count={items.length}
         squad={
           <>
@@ -336,7 +338,7 @@ function Session() {
   return (
     <MatchFrame>
       <TrainingLayout
-        topic={view.data.scope.topic}
+        topic={scope.topic}
         on={on}
         onBack={() => navigate(back)}
         pitch={

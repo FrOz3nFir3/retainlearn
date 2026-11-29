@@ -20,11 +20,11 @@ import { useWorld } from "#features/campus/view.ts";
 import { DirectoryTabs } from "#features/subjects/DirectoryTabs.tsx";
 import { LIST_HEADING, SEARCH_BOX, SUBJECTS_GRID, TOOLBAR } from "#features/subjects/SubjectsSkeleton.tsx";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { pathPath } from "./pathView.ts";
 import { useGetPathsQuery } from "./pathsApi.ts";
 import { PATHS_DESCRIPTION, PATHS_FILTERS, PATHS_INTRO, PATHS_TITLE, PathListSkeleton, SUBJECT_CHIP, WHOSE_WIDTH, pathsHeading } from "./PathsSkeleton.tsx";
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 type Asked = { search: string; subject: string | null; mine: boolean; page: number };
 
 // The list's address for a search, a filter and a page: what's left as it starts is left out.

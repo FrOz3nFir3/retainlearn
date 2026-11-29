@@ -1,7 +1,7 @@
 // What the stadium's screens share: what a page is on within its topic, a topic's mark, and how cards and answers look.
 // Light (no components), so the skeletons loaded with the app can use it too.
-import { READY } from "@retainlearn/core";
-import type { AnswerPick, OpponentReason, StadiumArena, StadiumScopeView } from "@retainlearn/core";
+import { READY, arenaKey, matchReadiness } from "@retainlearn/core";
+import type { AnswerPick, OpponentReason, StadiumArena, StadiumHub, StadiumScopeView } from "@retainlearn/core";
 import type { ChipTone } from "#components/ui/Chip.tsx";
 import type { StadiumPlace } from "./addresses.ts";
 
@@ -29,6 +29,16 @@ export const REASONS: Record<OpponentReason, { label: string; tone: ChipTone }> 
   new: { label: "New to you", tone: "brand" },
   rotation: { label: "Rotation", tone: "neutral" },
 };
+
+// A match ready in a study set's topic (its questions, and your cards there), and on the set alone when that's enough
+// for one: "Play in the stadium" in its classroom and at a quiz's end.
+export function stadiumReady(hub: StadiumHub | undefined, set: { _id: string; category: string; topic: string }): { set: boolean; topic: string } | null {
+  const arena = hub?.arenas.find((a) => a.key === arenaKey(set.category, set.topic));
+  if (!arena) return null;
+  const ready = (scope: number | null) => matchReadiness({ arena: arena.questions, scope, cards: arena.cards }).kind === "ready";
+  const alone = arena.sets.find((s) => s._id === set._id);
+  return ready(null) ? { set: Boolean(alone && ready(alone.questions)), topic: arena.topic } : null;
+}
 
 // A topic's two-letter mark ("JavaScript" → "JA", "Data Structures" → "DS").
 export const initials = (topic: string): string =>

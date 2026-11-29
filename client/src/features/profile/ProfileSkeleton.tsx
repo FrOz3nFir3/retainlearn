@@ -14,6 +14,7 @@ import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.ts
 import { selectCurrentUser } from "#features/authentication/state/authSlice.js";
 import { setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import type { AuthoredSet } from "./profileApi.ts";
 
 export const SECTION = "rounded-2xl border border-ink/[0.07] bg-surface p-4";
@@ -96,6 +97,11 @@ export function ProfileSkeleton() {
           <p className={SECTION_TITLE}>Skills earned</p>
           <SkeletonBlock className="mt-3 h-7 w-40 rounded-full" />
         </div>
+        {/* Trophies (stadium/ProfileTrophies.tsx): the same, while the stadium's numbers load. */}
+        <div className={SECTION}>
+          <p className={SECTION_TITLE}>Trophies</p>
+          <SkeletonBlock className="mt-3 h-7 w-40 rounded-full" />
+        </div>
       </div>
       <div className="space-y-4">
         <div className={SECTION}>
@@ -143,7 +149,6 @@ export function ProfileSkeleton() {
   );
 }
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 // A study set someone made (guide: card): its subtopic links to its classroom, over the whole card.
 export function AuthoredSetCard({ set }: { set: AuthoredSet }) {

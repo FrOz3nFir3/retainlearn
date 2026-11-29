@@ -21,6 +21,7 @@ import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { classPath, setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { matchHref, penaltiesHref, stadiumHref, trainingHref } from "./addresses.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { ScopePicker } from "./ScopePicker.tsx";
@@ -30,7 +31,6 @@ import type { Scope } from "./stadiumView.ts";
 import { ROW, ROWS, SCOPE_BAR, SCOPE_MARK, STADIUM_DESCRIPTION, STADIUM_TITLE, STADIUM_WIDTH, StadiumSkeleton, TILE, TILES, UP_NEXT } from "./StadiumSkeleton.tsx";
 import { useGetStadiumQuery, useSaveStadiumChoiceMutation } from "./stadiumApi.ts";
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 type Tab = "play" | "cards";
 

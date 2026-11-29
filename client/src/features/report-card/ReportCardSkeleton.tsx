@@ -20,6 +20,7 @@ export const OVERVIEW = [
   { key: "flashcards", icon: "review", label: "Flashcards reviewed" },
   { key: "accuracy", icon: "quiz", label: "Quiz accuracy", noted: true },
   { key: "cards", icon: "cards", label: "Player cards", noted: true },
+  { key: "trophies", icon: "trophy", label: "Trophies" },
   { key: "streak", icon: "flame", label: "Streak" },
   { key: "level", icon: "bolt", label: "Level", noted: true },
 ] as const satisfies readonly { key: string; icon: IconName; label: string; noted?: true }[];

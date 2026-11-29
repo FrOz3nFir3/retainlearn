@@ -17,6 +17,7 @@ import type {
   PenaltiesTry,
   PenaltiesView,
   PlayerCardsPage,
+  ReportCard,
   SavedTraining,
   StadiumHub,
   TrainingView,
@@ -264,6 +265,8 @@ test("a match is dealt here, played in the browser, and counts once it's replaye
   assert.equal((await finish(m, { actions: live.actions })).status, 409, "once only");
   const hub = await read<StadiumHub>(await send("GET", `/api/stadium?${tz}`, lee));
   assert.equal(hub.arenas.find((a) => a.key === "programming/javascript")?.trophies, result.trophies?.total);
+  const card = await read<ReportCard>(await send("GET", `/api/report-card?${tz}`, lee));
+  assert.equal(card.trophies, result.trophies?.total, "the report card's total");
 });
 
 test("a match that doesn't add up is refused; one left halfway is a loss, its answers kept; one never kicked off is dropped", async () => {

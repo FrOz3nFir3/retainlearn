@@ -10,6 +10,7 @@ import { quizDone, reviewFlashcard, reviewLoad, roundState, setRounds, studySetS
 import type { FlashcardProgress, ProgressView, StudySetContent, When } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
+import { plural } from "#utils/format.ts";
 import { ClassShell, Resumed, SAVE_FAILED, useReturnTo } from "./ClassShell.tsx";
 import { classPath } from "./modes.ts";
 import { PointsFlashcard } from "./PointsFlashcard.tsx";
@@ -109,7 +110,6 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, start, re
     const round = rounds[at];
     const here = states[at];
     const missedInRound = round ? round.questions.filter((q) => progress?.questions[q._id]?.missedOn != null).map((q) => q._id) : [];
-    const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
     const onward = round && here ? (round.questions.length && !quizDone(here) ? { round, mode: "quiz" as const } : missedInRound.length ? null : upNext(rounds, states)) : null;
     const next =
       mode === "reviewMissed"
