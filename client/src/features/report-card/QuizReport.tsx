@@ -9,9 +9,9 @@ import { Dialog } from "#components/ui/Dialog.tsx";
 import { Loading, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { textOf } from "#utils/safeHtml.ts";
+import { plural } from "#utils/format.ts";
 import { hasQuizRecord } from "./reportCardStats.ts";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 type Standing = "card" | "retry" | "open";
 const standingOf = (q: QuestionProgress | undefined): Standing => (q?.missedOn != null ? "retry" : isPlayerCard(q) ? "card" : "open");

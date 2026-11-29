@@ -2,7 +2,8 @@
 // built from its real frame (the same page header, sections, cards and headings that don't depend on the data) with
 // these parts where the data will go, and wrapped in Loading, which tells screen readers what's loading: a native
 // <progress> with no value, read as "busy" (guide: spinner). The shapes themselves are hidden from them (guide:
-// progress, a region that isn't ready is hidden). The shimmer and its reduced-motion fade are in styles/kit.css.
+// progress, a region that isn't ready is hidden), and inert: nothing in them takes focus or a click. The shimmer and
+// its reduced-motion fade are in styles/kit.css.
 import type { ReactNode } from "react";
 import { cx } from "#utils/cx.ts";
 
@@ -28,14 +29,16 @@ export function SkeletonCircle({ className }: { className?: string }) {
   return <span className={cx("kit-skeleton block shrink-0 rounded-full", className)} />;
 }
 
-// className lays out the shapes (it's on the element that holds them).
-export function Loading({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+// className lays out the shapes (it's on the element that holds them). fill: it fills the rest of a flex column (a
+// full-screen frame), its shapes laid out as one too.
+export function Loading({ label, children, className, fill = false }: { label: string; children: ReactNode; className?: string; fill?: boolean }) {
   return (
-    <div>
+    <div className={fill ? FILL : undefined}>
       <progress aria-label={label} className="sr-only" />
-      <div aria-hidden="true" className={className}>
+      <div aria-hidden="true" inert className={cx(fill && FILL, className)}>
         {children}
       </div>
     </div>
   );
 }
+const FILL = "flex min-h-0 flex-1 flex-col";

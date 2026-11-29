@@ -8,7 +8,7 @@
 // retry what you missed, the next round (in the order you study, as the classroom's Up next). And the XP the server
 // counted, the streak and the timetable.
 import { useEffect, useRef, useState } from "react";
-import { answerQuestion, isPlayerCard, nextRound, reviewLoad, roundState, setRounds, studySetStats, testOutPass, upNext, xpForQuestion } from "@retainlearn/core";
+import { answerQuestion, cardTopic, isPlayerCard, nextRound, playerCardStats, reviewLoad, roundState, setRounds, studySetStats, testOutPass, upNext, xpForQuestion } from "@retainlearn/core";
 import type { ClassMode, ProgressView, QuestionProgress, StudySetContent, When } from "@retainlearn/core";
 import { Link } from "react-router-dom";
 import { useSignedIn } from "#app/hooks.ts";
@@ -20,8 +20,12 @@ import { Icon } from "#components/ui/Icon.tsx";
 import { toast } from "#components/ui/Toast.tsx";
 import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { useTestOutOfStepMutation } from "#features/paths/pathsApi.ts";
+import { stadiumHref } from "#features/stadium/addresses.ts";
+import { PlayerCard } from "#features/stadium/PlayerCard.tsx";
+import type { PlayerCardFace } from "#features/stadium/PlayerCard.tsx";
+import { useGetStadiumQuery } from "#features/stadium/stadiumApi.ts";
+import { stadiumReady } from "#features/stadium/stadiumView.ts";
 import { RichText } from "#components/ui/RichText.tsx";
-import { textOf } from "#utils/safeHtml.ts";
 import { AnswerOption } from "./AnswerOption.tsx";
 import { ClassShell, Resumed, SAVE_FAILED, useReturnTo } from "./ClassShell.tsx";
 import { classPath } from "./modes.ts";
@@ -48,13 +52,34 @@ function rewardOf(had: QuestionProgress | undefined, now: QuestionProgress, corr
   return { kind: isPlayerCard(had) ? "slip" : "none", from, to };
 }
 
-const REWARD_TEXT: Record<Reward["kind"], (r: Reward) => string> = {
-  new: () => "New player card! Remember it again after a day or more and it levels up.",
-  level: (r) => `Level ${r.from} → ${r.to}: remembered after a gap, so it's stronger.`,
-  kept: () => "Right. You hold this player card already: come back to it after a day or more and it levels up.",
+// A miss: what happens next.
+const MISS_TEXT: Record<"slip" | "none", (r: Reward) => string> = {
   slip: (r) => `Not this time. Your player card slips to level ${r.to}, and it's on your retry list.`,
   none: () => "Not this time. It's on your retry list, and you'll earn the player card when you get it right.",
 };
+
+// A right answer, as the card it won, levelled up or kept (the prototype's Reward): the card itself, so a quiz visibly
+// builds your cards for the stadium.
+function RewardCard({ reward, card }: { reward: Reward; card: PlayerCardFace & { role: string } }) {
+  const title = reward.kind === "new" ? "New card!" : reward.kind === "level" ? `Level ${reward.from} → ${reward.to}` : "Correct";
+  const body =
+    reward.kind === "new"
+      ? `It's yours for the stadium: in a match it plays as a ${card.role} worth ${card.power}.`
+      : reward.kind === "level"
+        ? `Remembered after a gap, so it's stronger: worth ${card.power} in a match.`
+        : "You hold this card already: come back to it after a day or more and it levels up.";
+  return (
+    <div className="flex items-center gap-4 rounded-2xl bg-mint-wash p-3 pr-4">
+      <div className="shrink-0 motion-safe:animate-[kit-land_0.5s_both]">
+        <PlayerCard card={card} size="mini" />
+      </div>
+      <div role="status" className="min-w-0">
+        <p className="font-display text-lg font-semibold text-mint-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-mint-ink/80">{body}</p>
+      </div>
+    </div>
+  );
+}
 
 // What a question is worth, beside it before you answer: a new player card to win (face down), or yours and its level.
 // Then what the answer did, as the card turns over: won, levelled up, kept, or slipped. It never promises a level up:
@@ -139,6 +164,15 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const need = testOutPass(questions.length);
   const xp = useRef(0);
   const shownAt = useRef(performance.now());
+  // A match ready in the set's topic, for "Play them in the stadium" at the end.
+  const hub = useGetStadiumQuery({ tz: browserTimeZone() }, { skip: !signedIn });
+  const stadium = signedIn ? stadiumReady(hub.data, set) : null;
+  // A question as its player card, as it stands after your answer (the stadium's card).
+  const cardOf = (q: (typeof questions)[number], now: QuestionProgress) => ({
+    ...playerCardStats(q, now, when),
+    topic: cardTopic(q.flashcardId ? set.flashcards.find((f) => f._id === q.flashcardId)?.question : undefined, set.subtopic),
+    question: q.question,
+  });
 
   useEffect(() => {
     saver.onSaved = (saved) => {
@@ -150,6 +184,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const index = Math.min(marks.length - (answered ? 1 : 0), questions.length - 1);
   const question = questions[index];
   const opts = options[index] ?? [];
+  const cardNow = question ? mine[question._id] : undefined; // after your answer: its player card as it stands
 
   const pick = (i: number) => {
     const option = opts[i];
@@ -277,17 +312,22 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
                       {fresh ? `${fresh} new player card${fresh === 1 ? "" : "s"}` : "Stronger player cards"}
                       {fresh && won.length > fresh ? `, ${won.length - fresh} levelled up` : ""}
                     </p>
-                    <ul className="space-y-1.5">
-                      {won.map((a) => (
-                        <li key={a.id} className="flex items-center gap-2 text-sm">
-                          <span aria-hidden="true" className="grid h-7 w-5 shrink-0 place-items-center rounded-[5px] bg-brand shadow-sm ring-1 ring-black/10">
-                            <span className="h-4 w-2.5 rounded-[2px] border border-white/60" />
-                          </span>
-                          <span className="min-w-0 flex-1 truncate">{textOf(textOfQuestion(a.id)?.question ?? "")}</span>
-                          <span className="shrink-0 text-xs font-semibold text-mint-ink">{a.reward.kind === "new" ? "New" : `Level ${a.reward.from} → ${a.reward.to}`}</span>
-                        </li>
-                      ))}
+                    <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="The player cards this quiz won">
+                      {won.map((a) => {
+                        const q = textOfQuestion(a.id);
+                        const now = mine[a.id];
+                        return q && now ? (
+                          <li key={a.id} className="shrink-0">
+                            <PlayerCard card={cardOf(q, now)} size="mini" />
+                          </li>
+                        ) : null;
+                      })}
                     </ul>
+                    {stadium && (
+                      <Link to={stadiumHref({ subject: set.category, topic: stadium.topic })} className="mt-3 inline-block text-sm font-semibold text-brand hover:underline">
+                        Play them in the stadium
+                      </Link>
+                    )}
                   </div>
                 )}
                 {answers.length > 0 && (
@@ -416,10 +456,14 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
         ))}
       </div>
       {answered && reward && (
-        <div className="mt-4 space-y-3 motion-safe:animate-[kit-rise_0.35s_both]" role="status">
-          <p className={reward.kind === "none" || reward.kind === "slip" ? "rounded-2xl bg-rose-wash px-4 py-3 text-sm font-semibold text-rose-ink" : "rounded-2xl bg-mint-wash px-4 py-3 text-sm font-semibold text-mint-ink"}>
-            {REWARD_TEXT[reward.kind](reward)}
-          </p>
+        <div className="mt-4 space-y-3 motion-safe:animate-[kit-rise_0.35s_both]">
+          {reward.kind === "none" || reward.kind === "slip" || !cardNow ? (
+            <p role="status" className="rounded-2xl bg-rose-wash px-4 py-3 text-sm font-semibold text-rose-ink">
+              {MISS_TEXT[reward.kind === "slip" ? "slip" : "none"](reward)}
+            </p>
+          ) : (
+            <RewardCard reward={reward} card={cardOf(question, cardNow)} />
+          )}
           <details open={reward.kind === "none" || reward.kind === "slip"} className="panel bg-surface p-4">
             <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-brand">
               <Icon name="review" className="size-4" /> Why?

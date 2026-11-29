@@ -6,6 +6,7 @@
 // Ported from the prototype's game/timing.js and game/cards.js. The server and the browser both time a question with
 // these, so the clock the server checks an answer against is the one the screen showed.
 import { effectiveLevel, isFading } from "./playerCards.ts";
+import { shortTopic } from "./rounds.ts";
 import type { QuestionProgress, When } from "./types.ts";
 
 // A question's content as a study set has it (StudySetContent's questions): HTML from the editor.
@@ -179,3 +180,7 @@ export function playerCardStats(q: QuestionContent, progress: QuestionProgress |
     tagged: time.tagged,
   };
 }
+
+// A question's topic line on its player card: the short topic of the flashcard it's linked to (its question's HTML),
+// else its set's subtopic. The same in the stadium and on a quiz's new card.
+export const cardTopic = (linkedFlashcard: string | null | undefined, subtopic: string): string => (linkedFlashcard ? shortTopic(plainText(linkedFlashcard)) : "") || subtopic;

@@ -46,8 +46,12 @@ const matchSchema = new Schema(
     mine: { type: [cardSchema], default: [] },
     theirs: { type: [cardSchema], default: [] },
     misses: { type: [Schema.Types.ObjectId], default: [] }, // which of theirs you'd missed before (a Master aims at them)
-    status: { type: String, enum: ["playing", "finished", "left"], default: "playing" },
-    startedAt: { type: Date, required: true },
+    // dealt (its intro on screen), playing (kicked off), then finished or left. One dealt and never kicked off is
+    // dropped when the next is dealt.
+    status: { type: String, enum: ["dealt", "playing", "finished", "left"], default: "dealt" },
+    dealtAt: { type: Date, required: true },
+    startedAt: { type: Date }, // kick-off
+
     endedAt: { type: Date },
     outcome: { type: String, enum: ["win", "draw", "loss"] },
     points: { me: Number, bot: Number },

@@ -1,15 +1,17 @@
 // What to do next in a study set, decided in one place for everywhere that suggests it: the classroom's Up next, the
 // subject page's "Up next here" and its sets (and the coach and paths, to come). Ported from the prototype's
-// data/next.js; its last step, the stadium, comes with the stadium.
+// data/next.js.
 //
 // One next step, so nothing suggests two things at once:
 // 1. a class you left halfway today, carried on;
 // 2. what you missed before today (spaced repetition: what's due comes first; today's misses wait a little, since
 //    going over a miss after a gap is what makes it stick);
 // 3. the rounds in order (in Both: review a round, then quiz it, then the next round);
-// 4. once every round is done: what you missed today, a mixed quiz to keep it all fresh, then round 1 again.
+// 4. once every round is done: what you missed today, a mixed quiz to keep it all fresh, a match in the stadium, then
+//    round 1 again.
 // view: what the classroom shows of each round (its review and quiz, or one of them); a set with only flashcards, or
 // only questions, shows what it has.
+import { isPlayerCard } from "./playerCards.ts";
 import { MIX_READY, mixableCount, nextReview, nextRound, quizDone, upNext } from "./rounds.ts";
 import type { Round, RoundState } from "./rounds.ts";
 import type { ClassInProgress, StudyView } from "./api.ts";
@@ -18,15 +20,18 @@ import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types
 
 // A class to start: its kind, and which of the set's items (a round, the ones named, or a mixed quiz).
 export type StepAction = { mode: ClassMode; round?: number; ids?: string[]; mix?: boolean };
+// Or the stadium: a match on this study set alone (set), or on its whole topic.
+export type StadiumAction = { stadium: { set: boolean } };
+export const isClassStep = (action: StepAction | StadiumAction): action is StepAction => "mode" in action;
 export type NextStep = {
-  kind: "continue" | "missed" | "round" | "mixed" | "again";
-  icon: "review" | "quiz" | "focus" | "layers";
+  kind: "continue" | "missed" | "round" | "mixed" | "again" | "stadium";
+  icon: "review" | "quiz" | "focus" | "layers" | "swords";
   label: string;
   note: string;
   // A round in Both: its review and its quiz, the done one ticked, the one it starts lit.
   steps?: { text: string; state: "done" | "now" | "later" }[];
   round?: number;
-  action: StepAction;
+  action: StepAction | StadiumAction;
 };
 export type StudyPlan = {
   view: StudyView;
@@ -64,6 +69,9 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
   when: When;
   view: StudyView; // as chosen: what the set has decides in the end
   loadOf: (flashcard: C) => number; // a flashcard's recall points, as for setRounds
+  // A match in the stadium is ready in the set's topic (its questions, and your cards there: matchReadiness): set, the
+  // set alone has enough for one. Offered once you hold player cards from this set, as the prototype.
+  stadium?: { set: boolean; topic: string } | null;
 }): StudyPlan {
   const { rounds, states, progress, when, loadOf } = input;
   const hasFlashcards = rounds.some((r) => r.flashcards.length > 0);
@@ -108,6 +116,10 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
 
   const missedStep = (note: string): NextStep => ({ kind: "missed", icon: "focus", label: missedCards.length ? "Go over what you missed" : "Retry what you missed", note, action: goOver });
   const mixedStep = (note: string): NextStep => ({ kind: "mixed", icon: "layers", label: "Mixed quiz", note, action: { mode: "quiz", mix: true } });
+  const held = questionIds.filter((id) => isPlayerCard(itemOf(progress?.questions, id))).length;
+  const stadium = withQuiz && held > 0 ? (input.stadium ?? null) : null;
+  const matchesOn = stadium?.set ? "this study set" : `all of ${stadium?.topic ?? ""}`;
+  const stadiumStep = (note: string): NextStep => ({ kind: "stadium", icon: "swords", label: "Play in the stadium", note, action: { stadium: { set: stadium?.set ?? false } } });
 
   let next: NextStep | null;
   if (continued) {
@@ -139,6 +151,8 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
     next = missedStep(`Every round is done. Missed: ${missedNote}`);
   } else if (mixOpen) {
     next = mixedStep("Every round is done. Keep it all fresh");
+  } else if (stadium) {
+    next = stadiumStep(`Every round is done. Matches on ${matchesOn}`);
   } else if (withReview) {
     next = { kind: "again", icon: "review", label: "Review again", note: "Every round is done. From round 1", round: 1, action: { mode: "review", round: 1 } };
   } else {
@@ -148,6 +162,7 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
   const others = [
     ...(misses && next?.kind !== "missed" ? [missedStep(missedNote)] : []),
     ...(mixOpen && next?.kind !== "mixed" ? [mixedStep("Questions you've got right before, from every round")] : []),
+    ...(stadium && next?.kind !== "stadium" ? [stadiumStep(`Matches on ${matchesOn}`)] : []),
   ].slice(0, 2);
   const current = (continued && continued.round !== "mix" ? continued.round : null) ?? path?.round.n ?? null;
   return { view, next, current, currentTag: next?.kind === "round" || next?.kind === "continue" ? "Up next" : "Next round", others };

@@ -14,7 +14,8 @@ import { RichText } from "#components/ui/RichText.tsx";
 import { MIN_POINTS, recallPoints } from "#features/classes/recallPoints.ts";
 import { useSaveStudySetMutation } from "./editorApi.ts";
 import type { SetChange } from "./editorApi.ts";
-import { SAVE_LABEL, isBlank, plural, savedNotice } from "./shared.ts";
+import { plural } from "#utils/format.ts";
+import { SAVE_LABEL, isBlank, savedNotice } from "./shared.ts";
 import type { Access, Notice } from "./shared.ts";
 
 type Flashcard = { _id: string; question: string; answer: string };

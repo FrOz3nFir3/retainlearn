@@ -13,6 +13,7 @@ import {
   READY,
   answerSeconds,
   arenaKey,
+  cardTopic,
   dealHand,
   effectiveLevel,
   examinerBot,
@@ -31,7 +32,6 @@ import {
   playerCardStats,
   poolCardOf,
   replayMatch,
-  shortTopic,
   stepItems,
   timeParts,
   todaysPenalties,
@@ -58,7 +58,10 @@ import type {
   QuestionProgress,
   SaveTraining,
   SavedTraining,
+  ScopeOn,
+  StadiumArena,
   StadiumHub,
+  StadiumPeriod,
   StadiumQuestion,
   StadiumScopeView,
   TrainingView,
@@ -69,13 +72,13 @@ import { setsWithQuestions, stadiumSets, stepSetsOf } from "#models/studySets/st
 import type { SetQuestions, StadiumSetRow } from "#models/studySets/studySets.model.ts";
 import { allProgressOf, progressInSets, saveOutsideClass } from "#models/progress/progress.model.ts";
 import type { ProgressForRules } from "#models/progress/progress.model.ts";
-import { canSee, pathById, pathsInSubject, versionOf } from "#models/paths/paths.model.ts";
+import { canSee, pathById, pathsInSubjects, versionOf } from "#models/paths/paths.model.ts";
 import type { PathDoc } from "#models/paths/paths.mongo.ts";
 import { addBellBonus, addSkill, addXp, finishStadium, pathsOf, stadiumOf } from "#models/players/players.model.ts";
 import { countAnswers, finishMatchPeriod } from "#models/activity/activity.model.ts";
 import { logStadiumAnswers } from "#models/answers/answers.model.ts";
 import type { StadiumAnswer } from "#models/answers/answers.model.ts";
-import { cardOf, createMatch, endMatch, playingMatch } from "#models/matches/matches.model.ts";
+import { cardOf, createMatch, dropDealt, endMatch, kickOff, playingMatch } from "#models/matches/matches.model.ts";
 import type { MatchDoc } from "#models/matches/matches.mongo.ts";
 import { doneOf, finishPenalties, penaltiesOn, penaltiesTable, penaltiesTry, startPenalties } from "#models/dailyPenalties/dailyPenalties.model.ts";
 import type { DailyPenaltiesDoc } from "#models/dailyPenalties/dailyPenalties.mongo.ts";
@@ -126,29 +129,38 @@ function countsOf(parts: readonly Part[], progress: ProgressBySetId, when: When)
   return counts;
 }
 
-// A topic's paths: the subject's listed public ones and yours, with every step in the topic, each with the questions
-// its steps hold (a question in two steps counted once).
-export type TopicPath = { doc: PathDoc; parts: Part[] };
-export async function topicPaths(topic: Topic, userId: string | null): Promise<TopicPath[]> {
-  const inTopic = new Set(topic.sets.map((s) => s._id));
-  const versions = (await pathsInSubject(topic.subject, userId))
+// Some topics' paths: their subjects' listed public ones and yours, each in the topic all of its steps are in, with the
+// questions its steps hold (a question in two steps counted once) and its steps' names (a step's own, else its set's).
+// One read of the paths, one of their steps' sets.
+export type TopicPath = { doc: PathDoc; parts: Part[]; steps: { setId: string; title: string }[] };
+async function pathsOfTopics(topics: readonly Topic[], userId: string | null): Promise<Map<string, TopicPath[]>> {
+  const versions = (await pathsInSubjects([...new Set(topics.map((t) => t.subject))], userId))
     .filter((doc) => canSee(doc, userId))
     .map((doc) => ({ doc, version: versionOf(doc) }))
-    .filter(({ version }) => version.steps.length > 0 && version.steps.every((step) => inTopic.has(step.setId)));
-  if (!versions.length) return [];
+    .filter(({ version }) => version.steps.length > 0);
+  const byTopic = new Map<string, TopicPath[]>();
+  if (!versions.length) return byTopic;
   const sets = await stepSetsOf(versions.flatMap(({ version }) => version.steps.map((s) => s.setId)));
-  return versions
-    .map(({ doc, version }) => {
-      const seen = new Set<string>();
-      const parts = version.steps.map((step) => {
-        const set = sets.get(step.setId);
-        const ids = set ? stepItems(step, set).questions.map((q) => String(q._id)) : [];
-        return { setId: step.setId, questionIds: ids.filter((id) => !seen.has(id) && Boolean(seen.add(id))) };
-      });
-      return { doc, parts };
-    })
-    .filter((p) => p.parts.some((part) => part.questionIds.length));
+  for (const topic of topics) {
+    const inTopic = new Set(topic.sets.map((s) => s._id));
+    const here = versions
+      .filter(({ version }) => version.category === topic.subject && version.steps.every((step) => inTopic.has(step.setId)))
+      .map(({ doc, version }) => {
+        const seen = new Set<string>();
+        const parts = version.steps.map((step) => {
+          const set = sets.get(step.setId);
+          const ids = set ? stepItems(step, set).questions.map((q) => String(q._id)) : [];
+          return { setId: step.setId, questionIds: ids.filter((id) => !seen.has(id) && Boolean(seen.add(id))) };
+        });
+        const steps = version.steps.map((step) => ({ setId: step.setId, title: step.title || sets.get(step.setId)?.title || "A study set" }));
+        return { doc, parts, steps };
+      })
+      .filter((p) => p.parts.some((part) => part.questionIds.length));
+    if (here.length) byTopic.set(topic.key, here);
+  }
+  return byTopic;
 }
+export const topicPaths = async (topic: Topic, userId: string | null): Promise<TopicPath[]> => (await pathsOfTopics([topic], userId)).get(topic.key) ?? [];
 
 // ---------- The stadium's page ----------
 
@@ -158,42 +170,54 @@ export async function stadiumHub(userId: string | null, ask: { subject?: string 
     : [[], null, new Map<string, never>()];
   const progress = bySetId(progressList);
   const topics = topicsOf(await stadiumSets(userId, Object.keys(progress)));
+  const paths = await pathsOfTopics([...topics.values()], userId);
   const standings = new Map((player?.arenas ?? []).map((a) => [a.key, a]));
   const yours = new Set(player?.subjects ?? []);
-  const arenas = [...topics.values()].map((t) => {
-    const counts = countsOf(wholeSets(t.sets), progress, when);
+  const arenas: StadiumArena[] = [...topics.values()].map((t) => {
     const standing = standings.get(t.key);
     return {
       key: t.key,
       subject: t.subject,
       topic: t.topic,
-      questions: counts.questions,
+      ...countsOf(wholeSets(t.sets), progress, when),
       listed: t.sets.filter((s) => s.listed).reduce((n, s) => n + s.questions, 0),
-      cards: counts.cards,
-      fading: counts.fading,
-      answered: counts.answered,
       trophies: standing?.trophies ?? 0,
       beaten: standing?.beaten ?? [],
       penalties: tries.get(t.key) ?? null,
+      sets: t.sets.map((s) => ({ _id: s._id, title: s.subtopic, listed: s.listed, ...countsOf(wholeSets([s]), progress, when) })),
+      paths: (paths.get(t.key) ?? []).map((p) => ({ _id: String(p.doc._id), title: p.doc.title, steps: p.steps, ...countsOf(p.parts, progress, when) })),
     };
   });
-  const ready = (a: (typeof arenas)[number]) => matchReadiness({ arena: a.questions, scope: null, cards: a.cards }).kind === "ready";
+  const ready = (a: StadiumArena) => matchReadiness({ arena: a.questions, scope: null, cards: a.cards }).kind === "ready";
   arenas.sort((a, b) => Number(ready(b)) - Number(ready(a)) || Number(yours.has(b.subject)) - Number(yours.has(a.subject)) || b.cards - a.cards || b.questions - a.questions || a.key.localeCompare(b.key));
-  const asked = ask.subject && ask.topic ? topics.get(arenaKey(ask.subject, ask.topic)) : undefined;
-  const last = player?.last ? topics.get(arenaKey(player.last.subject, player.last.topic)) : undefined;
-  const chosen = asked ?? last ?? (arenas[0] ? topics.get(arenas[0].key) : undefined);
-  let arena: StadiumHub["arena"] = null;
-  if (chosen) {
-    const paths = await topicPaths(chosen, userId);
-    arena = {
-      key: chosen.key,
-      subject: chosen.subject,
-      topic: chosen.topic,
-      sets: chosen.sets.map((s) => ({ _id: s._id, title: s.subtopic, listed: s.listed, ...countsOf(wholeSets([s]), progress, when) })),
-      paths: paths.map((p) => ({ _id: String(p.doc._id), title: p.doc.title, steps: p.doc.steps.length, ...countsOf(p.parts, progress, when) })),
-    };
-  }
-  return { day: when.today, arenas, last: player?.last ?? null, extraTime: player?.extraTime ?? false, arena };
+  const asked = ask.subject && ask.topic ? arenaKey(ask.subject, ask.topic) : null;
+  const last = player?.last ? arenaKey(player.last.subject, player.last.topic) : null;
+  const chosen = [asked, last, arenas[0]?.key].find((key): key is string => Boolean(key && topics.has(key))) ?? null;
+  return { day: when.today, arenas, last: player?.last ?? null, extraTime: player?.extraTime ?? false, chosen };
+}
+
+// The day's match, the timetable's last period (PLAN 5.6): in your stadium topic (the one you chose last, when it's in
+// one of your subjects and can be played in), else the topic of your subjects where you hold most cards (then the most
+// questions). A match once you hold enough cards there, else its daily penalties; none without a topic to play in.
+// Worked out at the day's first campus load, when the timetable is planned.
+export async function stadiumPeriod(userId: string, subjects: readonly string[], when: When): Promise<StadiumPeriod | null> {
+  if (!subjects.length) return null;
+  const [progressList, player] = await Promise.all([allProgressOf(userId), stadiumOf(userId)]);
+  const progress = bySetId(progressList);
+  const topics = [...topicsOf(await stadiumSets(userId, Object.keys(progress))).values()].filter((t) => subjects.includes(t.subject));
+  const playable = topics
+    .map((t) => {
+      const counts = countsOf(wholeSets(t.sets), progress, when);
+      const ready = matchReadiness({ arena: counts.questions, scope: null, cards: counts.cards }).kind === "ready";
+      const listed = t.sets.filter((s) => s.listed).reduce((n, s) => n + s.questions, 0);
+      return { t, counts, ready, listed };
+    })
+    .filter((r) => r.ready || r.listed >= READY.penalties);
+  const lastKey = player.last ? arenaKey(player.last.subject, player.last.topic) : null;
+  const chosen =
+    playable.find((r) => r.t.key === lastKey) ??
+    playable.toSorted((a, b) => b.counts.cards - a.counts.cards || b.counts.questions - a.counts.questions || a.t.key.localeCompare(b.t.key))[0];
+  return chosen ? { arena: chosen.t.key, subject: chosen.t.subject, topic: chosen.t.topic, ready: chosen.ready } : null;
 }
 
 // ---------- Questions and cards ----------
@@ -212,12 +236,11 @@ function questionsIn(content: ReadonlyMap<string, SetQuestions>, parts: readonly
     const flashcards = new Map(set.flashcards.map((f) => [f._id, f.question]));
     for (const q of set.questions) {
       if (only && !only.has(q._id)) continue;
-      const linked = q.flashcardId ? flashcards.get(q.flashcardId) : undefined;
-      const topic = linked ? shortTopic(plainText(linked)) : "";
+      const topic = cardTopic(q.flashcardId ? flashcards.get(q.flashcardId) : undefined, set.subtopic);
       found.push({
         set,
         q,
-        view: { _id: q._id, setId: set._id, subtopic: set.subtopic, topic: topic || set.subtopic, question: q.question, answer: q.answer, wrongAnswers: q.wrongAnswers, flashcardId: q.flashcardId },
+        view: { _id: q._id, setId: set._id, subtopic: set.subtopic, topic, question: q.question, answer: q.answer, wrongAnswers: q.wrongAnswers, flashcardId: q.flashcardId },
       });
     }
   }
@@ -227,6 +250,13 @@ function questionsIn(content: ReadonlyMap<string, SetQuestions>, parts: readonly
 // What a match, your cards or training is on: a topic, or one of its study sets or paths (the ones you can see).
 type ScopeAsk = { subject: string; topic: string; set?: string | undefined; path?: string | undefined };
 type Scope = { topic: Topic; set: StadiumSetRow | null; path: TopicPath | null; parts: Part[] };
+// A scope by name, for the screen.
+const scopeOn = (scope: Scope): ScopeOn => ({
+  subject: scope.topic.subject,
+  topic: scope.topic.topic,
+  set: scope.set ? { _id: scope.set._id, title: scope.set.subtopic } : null,
+  path: scope.path ? { _id: String(scope.path.doc._id), title: scope.path.doc.title } : null,
+});
 async function scopeOf(userId: string, ask: ScopeAsk, studied: readonly string[]): Promise<Scope | Refused> {
   const topic = topicsOf(await stadiumSets(userId, studied)).get(arenaKey(ask.subject, ask.topic));
   if (!topic) return refuse(404, "There's no such topic in the stadium.");
@@ -336,12 +366,7 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
     if (!isUnlocked(level, beaten)) return refuse(409, `Beat the ${BOTS[unlockedBy(level) ?? "rookie"].name} bot first.`);
     bot = meetBots(body.seed)[level];
     arena = scope.topic.key;
-    scopeView = {
-      subject: scope.topic.subject,
-      topic: scope.topic.topic,
-      set: scope.set ? { _id: scope.set._id, title: scope.set.subtopic } : null,
-      path: scope.path ? { _id: String(scope.path.doc._id), title: scope.path.doc.title } : null,
-    };
+    scopeView = scopeOn(scope);
   }
 
   // Your cards, at the level each plays at (one lower while fading).
@@ -363,10 +388,11 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
   const views = new Map(pool.map((l) => [l.q._id, l.view]));
   const misses = theirs.filter((c) => questionIn(progress, c.setId, c.id)?.missedOn != null).map((c) => c.id);
 
+  await dropDealt(userId);
   const left = await leavePlaying(userId, when, at);
   const seed = newSeed();
   const first = Math.random() < 0.5 ? "me" : "bot";
-  const relaxed = body.exam ? false : body.relaxed;
+  const relaxed = false; // chosen at kick-off
   const strip = ({ view: _view, ...card }: (typeof mine)[number]) => card;
   const doc = await createMatch({
     userId,
@@ -385,7 +411,7 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
     mine: mine.map(strip),
     theirs,
     misses,
-    startedAt: at,
+    dealtAt: at,
   } as Parameters<typeof createMatch>[0]);
   return {
     _id: String(doc._id),
@@ -396,7 +422,7 @@ export async function dealMatch(userId: string, body: z.infer<typeof NewMatch>, 
     exam,
     scope: scopeView,
     first,
-    mine: mine.map((c) => ({ ...c.view, ...strip(c) })),
+    mine: mine.map((c) => ({ ...c.view, ...strip(c), fading: isFading(questionIn(progress, c.setId, c.id), when) })),
     theirs: theirs.map((c) => ({ ...(views.get(c.id) as StadiumQuestion), ...c })),
     misses,
     left,
@@ -433,7 +459,15 @@ async function saveStadiumAnswers(userId: string, key: string, seq: number, when
 // replayMatch) and checked: the times your answers took must fit in how long the match has lasted. Then it counts,
 // once: your trophies and the ladder (a timed match against a bot), XP (a match finished), your cards (the bot's
 // questions you answered), the streak and the day's match period (a match finished), and a final exam won's skill.
+// POST /api/stadium/matches/:id/kickoff: a match dealt, begun, timed or relaxed (a final exam is always timed).
+export async function kickOffMatch(match: MatchDoc, choice: { relaxed: boolean; extraTime?: boolean | undefined }, at: Date): Promise<{ relaxed: boolean } | Refused> {
+  if (match.status !== "dealt") return refuse(409, "This match has kicked off already.");
+  if (choice.relaxed && match.exam) return refuse(400, "A final exam is always timed.");
+  return (await kickOff(match._id, choice, at)) ? { relaxed: choice.relaxed } : refuse(409, "This match has kicked off already.");
+}
+
 export async function finishMatch(userId: string, match: MatchDoc, body: z.infer<typeof MatchFinish>, when: When, at: Date): Promise<MatchResult | Refused> {
+  if (match.status === "dealt") return refuse(409, "This match hasn't kicked off yet.");
   if (match.status !== "playing") return refuse(409, "This match is over.");
   const replayed = replayMatch(
     {
@@ -450,7 +484,7 @@ export async function finishMatch(userId: string, match: MatchDoc, body: z.infer
   );
   if (typeof replayed === "string") return refuse(400, replayed);
   if (!replayed.finished && !body.left) return refuse(400, "The match isn't over yet: send left if you left it.");
-  const lasted = at.getTime() - new Date(match.startedAt).getTime();
+  const lasted = at.getTime() - new Date(match.startedAt ?? match.dealtAt).getTime(); // from kick-off
   const took = replayed.answers.reduce((n, a) => n + a.ms, 0);
   if (took > lasted + ANSWER_SLACK_MS) return refuse(400, "Those answers took longer than the match has lasted.");
   // The bot thinks for at least 4 seconds over each card you send, and the screen waits for it: a match checked as
@@ -649,7 +683,7 @@ export async function trainingView(userId: string, ask: ScopeAsk, when: When): P
   const content = await setsWithQuestions(scope.parts.map((p) => p.setId));
   const located = questionsIn(content, scope.parts).map((l) => ({ id: l.q._id, l, progress: questionIn(progress, l.set._id, l.q._id) }));
   const fading = located.filter((c) => isFading(c.progress, when));
-  return { cards: trainingCards(fading, when).map((c) => cardView(c.l, progress, when)), fading: fading.length };
+  return { cards: trainingCards(fading, when).map((c) => cardView(c.l, progress, when)), fading: fading.length, scope: scopeOn(scope) };
 }
 
 // POST /api/stadium/training: a session's answers, each to one of your player cards in its set, saved as a class's are

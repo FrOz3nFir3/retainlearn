@@ -12,8 +12,9 @@
 // With nothing scoring, it carries on where you're furthest through (in another subject first), or starts something
 // new. Each period says why it's there, for the timetable bar and the coach.
 //
-// Ported from the prototype's data/timetable.js, with your path's current step as the first period (paths). Still to
-// come, with its feature: a match as the last (the stadium, Phase 4).
+// Ported from the prototype's data/timetable.js, with your path's current step as the first period (paths), and a match
+// as the last (the stadium, PLAN 5.6: two classes and a match): a match in your stadium topic once you hold enough of
+// your player cards there, else that topic's daily penalties. Any match or the penalties ticks it off.
 import { fadingCount, studySetStats } from "./progress.ts";
 import type { ProgressBySet, StudySetStats } from "./progress.ts";
 import type { Day, StudySet } from "./types.ts";
@@ -28,10 +29,17 @@ export type Why =
   | { kind: "missed" | "fading" | "cold"; n: number } // n: items due back, player cards fading, or days away
   | { kind: "continue"; n: number; of: number } // n of the set's flashcards reviewed
   | { kind: "new" }
-  | { kind: "path"; n: number; of: number; title: string }; // step n of your path's of, in the path titled so
-// A period, as activity.timetable keeps it. step: a path's step of picked flashcards ("pathId.stepId"), which its class
-// keeps to (?step=).
-export type Period = { kind: "class"; setId: string; mode: ClassMode; why: Why; done: boolean; step?: string };
+  | { kind: "path"; n: number; of: number; title: string } // step n of your path's of, in the path titled so
+  | { kind: "stadium" }; // the day's match
+// A period, as activity.timetable keeps it: a class, or the day's match. A class's step: a path's step of picked
+// flashcards ("pathId.stepId"), which its class keeps to (?step=). A match's arena, subject and topic: where it's
+// played; its mode: a match against a bot, or the daily penalties (before you hold enough cards for a match).
+export type ClassPeriod = { kind: "class"; setId: string; mode: ClassMode; why: Why; done: boolean; step?: string };
+export type MatchPeriod = { kind: "match"; arena: string; subject: string; topic: string; mode: "match" | "penalties"; why: Why; done: boolean };
+export type Period = ClassPeriod | MatchPeriod;
+
+// The topic the day's match is in (your stadium topic), and whether you hold enough cards there for a match.
+export type StadiumPeriod = { arena: string; subject: string; topic: string; ready: boolean };
 
 // The path you follow's current step, as a period (core's pathPeriod): its set and subject, its class, and its place.
 export type PathPeriod = { setId: string; category: string; mode: ClassMode; n: number; of: number; title: string; step: string | null };
@@ -57,7 +65,8 @@ function need(st: StudySetStats, fading: number, subjectStarted: boolean): { sco
 
 // sets: the study sets in your subjects, as studySetStats takes them, in a stable order (ties go to the first).
 // progress: your progress by set id. subjects: the categories on your campus. path: the current step of the path you
-// follow, the first period when its subject is on your campus (the prototype's). Returns up to CLASSES_A_DAY periods.
+// follow, the first period when its subject is on your campus (the prototype's). stadium: where the day's match is,
+// the last period after the classes (none without a topic to play in). Returns up to CLASSES_A_DAY classes, then it.
 export function planDay({
   sets,
   progress = {},
@@ -65,6 +74,7 @@ export function planDay({
   today,
   timeZone = "UTC",
   path = null,
+  stadium = null,
 }: {
   sets: readonly StudySet[];
   progress?: ProgressBySet;
@@ -72,7 +82,29 @@ export function planDay({
   today: Day;
   timeZone?: string;
   path?: PathPeriod | null;
+  stadium?: StadiumPeriod | null;
 }): Period[] {
+  const classes = planClasses({ sets, progress, subjects, today, timeZone, path });
+  if (!stadium || !classes.length) return classes;
+  const { arena, subject, topic, ready } = stadium;
+  return [...classes, { kind: "match", arena, subject, topic, mode: ready ? "match" : "penalties", why: { kind: "stadium" }, done: false }];
+}
+
+function planClasses({
+  sets,
+  progress,
+  subjects,
+  today,
+  timeZone,
+  path,
+}: {
+  sets: readonly StudySet[];
+  progress: ProgressBySet;
+  subjects: readonly string[];
+  today: Day;
+  timeZone: string;
+  path: PathPeriod | null;
+}): ClassPeriod[] {
   const when = { today, timeZone };
   const rooms = sets
     .filter((set) => subjects.includes(set.category))
@@ -81,7 +113,7 @@ export function planDay({
       return { st: studySetStats(set, p, when), fading: fadingCount(set, p, when) };
     });
   const startedSubjects = new Set(rooms.filter(({ st }) => st.started).map(({ st }) => st.category));
-  const periods: Period[] = [];
+  const periods: ClassPeriod[] = [];
   const usedSets = new Set<string>();
   const usedSubjects = new Set<string>();
   const add = (st: StudySetStats, mode: ClassMode, why: Why) => {

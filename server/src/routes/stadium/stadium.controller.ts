@@ -4,6 +4,7 @@ import type { Request, Response } from "express";
 import {
   CampusQuery,
   MatchFinish,
+  MatchKickoff,
   MatchParams,
   NewMatch,
   PenaltiesFinish,
@@ -29,6 +30,7 @@ import {
   endPenalties,
   finishMatch,
   isRefused,
+  kickOffMatch,
   penaltiesView,
   playerCardsPage,
   saveTraining,
@@ -41,6 +43,7 @@ export const hubInput = { query: StadiumQuery };
 export const choiceInput = { query: CampusQuery, body: StadiumScope };
 export const cardsInput = { query: PlayerCardsQuery };
 export const newMatchInput = { query: CampusQuery, body: NewMatch };
+export const kickoffInput = { params: MatchParams, query: CampusQuery, body: MatchKickoff };
 export const finishMatchInput = { params: MatchParams, query: CampusQuery, body: MatchFinish };
 export const penaltiesInput = { query: PenaltiesQuery };
 export const startPenaltiesInput = { query: CampusQuery, body: PenaltiesStart };
@@ -84,6 +87,14 @@ export async function postMatch(req: Request, res: Response) {
   const when = todayIn(query.tz);
   await ensurePlayer(me, query.tz, when);
   reply(res, await dealMatch(me, body, when, new Date()), 201);
+}
+
+// POST /api/stadium/matches/:id/kickoff?tz=…  { relaxed }
+export async function postKickoff(req: Request, res: Response) {
+  const { params, body } = inputOf<typeof kickoffInput>(res);
+  const match = await matchOf(params.id, userIdOf(req));
+  if (!match) return res.status(404).json({ error: "There's no such match." });
+  reply(res, await kickOffMatch(match, body, new Date()));
 }
 
 // POST /api/stadium/matches/:id/finish?tz=…  MatchFinish

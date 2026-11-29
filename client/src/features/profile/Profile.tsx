@@ -25,6 +25,7 @@ import useLogout from "#hooks/useLogout.js";
 import { AuthoredSetCard, AuthoredSetsSkeleton, IdentityCard, ProfileSkeleton, SECTION, SECTION_TITLE, SETS_GRID } from "./ProfileSkeleton.tsx";
 import { useGetAuthoredSetsQuery, useUpdateProfileMutation } from "./profileApi.ts";
 import { ProfileSkills } from "#features/paths/Skills.tsx";
+import { ProfileTrophies } from "#features/stadium/ProfileTrophies.tsx";
 
 type Me = { name: string; username: string; email: string; googleId?: string | null; joinedAt?: string };
 // "joined November 2026", from when the account was made.
@@ -88,6 +89,7 @@ function ProfileView({ user }: { user: Me }) {
           <EditDetails user={user} />
           <Display />
           <ProfileSkills />
+          <ProfileTrophies />
         </div>
         <div className="space-y-4">
           <ConnectedAccounts linked={Boolean(user.googleId)} />

@@ -505,6 +505,8 @@ export async function postSkill(req: Request, res: Response) {
   const [progress, player] = await Promise.all([progressInSets(me, [...sets.keys()]), pathsOf(me)]);
   const along = pathProgress({ pathId: params.id, category: version.category, steps: version.steps, sets, progress, testedOut: player.testedOut, when });
   if (!along.complete) return res.status(409).json({ error: `Finish every step first: ${along.done} of ${along.total} done.` });
+  // A path that ends with a final exam: its skill is earned by winning the exam in the stadium (decision 1).
+  if (version.exam) return res.status(409).json({ error: "This path ends with a final exam: win it in the stadium to earn its skill." });
   await playerOf(me, query.tz, () => subjectsFromProgress(me, when));
   const skill = await addSkill(me, { pathId: params.id, title: version.title, at: new Date() });
   res.json({ pathId: params.id, title: skill.title, at: skill.at.toISOString() } satisfies PathSkill);

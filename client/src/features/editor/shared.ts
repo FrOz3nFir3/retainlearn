@@ -13,7 +13,6 @@ export type Notice = { text: string; tone: "mint" | "bell" | "rose" };
 export const savedNotice = (suggested: boolean, done: string, suggestedText: string): Notice =>
   suggested ? { text: `${suggestedText} It's waiting in the review queue.`, tone: "bell" } : { text: done, tone: "mint" };
 
-export const plural = (n: number, word: string, many = `${word}s`): string => `${n} ${n === 1 ? word : many}`;
 export const clip = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
 // A set's flashcards as options to pick from (PickList), each "Flashcard N: its question", after the leading ones (Not
 // linked, All…).

@@ -6,7 +6,7 @@ import { IST, cardsFirst, makeSet, noon, reviewedFirst, seen } from "./helpers.t
 
 const today = "2026-11-21";
 const plan = (sets: StudySet[], progress: Record<string, Progress>, subjects: string[]) => planDay({ sets, progress, subjects, today, timeZone: IST });
-const briefly = (periods: ReturnType<typeof planDay>) => periods.map((p) => [p.setId, p.mode, p.why]);
+const briefly = (periods: ReturnType<typeof planDay>) => periods.map((p) => [p.kind === "class" ? p.setId : p.arena, p.mode, p.why]);
 
 const js1 = makeSet("js1", "Programming", 10, 10);
 const js2 = makeSet("js2", "Programming", 10, 10);
@@ -85,6 +85,17 @@ test("empty sets, sets outside your subjects and finished sets are never picked,
   assert.deepEqual(plan([js1, phy], {}, ["Chemistry"]), []);
   const finished = { js1: { flashcards: reviewedFirst(js1, 10), questions: cardsFirst(js1, 10, 2, "2026-11-20"), lastAt: noon(today) } };
   assert.deepEqual(plan([js1], finished, ["Programming"]), []);
+});
+
+test("the day ends with a match in your stadium topic once you hold enough cards there, else its daily penalties", () => {
+  const progress = { js1: { flashcards: reviewedFirst(js1, 6), lastAt: noon(today) } };
+  const stadium = { arena: "programming/javascript", subject: "Programming", topic: "JavaScript", ready: true };
+  const day = planDay({ sets: [js1], progress, subjects: ["Programming"], today, timeZone: IST, stadium });
+  assert.deepEqual(day.at(-1), { kind: "match", arena: "programming/javascript", subject: "Programming", topic: "JavaScript", mode: "match", why: { kind: "stadium" }, done: false });
+  assert.equal(day.filter((p) => p.kind === "class").length, 1);
+  const notYet = planDay({ sets: [js1], progress, subjects: ["Programming"], today, timeZone: IST, stadium: { ...stadium, ready: false } });
+  assert.equal(notYet.at(-1)?.mode, "penalties");
+  assert.deepEqual(planDay({ sets: [blank], progress: {}, subjects: ["Chemistry"], today, timeZone: IST, stadium }), [], "no classes, no match");
 });
 
 test(`never more than ${CLASSES_A_DAY} classes a day`, () => {

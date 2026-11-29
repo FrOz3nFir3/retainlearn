@@ -1,12 +1,13 @@
 // What your coach tells you on your campus (the prototype's data/coach.js): one thing at a time, the most useful
 // first, said once and never nagging, the way a game's morning announcement works (your idea, 2026-11-12). The first
 // line is what the coach comes over and says; the rest are named one-tap options under it, all at once, never a line
-// at a time behind "What else?" (few would tap it). Only what's live: the stadium's lines (matches, penalties,
-// training) come with the stadium. Plain TypeScript, tested in coach.test.ts.
+// at a time behind "What else?" (few would tap it). With the stadium: the day's match, a match once the timetable's
+// done, and training for fading cards. Plain TypeScript, tested in coach.test.ts.
 import type { Campus, ClassMode, Day, Why } from "@retainlearn/core";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
-import { subjectPath } from "./subjects.ts";
+import { matchPeriodHref } from "#features/stadium/addresses.ts";
+import { plural } from "#utils/format.ts";
 
 // key: what the line is about, so the coach comes over only with something you haven't heard. act: its button, a
 // page or a class (null: "Thanks"); a class's subject (category), so the 3D campus can walk you to its building first.
@@ -27,7 +28,6 @@ export function coachFor(username: string | null | undefined): Coach {
   return { name: NAMES[h % NAMES.length] ?? "Riley", top: TOPS[Math.floor(h / 13) % TOPS.length] ?? "#F59E0B", variant: VARIANTS[Math.floor(h / 7) % VARIANTS.length] ?? 0 };
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const ICON: Record<ClassMode, IconName> = { review: "review", quiz: "quiz", reviewMissed: "focus", retryMissed: "focus" };
@@ -48,6 +48,8 @@ export function whySaid(why: Why, category: string | undefined): string {
       return `You haven't started ${category ?? "it"} yet.`;
     case "path":
       return `It's step ${why.n} of your ${why.title} path.`;
+    case "stadium":
+      return "";
   }
 }
 
@@ -55,8 +57,34 @@ export function whySaid(why: Why, category: string | undefined): string {
 const tour = (name: string): CoachLine[] => [
   { key: "tour:1", text: `Hi, I'm Coach ${name}! This is your campus: every subject you study is a building here, and it warms up as you learn.`, act: null, chip: { label: "The tour", icon: "sparkle" }, more: "Next" },
   { key: "tour:2", text: "You learn in short classes, about five minutes each: flashcards to recall, then a quiz. Every question you get right becomes a player card.", act: null, chip: { label: "The tour", icon: "sparkle" }, more: "Next" },
-  { key: "tour:3", text: "Each day I'll tell you what's on your timetable. Tap me any time.", act: null, chip: { label: "The tour", icon: "sparkle" }, more: "What's on today?" },
+  { key: "tour:3", text: "Your cards play matches in the stadium. Each day I'll come and tell you what's on your timetable, and you can tap me any time.", act: null, chip: { label: "The tour", icon: "sparkle" }, more: "What's on today?" },
 ];
+
+// The timetable's next period, in the coach's words, with its button: a class, or the day's match.
+function periodLine(p: Campus["timetable"][number], i: number): CoachLine {
+  const opener = i === 0 ? "First up today" : "Next on your timetable";
+  if (p.kind === "match") {
+    return p.mode === "match"
+      ? {
+          key: `period:${i}:${p.arena}:match`,
+          text: `${opener}: a match in the stadium, on ${p.topic}. Your player cards against a bot, about 5 minutes.`,
+          act: { label: "To the stadium", to: matchPeriodHref(p) },
+          chip: { label: "Next period: a match", icon: "swords" },
+        }
+      : {
+          key: `period:${i}:${p.arena}:penalties`,
+          text: `${opener}: Daily penalties on ${p.topic}. Five kicks, about 2 minutes.`,
+          act: { label: "Take them", to: matchPeriodHref(p) },
+          chip: { label: "Next period: Daily penalties", icon: "calendar" },
+        };
+  }
+  return {
+    key: `period:${i}:${p.setId}:${p.mode}`,
+    text: `${opener}: ${p.set?.subtopic ?? "a study set"}, in ${p.set?.category ?? "your subjects"}. ${whySaid(p.why, p.set?.category)} ${CLASS_KINDS[p.mode].label}, about ${MINUTES[p.mode]} minutes.`,
+    act: { label: "Let's go", to: periodPath(p), category: p.set?.category },
+    chip: { label: `Next: ${p.set?.subtopic ?? "a class"}`, icon: ICON[p.mode] },
+  };
+}
 
 // A class left halfway today, as its address carries it on: its round, or a mixed quiz (one of picked items, a retry
 // say, isn't offered: its items are named in its own address).
@@ -72,14 +100,7 @@ export function coachLines(campus: Campus, username: string | null | undefined):
   const tourLength = lines.length;
   const nextIndex = timetable.findIndex((p) => !p.done);
   const nextPeriod = timetable[nextIndex];
-  const next: CoachLine | null = nextPeriod
-    ? {
-        key: `period:${nextIndex}:${nextPeriod.setId}:${nextPeriod.mode}`,
-        text: `${nextIndex === 0 ? "First up today" : "Next on your timetable"}: ${nextPeriod.set?.subtopic ?? "a study set"}, in ${nextPeriod.set?.category ?? "your subjects"}. ${whySaid(nextPeriod.why, nextPeriod.set?.category)} ${CLASS_KINDS[nextPeriod.mode].label}, about ${MINUTES[nextPeriod.mode]} minutes.`,
-        act: { label: "Let's go", to: periodPath(nextPeriod), category: nextPeriod.set?.category },
-        chip: { label: `Next: ${nextPeriod.set?.subtopic ?? "a class"}`, icon: ICON[nextPeriod.mode] },
-      }
-    : null;
+  const next: CoachLine | null = nextPeriod ? periodLine(nextPeriod, nextIndex) : null;
   const fadingCount = fading.reduce((n, f) => n + f.count, 0);
 
   // Back after days away: what changed, without shaming, and the easiest way back in.
@@ -112,20 +133,22 @@ export function coachLines(campus: Campus, username: string | null | undefined):
 
   // Today's timetable: its next period, or the bell once it's all done.
   if (next) lines.push(next);
-  else if (timetable.length) lines.push({ key: "timetable-done", text: "That's today's timetable done, and the bell's rung. Anything more today is a bonus.", act: null, chip: { label: "Timetable done", icon: "bell" } });
+  else if (timetable.length)
+    lines.push({ key: "timetable-done", text: "That's today's timetable done, and the bell's rung. Anything more today is a bonus.", act: { label: "Play a match", to: "/stadium" }, chip: { label: "Play a match", icon: "swords" } });
 
-  // Fading player cards: studying their subject brings them back.
+  // Fading player cards: training in the stadium wins them back.
   if (fadingCount) {
     const top = fading.toSorted((a, b) => b.count - a.count)[0];
     lines.push({
       key: `fading:${fadingCount}`,
-      text: `${fadingCount === 1 ? "One of your player cards is" : `${fadingCount} of your player cards are`} fading${top && fading.length > 1 ? `, most in ${top.category}` : ""}. Studying there brings them back to full strength.`,
-      act: top ? { label: `Go to ${top.category}`, to: subjectPath(top.category) } : null,
-      chip: { label: `${plural(fadingCount, "fading card")}`, icon: "clock" },
+      text: `${fadingCount === 1 ? "One of your player cards is" : `${fadingCount} of your player cards are`} fading${top && fading.length > 1 ? `, most in ${top.category}` : ""}. A training session in the stadium gets them back to full strength.`,
+      act: { label: "Train them", to: "/stadium" },
+      chip: { label: `Train ${plural(fadingCount, "fading card")}`, icon: "clock" },
     });
   }
 
-  if (lines.length === tourLength) lines.push({ key: "quiet", text: "All quiet today. Pick a subject to study.", act: { label: "Browse subjects", to: "/subjects" }, chip: { label: "Browse subjects", icon: "layers" } });
+  if (lines.length === tourLength)
+    lines.push({ key: "quiet", text: "All quiet today. Pick a subject to study, or play a match in the stadium.", act: { label: "Browse subjects", to: "/subjects" }, chip: { label: "Browse subjects", icon: "layers" } });
   // Always one of the options: how you're doing, on your report card.
   lines.push({ key: "report", text: "Your report card: how you're doing overall.", act: { label: "Report card", to: "/report-card" }, chip: { label: "Report card", icon: "report" } });
   return lines;

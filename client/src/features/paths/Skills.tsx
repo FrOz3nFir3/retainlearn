@@ -9,10 +9,10 @@ import { Icon } from "#components/ui/Icon.tsx";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
 import { SECTION, SECTION_TITLE } from "#features/profile/ProfileSkeleton.tsx";
 import { useReportCard } from "#features/report-card/reportCardApi.ts";
+import { fullDate } from "#utils/format.ts";
 import { pathPath } from "./pathView.ts";
 
 type Skill = ReportCard["skills"][number];
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
 
 // The report card's Skills: the path you follow (if you do), and the skills you've earned.
 export function SkillsSection({ skills, path }: { skills: readonly Skill[]; path: CampusPath | null }) {
@@ -36,7 +36,7 @@ export function SkillsSection({ skills, path }: { skills: readonly Skill[]; path
                     <Link to={pathPath(s.pathId)} className="font-semibold text-balance hover:underline">
                       {s.title}
                     </Link>
-                    <span className="block text-xs text-ink/55">{`Earned on ${formatDay(s.at)}`}</span>
+                    <span className="block text-xs text-ink/55">{`Earned on ${fullDate(s.at)}`}</span>
                   </span>
                 </li>
               ))}

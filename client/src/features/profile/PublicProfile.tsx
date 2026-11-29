@@ -10,11 +10,11 @@ import { Pager } from "#components/ui/Pager.tsx";
 import { SkeletonText } from "#components/ui/Skeleton.tsx";
 import { selectCurrentUser } from "#features/authentication/state/authSlice.js";
 import { subjectPath } from "#features/campus/subjects.ts";
+import { plural } from "#utils/format.ts";
 import { useGetAuthoredSetsQuery, useGetPublicProfileQuery } from "./profileApi.ts";
 import { AuthoredSetCard, AuthoredSetsSkeleton, IdentityCard, SETS_GRID } from "./ProfileSkeleton.tsx";
 import { PUBLIC_SETS_HEADING, PublicProfileSkeleton } from "./PublicProfileSkeleton.tsx";
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 export default function PublicProfile() {
   const { username = "" } = useParams();

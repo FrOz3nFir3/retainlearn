@@ -14,10 +14,10 @@ import { useGetSubjectQuery, useGetSubjectsQuery } from "#features/subjects/subj
 import { useGetPathsQuery } from "#features/paths/pathsApi.ts";
 import { pathPath } from "#features/paths/pathView.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { CampusSketch } from "./CampusSketch.tsx";
 import { ClassDemo } from "./ClassDemo.tsx";
 
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 const TITLE = "RetainLearn - Master Your Learning with Smart Flashcards";
 const DESCRIPTION =
   "Five minutes a day, and you remember it: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source.";

@@ -183,7 +183,7 @@ export function passTurn(s: MatchState): MatchState | null {
 }
 
 // Your one time-out of the match, on the bot's card you're answering.
-export function useTimeOut(s: MatchState): MatchState | null {
+export function takeTimeOut(s: MatchState): MatchState | null {
   if (s.phase !== "answer" || s.play?.by !== "bot" || s.me.timeOuts < 1) return null;
   return { ...s, me: { ...s.me, timeOuts: s.me.timeOuts - 1 } };
 }
@@ -334,7 +334,7 @@ export function replayMatch(setup: MatchSetup, actions: readonly MatchAction[]):
         if (action.kind !== "answer") return `Turn ${s.turn}: it was your turn to answer`;
         if (action.timeOut) {
           if (setup.relaxed) return `Turn ${s.turn}: a relaxed match has no clock to stop`;
-          const paused = step(useTimeOut(s), "your time-out was used already");
+          const paused = step(takeTimeOut(s), "your time-out was used already");
           if (typeof paused === "string") return paused;
           s = paused;
         }

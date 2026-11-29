@@ -69,11 +69,23 @@ test("a timetable done rings the bell; fading cards say where; nothing at all is
     done.map((l) => l.key),
     ["timetable-done", "fading:5", "report"],
   );
-  assert.equal(done[1]?.text, "5 of your player cards are fading, most in Programming. Studying there brings them back to full strength.");
+  assert.equal(done[1]?.text, "5 of your player cards are fading, most in Programming. A training session in the stadium gets them back to full strength.");
+  assert.deepEqual(done[1]?.act, { label: "Train them", to: "/stadium" });
+  assert.deepEqual(done[0]?.act, { label: "Play a match", to: "/stadium" });
   assert.deepEqual(
     coachLines(campus(), "lee").map((l) => l.key),
     ["quiet", "report"],
   );
+});
+
+test("the day's match: a match in your stadium topic, or its daily penalties", () => {
+  const match = { kind: "match" as const, arena: "programming/javascript", subject: "Programming", topic: "JavaScript", why: { kind: "stadium" as const }, done: false, set: null };
+  const [line] = coachLines(campus({ timetable: [period(true), { ...match, mode: "match" }] }), "lee");
+  assert.equal(line?.text, "Next on your timetable: a match in the stadium, on JavaScript. Your player cards against a bot, about 5 minutes.");
+  assert.deepEqual(line?.act, { label: "To the stadium", to: "/stadium?subject=Programming&topic=JavaScript" });
+  const [penalties] = coachLines(campus({ timetable: [{ ...match, mode: "penalties" }] }), "lee");
+  assert.equal(penalties?.text, "First up today: Daily penalties on JavaScript. Five kicks, about 2 minutes.");
+  assert.deepEqual(penalties?.act, { label: "Take them", to: "/stadium/penalties?subject=Programming&topic=JavaScript" });
 });
 
 test("news is a first line you haven't been told today", () => {

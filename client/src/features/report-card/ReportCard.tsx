@@ -20,6 +20,7 @@ import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi
 import { SkillsSection } from "#features/paths/Skills.tsx";
 import { SET_STATUS_TONE } from "#features/campus/subjects.ts";
 import { cx } from "#utils/cx.ts";
+import { pct, plural } from "#utils/format.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { QuizReport } from "./QuizReport.tsx";
 import { Overview, ReportCardSkeleton, StudySetsHeading } from "./ReportCardSkeleton.tsx";
@@ -29,8 +30,6 @@ import { daysAgoInWords, matchesSearch, overview, studiedSets } from "./reportCa
 import type { StudiedSet } from "./reportCardStats.ts";
 
 const SHOWN = 10; // sets shown at first, and added by each "Show more"
-const pct = (x: number) => `${Math.round(x * 100)}%`;
-const plural = (n: number, word: string) => `${n.toLocaleString("en")} ${word}${n === 1 ? "" : "s"}`;
 
 export default function ReportCard() {
   const session = useSession();
@@ -80,6 +79,8 @@ function tileValues(card: ReportCardData, totals: ReturnType<typeof overview>): 
       note: totals.playerCards ? (totals.fading ? `${totals.fading.toLocaleString("en")} fading` : "All fresh") : undefined,
       warn: totals.fading > 0,
     },
+    // A server from before trophies (while a release is going out) has none to give.
+    trophies: { value: (card.trophies ?? 0).toLocaleString("en") },
     streak: { value: plural(card.streak.count, "day") },
     level: { value: card.level.toLocaleString("en"), note: `${card.xp.toLocaleString("en")} XP` },
   };

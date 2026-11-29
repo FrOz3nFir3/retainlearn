@@ -162,7 +162,8 @@ export type ReportCardSet = {
   lastAt: string | null;
 };
 // skills: the paths' skills you've earned (P2-07), each with its path's title as it was, the earliest first.
-export type ReportCard = { xp: number; level: number; streak: { count: number; freezes: number }; subjects: number; sets: ReportCardSet[]; skills: { pathId: string; title: string; at: string }[] };
+// trophies: from timed matches against bots, in every topic of the stadium.
+export type ReportCard = { xp: number; level: number; streak: { count: number; freezes: number }; subjects: number; trophies: number; sets: ReportCardSet[]; skills: { pathId: string; title: string; at: string }[] };
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
 // first. search finds the subjects with a word in their name that starts with it, in any case ("dev" finds "Web
@@ -426,6 +427,8 @@ const ONE_SCOPE = "Choose a study set or a path, not both.";
 export const StadiumScope = z.object(scopeShape).refine(oneScope, ONE_SCOPE);
 export type StadiumScopeBody = z.input<typeof StadiumScope>;
 export type StadiumChoice = { subject: string; topic: string; set: string | null; path: string | null };
+// What a match or a session of training is on, by name: the topic, and its study set or path if it's one of those.
+export type ScopeOn = { subject: string; topic: string; set: { _id: string; title: string } | null; path: { _id: string; title: string } | null };
 
 // A question as the stadium shows it: its set, and its topic line (the short topic of the flashcard it's linked to,
 // else the set's subtopic).
@@ -435,28 +438,29 @@ export type StadiumQuestion = { _id: string; setId: string; subtopic: string; to
 export type PenaltiesDone = { score: number; goals: boolean[] };
 
 // GET /api/stadium?tz=…&subject=…&topic=…: the stadium, for everyone (signed out: its topics and their questions).
+// Every topic with its study sets and its paths (each step in the topic), for the "Questions from" picker, which
+// searches and opens them all.
 export const StadiumQuery = z.object({ tz: TimeZone, subject: SubjectName.optional(), topic: ArenaTopic.optional() });
-export type StadiumArena = {
+// A topic, or one of its study sets or paths: its questions, your player cards there, how many are fading, and how many
+// of its questions you've answered.
+export type StadiumScopeView = { _id: string; title: string; questions: number; cards: number; fading: number; answered: number };
+export type StadiumArena = Omit<StadiumScopeView, "_id" | "title"> & {
   key: string;
   subject: string;
   topic: string;
-  questions: number;
   listed: number; // questions in its listed sets: what the daily penalties draw on
-  cards: number; // yours there, and how many are fading, and how many of its questions you've answered
-  fading: number;
-  answered: number;
   trophies: number;
   beaten: BotLevel[];
   penalties: PenaltiesDone | null; // today's, yours
+  sets: (StadiumScopeView & { listed: boolean })[];
+  paths: (StadiumScopeView & { steps: { setId: string; title: string }[] })[];
 };
-export type StadiumScopeView = { _id: string; title: string; questions: number; cards: number; fading: number; answered: number };
 export type StadiumHub = {
   day: Day;
   arenas: StadiumArena[]; // ready ones first, then your subjects', then by your cards, then by questions
   last: StadiumChoice | null;
   extraTime: boolean;
-  // The topic asked for, else the last you chose, else the first: its study sets, and its paths (every step in it).
-  arena: { key: string; subject: string; topic: string; sets: (StadiumScopeView & { listed: boolean })[]; paths: (StadiumScopeView & { steps: number })[] } | null;
+  chosen: string | null; // the topic asked for, else the last you chose, else the first (its key)
 };
 
 // PUT /api/stadium/choice  StadiumScope: what you chose to play on, remembered for next time and your other devices.
@@ -478,20 +482,24 @@ export type PlayerCardView = StadiumQuestion & PlayerCardStats;
 export type PlayerCardsPage = { cards: PlayerCardView[]; total: number; page: number; pages: number; counts: { all: number; fading: number; cost: number[] } };
 
 // POST /api/stadium/matches?tz=…  NewMatch: a match against one of the bots the stadium showed (its level and the
-// seed it was met with), or a path's final exam, dealt here and kept until it's finished. A match of yours still
-// playing is left first (a loss, unless it was relaxed).
+// seed it was met with), or a path's final exam, dealt here and kept: its intro shows what was dealt. A match of yours
+// dealt and never kicked off is dropped (nothing counts); one still playing is left first (a loss, unless relaxed).
 export const NewMatch = z
   .object({
     scope: StadiumScope.optional(),
     exam: ObjectIdHex.optional(),
     level: z.enum(BOT_LEVELS).default("rookie"),
     seed: z.string().regex(BotSeed, "must be a seed"),
-    relaxed: z.boolean().default(false),
   })
-  .refine((m) => Boolean(m.scope) !== Boolean(m.exam), "Choose what to play on, or a path's exam.")
-  .refine((m) => !(m.exam && m.relaxed), "A final exam is always timed.");
+  .refine((m) => Boolean(m.scope) !== Boolean(m.exam), "Choose what to play on, or a path's exam.");
+// POST /api/stadium/matches/:id/kickoff?tz=…  { relaxed }: the match begins, timed or relaxed (no clock, no trophies;
+// never a final exam). From here, leaving it is a loss, and its answers' times are checked against how long it lasts.
+// extraTime: as the intro left it (it saves the setting too): the answer clocks the match is checked against.
+export const MatchKickoff = z.object({ relaxed: z.boolean().default(false), extraTime: z.boolean().optional() });
+export type MatchKickoffBody = z.input<typeof MatchKickoff>;
 export type NewMatchBody = z.input<typeof NewMatch>;
-export type MatchQuestion = StadiumQuestion & MatchCard;
+// fading: one of your cards that's fading (it plays a level lower: its level is the one it plays at).
+export type MatchQuestion = StadiumQuestion & MatchCard & { fading?: boolean };
 export type MatchStart = {
   _id: string;
   bot: Bot;
@@ -499,7 +507,7 @@ export type MatchStart = {
   relaxed: boolean;
   extraTime: boolean;
   exam: { pathId: string; title: string } | null;
-  scope: { subject: string; topic: string; set: { _id: string; title: string } | null; path: { _id: string; title: string } | null };
+  scope: ScopeOn;
   first: Side;
   mine: MatchQuestion[]; // in the order dealt: the first 4 held
   theirs: MatchQuestion[];
@@ -551,9 +559,9 @@ export type PenaltiesFinishBody = z.input<typeof PenaltiesFinish>;
 export type PenaltiesResult = PenaltiesDone & { xp: number; table: PenaltiesTable; streak: { count: number; firstToday: boolean }; timetableDone: boolean };
 
 // GET /api/stadium/training?tz=…&subject=…&topic=…[&set=…|&path=…]: a session's cards (your fading ones there, up to 10,
-// the longest-forgotten first), and how many are fading in all.
+// the longest-forgotten first), how many are fading in all, and what it's on.
 export const TrainingQuery = z.object({ ...scopeShape, tz: TimeZone }).refine(oneScope, ONE_SCOPE);
-export type TrainingView = { cards: PlayerCardView[]; fading: number };
+export type TrainingView = { cards: PlayerCardView[]; fading: number; scope: ScopeOn };
 // POST /api/stadium/training?tz=…  SaveTraining: a session's answers, a few at a time as it goes (like a class's), so
 // leaving halfway loses nothing. session names one session, new each time it starts; seq numbers its batches, and a
 // batch sent twice counts once. Each answer must be to one of your player cards.

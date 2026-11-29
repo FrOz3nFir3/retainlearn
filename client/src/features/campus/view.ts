@@ -89,11 +89,13 @@ export type WorldView =
   | { kind: "building"; category: string }
   | { kind: "room"; setId: string }
   | { kind: "paths" }
-  | { kind: "path"; id: string };
+  | { kind: "path"; id: string }
+  | { kind: "stadium" }; // the stadium's own page (a match, the penalties and training are full screens)
 export function worldViewOf(pathname: string): WorldView | null {
   if (pathname === "/") return { kind: "campus" };
   if (pathname === "/subjects") return { kind: "directory" };
   if (pathname === "/paths") return { kind: "paths" };
+  if (pathname === "/stadium") return { kind: "stadium" };
   const path = /^\/paths\/([0-9a-f]{24})$/.exec(pathname)?.[1];
   if (path) return { kind: "path", id: path };
   const subject = /^\/subjects\/([^/]+)$/.exec(pathname)?.[1];
