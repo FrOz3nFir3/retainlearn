@@ -22,6 +22,7 @@ import {
   difficultyOf,
   examinerBot,
   isUnlocked,
+  leastMatchMs,
   matchReadiness,
   meetBots,
   opponentCards,
@@ -325,6 +326,8 @@ test("a match replayed from what you did ends exactly as it did on the screen", 
     assert.equal(replayed.finished, true);
     assert.equal(outcomeOf(replayed), live.state.winner === "me" ? "win" : live.state.winner === "draw" ? "draw" : "loss");
     assert.equal(replayed.answers.length, live.actions.filter((a) => a.kind === "answer").length);
+    const sent = live.actions.filter((a) => a.kind === "play").length;
+    assert.ok(leastMatchMs(replayed) >= sent * 4000, "the bot thinks at least 4 s over each card you send");
   }
 });
 

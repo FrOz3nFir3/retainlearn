@@ -3,8 +3,8 @@
 import { Types } from "mongoose";
 import Player, { SETTINGS_DEFAULTS } from "#models/players/players.mongo.ts";
 import type { PlayerDoc } from "#models/players/players.mongo.ts";
-import { currentStreak, daysBetween, levelOf, streakAfterClass } from "@retainlearn/core";
-import type { Campus, CoachPatchBody, Day, ReportCard, SettingsPatchBody, Streak } from "@retainlearn/core";
+import { BOT_LEVELS, currentStreak, daysBetween, levelOf, streakAfterClass, trophiesAfter } from "@retainlearn/core";
+import type { BotLevel, Campus, CoachPatchBody, Day, ReportCard, SettingsPatchBody, StadiumChoice, Streak } from "@retainlearn/core";
 
 // A subject's summary, as the rules work it out from your progress in it (services/campus.ts). Stored on the player
 // with its plot: the place of its building on the campus.
@@ -176,6 +176,65 @@ export async function finishClass(userId: string, today: Day, subject: SubjectSu
     const unchanged = player.updatedAt ? { updatedAt: player.updatedAt } : { updatedAt: { $exists: false } };
     const result = await Player.updateOne({ _id: userId, ...unchanged }, { $set: { streak, subjects: next, ...left } });
     if (result.matchedCount) return { streak, firstToday };
+  }
+  throw new Error("This player is being changed from elsewhere at the same moment");
+}
+
+// ---------- The stadium (Phase 4) ----------
+
+// Your standing in the stadium: your last choice, each topic's trophies and the bots beaten there, the extra time
+// setting, and the subjects on your campus (the stadium lists their topics first). Read only: no player is made here.
+export type Standing = { key: string; trophies: number; beaten: BotLevel[] };
+export type StadiumPlayer = { last: StadiumChoice | null; arenas: Standing[]; extraTime: boolean; subjects: string[] };
+export async function stadiumOf(userId: string): Promise<StadiumPlayer> {
+  const player = await Player.findById(userId, { stadium: 1, "settings.extraTime": 1, "subjects.category": 1 }).lean<Pick<PlayerDoc, "stadium" | "settings" | "subjects">>();
+  const last = player?.stadium?.last as StadiumChoice | null | undefined;
+  return {
+    last: last?.subject && last.topic ? { subject: last.subject, topic: last.topic, set: last.set ?? null, path: last.path ?? null } : null,
+    arenas: (player?.stadium?.arenas ?? []).map((a) => ({ key: a.key, trophies: a.trophies ?? 0, beaten: (a.botsBeaten ?? []).filter((b): b is BotLevel => (BOT_LEVELS as readonly string[]).includes(b)) })),
+    extraTime: player?.settings?.extraTime ?? SETTINGS_DEFAULTS.extraTime,
+    subjects: (player?.subjects ?? []).map((s) => s.category),
+  };
+}
+
+// What you chose to play on, remembered for next time.
+export async function setStadiumLast(userId: string, choice: StadiumChoice): Promise<void> {
+  await Player.updateOne({ _id: userId }, { $set: { "stadium.last": choice } });
+}
+
+// After a match or the daily penalties: the streak kept (when you finished one: the day's first of anything keeps it
+// going, as a class does), the subject's summary refreshed when the match changed your progress there, and your
+// standing in its topic: its trophies moved by `change` (never below 0), and the bot beaten added. One write, only if
+// the player is still as it was read (as finishClass), so two at the same moment can't count anything twice. Returns
+// the streak and the topic's trophies now.
+export async function finishStadium(
+  userId: string,
+  today: Day,
+  { keepStreak, subject, arena }: { keepStreak: boolean; subject: SubjectSummary | null; arena: { key: string; change: number; beaten: BotLevel | null } | null },
+): Promise<{ streak: Streak; firstToday: boolean; trophies: number }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const player = await Player.findById(userId, { streak: 1, subjects: 1, stadium: 1, updatedAt: 1 }).lean<Pick<PlayerDoc, "streak" | "subjects" | "stadium" | "updatedAt">>();
+    if (!player) throw new Error("No player to finish a match for");
+    const kept = keepStreak ? streakAfterClass(streakOf(player), today) : { streak: streakOf(player), firstToday: false };
+    const $set: Record<string, unknown> = keepStreak ? { streak: kept.streak } : {};
+    if (subject) {
+      const subjects = player.subjects ?? [];
+      const index = subjects.findIndex((s) => s.category === subject.category);
+      $set.subjects = index >= 0 ? subjects.map((s, i) => (i === index ? { ...s, ...subject } : s)) : [...subjects, { ...subject, plot: nextPlot(subjects) }];
+    }
+    let trophies = 0;
+    if (arena) {
+      const arenas = player.stadium?.arenas ?? [];
+      const was = arenas.find((a) => a.key === arena.key);
+      trophies = trophiesAfter(was?.trophies ?? 0, arena.change);
+      const beaten = [...new Set([...(was?.botsBeaten ?? []), ...(arena.beaten ? [arena.beaten] : [])])];
+      const standing = { key: arena.key, trophies, botsBeaten: beaten };
+      $set["stadium.arenas"] = was ? arenas.map((a) => (a.key === arena.key ? standing : a)) : [...arenas, standing];
+    }
+    if (!Object.keys($set).length) return { ...kept, trophies };
+    const unchanged = player.updatedAt ? { updatedAt: player.updatedAt } : { updatedAt: { $exists: false } };
+    const result = await Player.updateOne({ _id: userId, ...unchanged }, { $set });
+    if (result.matchedCount) return { ...kept, trophies };
   }
   throw new Error("This player is being changed from elsewhere at the same moment");
 }

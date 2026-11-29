@@ -17,3 +17,20 @@ export async function logAnswers(userId: string, setId: string, answers: SaveAns
   });
   await Answer.insertMany(docs, { ordered: false });
 }
+
+// Questions answered in the stadium (a match, the daily penalties or training), each with its set: one insert.
+export type StadiumAnswer = { setId: string; questionId: string; correct: boolean; ms: number };
+export async function logStadiumAnswers(userId: string, source: "match" | "penalties" | "training", answers: readonly StadiumAnswer[], at: Date): Promise<void> {
+  if (!answers.length) return;
+  const user = new Types.ObjectId(userId);
+  const docs = answers.map((a) => ({
+    at,
+    meta: { userId: user, setId: new Types.ObjectId(a.setId) },
+    item: new Types.ObjectId(a.questionId),
+    kind: "question",
+    correct: a.correct,
+    ms: a.ms,
+    source,
+  }));
+  await Answer.insertMany(docs, { ordered: false });
+}

@@ -504,7 +504,7 @@ export type MatchStart = {
   mine: MatchQuestion[]; // in the order dealt: the first 4 held
   theirs: MatchQuestion[];
   misses: string[]; // which of theirs you'd missed before, as a Master bot aims (MatchSetup.yourMisses)
-  left: { outcome: Outcome; trophies: number } | null; // a match of yours still playing, left to start this one
+  left: { outcome: Outcome; trophies: number } | null; // a match of yours still playing, left to start this one: what it moved your trophies by
 };
 
 // POST /api/stadium/matches/:id/finish?tz=…  MatchFinish: what you did (MatchAction, in order), replayed and checked

@@ -8,7 +8,7 @@
 // anything counts.
 import { ANSWER_TIME, answerSeconds, costOf, powerOf, timeParts } from "./answerTime.ts";
 import type { QuestionContent } from "./answerTime.ts";
-import { BOTS, botAnswer, botChoice, seeded } from "./bots.ts";
+import { BOTS, botAnswer, botChoice, botThinkMs, seeded } from "./bots.ts";
 import type { Bot, BotAnswer, BotLevel } from "./bots.ts";
 
 export const MATCH = {
@@ -253,8 +253,19 @@ export function botReply(s: MatchState, bot: Bot, seed: string): BotAnswer {
 // bot's, your answer to its card (picked, how long it took in ms, and whether you used your time-out on it).
 export type MatchAction = { kind: "play"; card: string } | { kind: "pass" } | { kind: "answer"; picked: AnswerPick; ms: number; timeOut?: boolean };
 
-// A turn as it went: who sent what, and what came of it. ms and timedOut: your answers' (to the bot's cards).
-export type MatchTurn = { turn: number; by: Side; cardId: string | null; result: "pass" | "stop" | "goal"; picked: AnswerPick; points: number; ms?: number; timedOut?: boolean };
+// A turn as it went: who sent what, and what came of it. ms and timedOut: your answers' (to the bot's cards). botMs:
+// how long the bot visibly took over yours (botThinkMs), which the screen waits out.
+export type MatchTurn = {
+  turn: number;
+  by: Side;
+  cardId: string | null;
+  result: "pass" | "stop" | "goal";
+  picked: AnswerPick;
+  points: number;
+  ms?: number;
+  timedOut?: boolean;
+  botMs?: number;
+};
 
 export type MatchSetup = {
   mine: readonly MatchCard[];
@@ -302,10 +313,11 @@ export function replayMatch(setup: MatchSetup, actions: readonly MatchAction[]):
         const played = step(playCard(s, action.card), "that card isn't one you hold and can afford");
         if (typeof played === "string") return played;
         const reply = botReply(played, setup.bot, setup.seed);
+        const sent = played.play?.card;
         const answered = step(answerCard(played, reply.picked), "the bot's answer doesn't fit");
         if (typeof answered === "string") return answered;
         s = answered;
-        turns.push({ turn: s.turn, by: "me", cardId: action.card, result: s.play?.result ?? "stop", picked: reply.picked, points: s.play?.points ?? 0 });
+        turns.push({ turn: s.turn, by: "me", cardId: action.card, result: s.play?.result ?? "stop", picked: reply.picked, points: s.play?.points ?? 0, botMs: sent ? botThinkMs(reply, sent.seconds) : 0 });
       } else {
         return `Turn ${s.turn}: it was your turn to send a card`;
       }
@@ -341,6 +353,10 @@ export function replayMatch(setup: MatchSetup, actions: readonly MatchAction[]):
   if (i < actions.length) return "There are moves after the final whistle";
   return { state: s, turns, answers, finished: true };
 }
+
+// The least a match could have taken on the screen: the bot's visible thinking over each card you sent, which the
+// screen waits out. A match checked as quicker than this wasn't played on a screen.
+export const leastMatchMs = (r: Pick<Replayed, "turns">): number => r.turns.reduce((n, t) => n + (t.botMs ?? 0), 0);
 
 // The result: a finished match by its points; one you left is a loss.
 export const outcomeOf = (r: Pick<Replayed, "state" | "finished">): Outcome =>

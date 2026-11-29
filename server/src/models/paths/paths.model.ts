@@ -63,6 +63,17 @@ export async function pathById(id: string): Promise<PathDoc | null> {
   return Path.findById(id).lean<PathDoc>();
 }
 
+// A subject's paths to play on in the stadium: its listed public ones, and the ones you write or edit (private ones
+// too). The most recently changed first, up to 50. On the category + contentAt index.
+export async function pathsInSubject(category: string, userId: string | null): Promise<PathDoc[]> {
+  const me = userId && Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : null;
+  const yours = me ? [{ authorId: me }, { editorIds: me }] : [];
+  return Path.find({ category, deletedAt: null, $or: [{ visibility: "public", ...listedFilter() }, ...yours] })
+    .sort({ contentAt: -1 })
+    .limit(50)
+    .lean<PathDoc[]>();
+}
+
 // People as a path shows them: their public name and username, nothing else. Those whose accounts are gone are left
 // out.
 export async function peopleByIds(ids: readonly (string | Types.ObjectId)[]): Promise<Map<string, PathPerson>> {

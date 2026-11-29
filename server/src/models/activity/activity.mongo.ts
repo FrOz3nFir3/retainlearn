@@ -4,7 +4,8 @@ import type { Lean } from "#models/lean.ts";
 
 // One per account and day (the player's local day). Today's is read on every campus load (PLAN 14.3b). The work that
 // depends on the date rather than on a write happens once, at the day's first load, and is kept here: the timetable
-// (so it doesn't reshuffle) and how many player cards are fading in each subject. Then what was done.
+// (so it doesn't reshuffle) and how many player cards are fading in each subject. Then what was done. (The daily
+// penalties keep their own collection, daily_penalties, so a topic's table can be read from it.)
 
 const periodSchema = new Schema(
   {
@@ -30,7 +31,6 @@ const activitySchema = new Schema(
     xp: { type: Number, default: 0 },
     answers: { type: Number, default: 0 },
     minutes: { type: Number, default: 0 },
-    daily: { type: [new Schema({ arena: String, result: Schema.Types.Mixed }, { _id: false })], default: [] }, // the daily penalties
   },
   { timestamps: true, versionKey: false }
 );
