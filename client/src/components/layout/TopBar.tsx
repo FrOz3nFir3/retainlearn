@@ -3,7 +3,7 @@
 // its sky; Sign in otherwise; on wide screens a search of the subjects. One compact row, the one bar that stays at the
 // top, sliding away while you scroll down (styles/kit.css; guide: content-first-noise-reduction). On phones the main
 // places are in the tab bar at the bottom (TabBar.tsx).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { XP_PER_LEVEL } from "@retainlearn/core";
 import type { Sky } from "@retainlearn/core";
@@ -223,15 +223,20 @@ function ThemeChoices({ choice, deviceDark, onPick }: { choice: SchemeChoice; de
 
 // A player's colour scheme follows their account (one of their settings): a pick here is saved there too, and on a
 // device that differs, the account's applies; while the account still has the default, this device's pick becomes the
-// account's instead.
+// account's instead, tried once a visit: the save shows at once and is taken back if it fails, which puts the default
+// back, and trying again each time would save in an endless loop while it kept failing (offline, or turned away).
 function useAccountTheme(choice: SchemeChoice): (pick: SchemeChoice) => void {
   const campus = useCampus();
   const [save] = useSaveSettingsMutation();
   const saved = campus.data?.player.settings.theme;
+  const adopted = useRef(false);
   useEffect(() => {
     if (!saved || saved === choice) return;
-    if (saved === "system") void save({ theme: choice });
-    else if (saved === "light" || saved === "dark") setColorScheme(saved);
+    if (saved === "light" || saved === "dark") setColorScheme(saved);
+    else if (saved === "system" && !adopted.current) {
+      adopted.current = true;
+      void save({ theme: choice });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the account's arrives or changes
   }, [saved]);
   return (pick) => void save({ theme: pick });
