@@ -6,6 +6,8 @@ import { MAX_RECALL_POINTS } from "./answers.ts";
 import { PathContent, StepId, TEST_OUT } from "./paths.ts";
 import type { PathStep, PathVersion, PathVisibility, StepCheck, StepSet } from "./paths.ts";
 import { CLASS_MODES } from "./timetable.ts";
+import { Changes, EDITING, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC_MAX } from "./studySetChanges.ts";
+import type { Change, Clash, Flashcard, Question } from "./studySetChanges.ts";
 import type { ClassMode, Period } from "./timetable.ts";
 import { BOT_LEVELS, BotSeed } from "./bots.ts";
 import type { Bot, BotLevel } from "./bots.ts";
@@ -93,8 +95,10 @@ export type SaveAnswers = z.infer<typeof SaveAnswers>;
 export type SaveAnswersBody = z.input<typeof SaveAnswers>;
 
 // GET /api/study-sets/:id: a study set's content, in the new names. answer is the right answer to a question, and
-// wrongAnswers the others offered with it. version changes whenever the content does. author and updatedBy: their
-// public names (null when the account is gone); reviewers: how many review its changes (who they are is for them).
+// wrongAnswers the others offered with it; difficulty (null: Auto) and explanation ("" for none) are its editors';
+// a flashcard's recall: how its answer is reviewed, when someone changed what was worked out (null: as worked out).
+// version: the content's, changed by a save, an accepted suggestion or an undo (PLAN 14.14). author and updatedBy:
+// their public names (null when the account is gone); reviewers: how many review its changes (who they are is for them).
 export type PersonShown = { username: string; name: string };
 export type StudySetContent = {
   _id: string;
@@ -109,8 +113,8 @@ export type StudySetContent = {
   createdAt: string | null;
   updatedAt: string | null;
   reviewers: number;
-  flashcards: { _id: string; question: string; answer: string }[];
-  questions: { _id: string; question: string; answer: string; wrongAnswers: string[]; flashcardId: string | null }[];
+  flashcards: Flashcard[];
+  questions: Question[];
 };
 
 // A class left halfway, so it can carry on (from progress.classInProgress).
@@ -185,8 +189,6 @@ export type Subject = { name: string; sets: SubjectSet[] };
 
 // POST /api/cards: a new study set in a subject, from the subject's page. The old endpoint, with its old field names,
 // until the editor's own endpoints replace it (P1-11); it answers with the new set, its _id among the rest.
-export const STUDY_SET_TOPIC_MAX = 60;
-export const STUDY_SET_SUBTOPIC_MAX = 120;
 export const NewStudySet = z.object({
   mainTopic: z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`),
   subTopic: z.string().trim().min(1, "Say which part of the topic it covers.").max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`),
@@ -204,6 +206,78 @@ export const StudySetReport = z.object({
 });
 export type StudySetReportBody = z.input<typeof StudySetReport>;
 
+// ---------- Editing a study set (PLAN 14.14, point 7; the rules in studySetChanges.ts) ----------
+// version: the content's version the editor started from (StudySetContent.version).
+
+// POST /api/study-sets/:id/changes: a save by one of the set's editors (its reviewers, its author among them), applied
+// as one write. Answers with the new version, how many changes applied, and the clashes: the changes whose item someone
+// else changed meanwhile, not applied, each with the item as it is now. 400 with the problems when the result would be
+// wrong (an empty question, a wrong answer that's the right one), with nothing saved.
+export const StudySetSave = z.object({ version: z.number().int().min(0), changes: Changes });
+export type StudySetSaveBody = z.input<typeof StudySetSave>;
+export type StudySetSaved = { version: number; applied: number; clashes: Clash[] };
+
+// PUT /api/study-sets/:id/suggestions/mine: anyone else's changes, as their one open suggestion for the set: made, or
+// replaced (and sent back to the start of review), with a note for its reviewers. DELETE: withdrawn.
+const Note = z.string().trim().max(EDITING.note, `Keep the note to ${EDITING.note} characters.`).default("");
+export const StudySetSuggest = z.object({ version: z.number().int().min(0), changes: Changes, note: Note });
+export type StudySetSuggestBody = z.input<typeof StudySetSuggest>;
+
+// GET /api/study-sets/:id/suggestions: the open suggestions, the latest sent first: every one for the set's reviewers
+// (with who sent it), only your own for anyone else. Each change with its status and the changes it needs accepted
+// with it (by _id). legacy: one sent with the old editor before the editing API, as it was: it can only be declined,
+// and it lapses after 15 days like the rest.
+export type SuggestionStatus = "open" | "accepted" | "partly" | "declined" | "withdrawn";
+export type SuggestedChange = { _id: string; change: Change; status: "open" | "accepted" | "declined"; needs: string[] };
+export type SuggestionView = {
+  _id: string;
+  by: PersonShown | null;
+  mine: boolean;
+  at: string;
+  sentAt: string;
+  expiresAt: string | null;
+  version: number;
+  note: string;
+  status: SuggestionStatus;
+  changes: SuggestedChange[];
+  legacy: { summary: string } | null;
+};
+export type StudySetSuggestions = { suggestions: SuggestionView[] };
+
+// POST /api/study-sets/:id/suggestions/:suggestionId/review: a reviewer's decision, change by change: the changes to
+// accept (by _id; the rest are declined) and a note for whoever sent it. The accepted are applied as one save, credited
+// to both of them; the suggestion closes as accepted, partly or declined. 400 when an accepted change needs one that
+// isn't (a question linked to a new flashcard needs the flashcard).
+export const SuggestionParams = z.object({ id: ObjectIdHex, suggestionId: ObjectIdHex });
+export const SuggestionReview = z.object({ accept: z.array(ObjectIdHex).max(EDITING.changes), note: Note });
+export type SuggestionReviewBody = z.input<typeof SuggestionReview>;
+export type SuggestionReviewed = StudySetSaved & { status: SuggestionStatus };
+
+// GET /api/study-sets/:id/history: what was done to the set, the newest first, a page at a time (before: the time of the
+// last entry of the page before), searchable by what each says. v 1: entries from before the editing API, as they were
+// written (changes in their old shapes); v 2: one per save, accepted suggestion or undo, each change with its before.
+export const HISTORY_PER_PAGE = 10;
+export const StudySetHistoryQuery = z.object({ before: z.iso.datetime().optional(), search: z.string().trim().max(100).default("") });
+export type HistoryKind = "created" | "updated" | "deleted" | "saved" | "accepted" | "undo";
+export type HistoryEntryView = {
+  _id: string;
+  at: string;
+  by: PersonShown | null;
+  kind: HistoryKind;
+  summary: string;
+  v: 1 | 2;
+  changes: Change[] | unknown[];
+  suggestion: { _id: string; by: PersonShown | null } | null;
+  undoes: string | null;
+  undone: { by: PersonShown | null; at: string } | null;
+};
+export type StudySetHistoryPage = { entries: HistoryEntryView[]; more: boolean };
+
+// POST /api/study-sets/:id/history/:entryId/undo: one of the set's editors undoes a save (or an accepted suggestion, or
+// an undo): each of its changes' opposite, saved as a new save. Clashes: the items someone changed since, left as they
+// are. 409 when the entry was undone already, or can't be (one from before the editing API).
+export const HistoryEntryParams = z.object({ id: ObjectIdHex, entryId: ObjectIdHex });
+
 // Signing in and signing up (POST /api/user/login and /api/user/register: the account's endpoints keep their names
 // until they're renamed together), and your profile's details (PATCH /api/user). The forms check with these, the same
 // rules the server applies: a username of 3 to 30 letters, numbers and underscores, a name up to 100 characters, and a
@@ -218,6 +292,14 @@ export const Username = z
   .max(30, "Keep it to 30 characters.")
   .regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers and underscores only.");
 export const Email = z.string().trim().regex(EMAIL, "Enter an email address like name@example.com.");
+
+// GET /api/study-sets/:id/reviewers: who reviews the set's changes, for them only (names are theirs to see). POST: more,
+// by username. DELETE /api/study-sets/:id/reviewers/:username: one removed (never the author).
+export const ReviewersAdd = z.object({ usernames: z.array(Username).min(1).max(20) });
+export type ReviewersAddBody = z.input<typeof ReviewersAdd>;
+export const ReviewerParams = z.object({ id: ObjectIdHex, username: Username });
+export type StudySetReviewers = { reviewers: (PersonShown & { author: boolean })[] };
+
 export const NewPassword = z
   .string()
   .min(10, "Use at least 10 characters.")
