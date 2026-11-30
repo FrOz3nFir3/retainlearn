@@ -36,12 +36,16 @@ const optionSchema = new Schema({
   value: { type: String, required: true },
 });
 
+// difficulty: its editors' (null: Auto, estimated from its content); explanation: why the answer is right, in HTML,
+// shown first under "Why?" ("" for none). Both from the editing API (PLAN 14.14, point 7).
 const quizSchema = new Schema({
   quizQuestion: { type: String, required: true },
   quizAnswer: { type: String, required: true },
   options: { type: [optionSchema], default: [] },
   minimumOptions: { type: Number, default: 2 },
   flashcardId: { type: Schema.Types.ObjectId, required: false },
+  difficulty: { type: String, enum: ["easy", "medium", "hard", null], default: null },
+  explanation: { type: String, default: "" },
 });
 
 const reviewQueueItemSchema = new Schema({
@@ -65,9 +69,12 @@ const reviewQueueItemSchema = new Schema({
   metadata: { type: Schema.Types.Mixed }, // Additional context data
 });
 
+// recall: how the answer is reviewed, when an editor changed what the app works out (core's RecallOverrides; null: as
+// worked out). From the editing API (PLAN 14.14, point 7).
 const reviewSchema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
+  recall: { type: Schema.Types.Mixed, default: null },
 });
 
 const cardsSchema = new Schema(
@@ -122,6 +129,11 @@ const cardsSchema = new Schema(
       type: Boolean,
     },
     listAt: {
+      type: Date,
+    },
+    // The content's version (PLAN 14.14, point 7): moved by a save, an accepted suggestion or an undo, never by the
+    // rest (reviewers, reports, the queue), unlike updatedAt. Filled from updatedAt by migration 0008.
+    contentAt: {
       type: Date,
     },
   },

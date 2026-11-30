@@ -227,7 +227,7 @@ export type StudySetSuggestBody = z.input<typeof StudySetSuggest>;
 // (with who sent it), only your own for anyone else. Each change with its status and the changes it needs accepted
 // with it (by _id). legacy: one sent with the old editor before the editing API, as it was: it can only be declined,
 // and it lapses after 15 days like the rest.
-export type SuggestionStatus = "open" | "accepted" | "partly" | "declined" | "withdrawn";
+export type SuggestionStatus = "open" | "legacy" | "accepted" | "partly" | "declined";
 export type SuggestedChange = { _id: string; change: Change; status: "open" | "accepted" | "declined"; needs: string[] };
 export type SuggestionView = {
   _id: string;
