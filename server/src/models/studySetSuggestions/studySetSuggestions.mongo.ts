@@ -4,7 +4,8 @@ import type { Lean } from "#models/lean.ts";
 
 // Changes to a study set suggested by someone who can't edit it (PLAN 14.14, point 7): one open suggestion per person
 // per set (sending again replaces its changes and sends it back to the start of review; withdrawing deletes it), each
-// change accepted or declined on its own by the set's reviewers. changes: core's (studySetChanges.ts), each with its own
+// change accepted or declined on its own by the set's reviewers ("clashed": accepted, but its item had changed since, so
+// not applied). changes: core's (studySetChanges.ts), each with its own
 // status. version: the set's content version it was made from. at: when it was first sent; sentAt: when last. Decided
 // ones stay, with their status and the reviewer's note, so whoever sent it sees what happened; every suggestion goes 15
 // days after it was last sent (expiresAt, deleted by MongoDB), one rule with paths' suggestions (agreed 2026-11-27).
@@ -13,7 +14,7 @@ import type { Lean } from "#models/lean.ts";
 // Its indexes are made by migrations 0003 and 0008.
 const suggestedChangeSchema = new Schema({
   change: { type: Schema.Types.Mixed, required: true },
-  status: { type: String, enum: ["open", "accepted", "declined"], default: "open" },
+  status: { type: String, enum: ["open", "accepted", "declined", "clashed"], default: "open" },
 });
 
 const studySetSuggestionSchema = new Schema(

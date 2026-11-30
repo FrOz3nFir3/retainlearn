@@ -1,16 +1,30 @@
 // The new endpoints' view of study sets (PLAN 14.3b). The database keeps today's field names (main-topic, sub-topic,
 // review, quizzes, quizQuestion, quizAnswer, options) until the old code that reads them is gone, so the new names
-// (topic, subtopic, flashcards, questions, question, answer, wrongAnswers) are given here, in one place.
+// (topic, subtopic, flashcards, questions, question, answer, wrongAnswers) are given here, in one place, both ways: read
+// for studying, and read and written back for editing (editableOf, storedOf). The names change in one migration once
+// the old editor is gone (PLAN 14.14, point 7), and then only this file, the schema and that migration change.
 import { Types } from "mongoose";
 import Card from "#models/cards/cards.mongo.js";
 import { isListed, listedFilter } from "#models/cards/cards.model.js";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { SUBJECTS_PER_PAGE } from "@retainlearn/core";
-import type { StepSet, StudySetContent, SubjectListing, SubjectSet } from "@retainlearn/core";
+import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSet } from "@retainlearn/core";
 
 // A study set as the old model stores it. Written by hand: that model is today's JavaScript, which is replaced rather
-// than converted (PLAN 14.15), so there's no schema type to infer this from.
-type StoredSet = {
+// than converted (PLAN 14.15), so there's no schema type to infer this from. contentAt, recall, difficulty and
+// explanation are missing from sets saved before the editing API (lean reads fill in no defaults).
+type StoredFlashcard = { _id: Types.ObjectId; question?: string; answer?: string; recall?: RecallOverrides | null };
+type StoredQuestion = {
+  _id: Types.ObjectId;
+  quizQuestion?: string;
+  quizAnswer?: string;
+  options?: { _id?: Types.ObjectId; value: string }[];
+  minimumOptions?: number;
+  flashcardId?: Types.ObjectId | null;
+  difficulty?: Difficulty | null;
+  explanation?: string;
+};
+export type StoredSet = {
   _id: Types.ObjectId;
   category: string;
   "main-topic": string;
@@ -19,11 +33,70 @@ type StoredSet = {
   listed?: boolean;
   listAt?: Date;
   updatedAt?: Date;
-  review?: { _id: Types.ObjectId; question?: string; answer?: string }[];
-  quizzes?: { _id: Types.ObjectId; quizQuestion?: string; quizAnswer?: string; options?: { value: string }[]; flashcardId?: Types.ObjectId | null }[];
+  contentAt?: Date;
+  review?: StoredFlashcard[];
+  quizzes?: StoredQuestion[];
 };
 
-const versionOf = (set: { updatedAt?: Date }) => (set.updatedAt ? new Date(set.updatedAt).getTime() : 0);
+// The content's version: contentAt, moved only by edits (PLAN 14.14, point 7); updatedAt for a set from before it.
+const versionOf = (set: { contentAt?: Date; updatedAt?: Date }) => {
+  const at = set.contentAt ?? set.updatedAt;
+  return at ? new Date(at).getTime() : 0;
+};
+export const contentVersionOf = versionOf;
+
+const flashcardOf = (card: StoredFlashcard) => ({ _id: String(card._id), question: card.question ?? "", answer: card.answer ?? "", recall: card.recall ?? null });
+const questionOf = (quiz: StoredQuestion) => ({
+  _id: String(quiz._id),
+  question: quiz.quizQuestion ?? "",
+  answer: quiz.quizAnswer ?? "",
+  wrongAnswers: (quiz.options ?? []).map((option) => option.value),
+  flashcardId: quiz.flashcardId ? String(quiz.flashcardId) : null,
+  difficulty: quiz.difficulty ?? null,
+  explanation: quiz.explanation ?? "",
+});
+
+// What a save reads of a set: its details and items, and updatedAt, the condition its write goes on.
+export const EDITABLE_FIELDS = { category: 1, "main-topic": 1, "sub-topic": 1, description: 1, review: 1, quizzes: 1, updatedAt: 1, contentAt: 1 } as const;
+
+// The set as core's editing rules take it (studySetChanges.ts).
+export const editableOf = (set: StoredSet): EditableSet => ({
+  topic: set["main-topic"],
+  subtopic: set["sub-topic"],
+  category: set.category,
+  description: set.description ?? "",
+  flashcards: (set.review ?? []).map(flashcardOf),
+  questions: (set.quizzes ?? []).map(questionOf),
+});
+
+// What a save writes back, in the stored names. A wrong answer keeps its option's id while it's unchanged in its place
+// (the old editor names options by id), and a question keeps its minimumOptions.
+export function storedOf(set: EditableSet, before: StoredSet) {
+  const was = new Map((before.quizzes ?? []).map((quiz) => [String(quiz._id), quiz]));
+  return {
+    "main-topic": set.topic,
+    "sub-topic": set.subtopic,
+    category: set.category,
+    description: set.description,
+    review: set.flashcards.map((card) => ({ _id: new Types.ObjectId(card._id), question: card.question, answer: card.answer, recall: card.recall })),
+    quizzes: set.questions.map((question) => {
+      const old = was.get(question._id);
+      return {
+        _id: new Types.ObjectId(question._id),
+        quizQuestion: question.question,
+        quizAnswer: question.answer,
+        options: question.wrongAnswers.map((value, i) => {
+          const option = old?.options?.[i];
+          return option?._id && option.value === value ? { _id: option._id, value } : { value };
+        }),
+        minimumOptions: old?.minimumOptions ?? 2,
+        flashcardId: question.flashcardId ? new Types.ObjectId(question.flashcardId) : null,
+        difficulty: question.difficulty,
+        explanation: question.explanation,
+      };
+    }),
+  };
+}
 
 // A person as a set shows them: their public name and username, nothing else (null when the account is gone).
 type Shown = { username?: string; name?: string } | null | undefined;
@@ -50,6 +123,7 @@ export async function studySetContent(id: string): Promise<StudySetContent | nul
         listAt: 1,
         createdAt: 1,
         updatedAt: 1,
+        contentAt: 1,
         review: 1,
         quizzes: 1,
         author: 1,
@@ -74,14 +148,8 @@ export async function studySetContent(id: string): Promise<StudySetContent | nul
     createdAt: iso(set.createdAt),
     updatedAt: iso(set.updatedAt),
     reviewers: set.reviewers,
-    flashcards: (set.review ?? []).map((card) => ({ _id: String(card._id), question: card.question ?? "", answer: card.answer ?? "" })),
-    questions: (set.quizzes ?? []).map((quiz) => ({
-      _id: String(quiz._id),
-      question: quiz.quizQuestion ?? "",
-      answer: quiz.quizAnswer ?? "",
-      wrongAnswers: (quiz.options ?? []).map((option) => option.value),
-      flashcardId: quiz.flashcardId ? String(quiz.flashcardId) : null,
-    })),
+    flashcards: (set.review ?? []).map(flashcardOf),
+    questions: (set.quizzes ?? []).map(questionOf),
   };
 }
 
@@ -102,6 +170,7 @@ export async function studySetOutline(id: string): Promise<StudySetOutline | nul
     "main-topic": 1,
     "sub-topic": 1,
     updatedAt: 1,
+    contentAt: 1,
     "review._id": 1,
     "quizzes._id": 1,
     "quizzes.flashcardId": 1,
@@ -238,7 +307,7 @@ export async function setsWithQuestions(ids: readonly string[]): Promise<Map<str
   if (!wanted.length) return new Map();
   const sets = await Card.find(
     { _id: { $in: wanted } },
-    { category: 1, "main-topic": 1, "sub-topic": 1, listed: 1, listAt: 1, updatedAt: 1, "review._id": 1, "review.question": 1, quizzes: 1 },
+    { category: 1, "main-topic": 1, "sub-topic": 1, listed: 1, listAt: 1, updatedAt: 1, contentAt: 1, "review._id": 1, "review.question": 1, quizzes: 1 },
   ).lean<StoredSet[]>();
   return new Map(
     sets.map((set) => [
@@ -251,13 +320,8 @@ export async function setsWithQuestions(ids: readonly string[]): Promise<Map<str
         version: versionOf(set),
         listed: isListed(set),
         flashcards: (set.review ?? []).map((card) => ({ _id: String(card._id), question: card.question ?? "" })),
-        questions: (set.quizzes ?? []).map((quiz) => ({
-          _id: String(quiz._id),
-          question: quiz.quizQuestion ?? "",
-          answer: quiz.quizAnswer ?? "",
-          wrongAnswers: (quiz.options ?? []).map((option) => option.value),
-          flashcardId: quiz.flashcardId ? String(quiz.flashcardId) : null,
-        })),
+        // With each question's difficulty: an editor's sets its answer time and card cost (core's answerTime.ts).
+        questions: (set.quizzes ?? []).map(questionOf),
       },
     ]),
   );

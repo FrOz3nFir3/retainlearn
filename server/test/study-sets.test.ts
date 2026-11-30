@@ -42,8 +42,9 @@ test("a set's content comes in the new names, for anyone", async () => {
     { topic: set.topic, subtopic: set.subtopic, category: set.category, listed: set.listed },
     { topic: "JavaScript", subtopic: "Fundamentals", category: "Programming", listed: true },
   );
-  assert.ok(set.version > 0, "its version is its updatedAt");
+  assert.ok(set.version > 0, "its version: its content's (updatedAt, for a set from before the editing API)");
   assert.deepEqual(set.flashcards.map((f: { _id: string }) => f._id), [constCard, String(ids.loopCard)]);
+  assert.equal(set.flashcards[0]?.recall, null, "how its answer is reviewed: as worked out");
   assert.deepEqual(set.questions, [
     {
       _id: questionId,
@@ -51,6 +52,8 @@ test("a set's content comes in the new names, for anyone", async () => {
       answer: "No",
       wrongAnswers: ["Yes", "Only inside a loop", "Only inside a function"],
       flashcardId: constCard,
+      difficulty: null,
+      explanation: "",
     },
   ]);
   for (const old of ["main-topic", "review", "quizzes", "logs", "reviewQueue", "lastUpdatedBy"]) assert.equal(old in set, false, `no ${old}`);
