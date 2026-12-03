@@ -1,9 +1,8 @@
-export function normalizeWhitespace(text) {
-  // Only normalize whitespace, preserve case:
-  // 1. Trim leading/trailing spaces
-  // 2. Replace multiple spaces with single space
-  return text.trim().replace(/\s+/g, " ");
-}
+import { tidySpaces } from "@retainlearn/core";
+
+// Spaces tidied, case kept: "  Java   Script " -> "Java Script". The shared rule (core's tidySpaces), the one a set's
+// topic and subtopic are kept with.
+export const normalizeWhitespace = tidySpaces;
 
 // A set's category as it's kept: "react  hooks" -> "React Hooks". The shared rule (core's subjectName), so a subject
 // put on a campus and the sets made in it always have the same name.

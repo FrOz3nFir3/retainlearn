@@ -24,7 +24,7 @@ const set: StudySetContent = {
   createdAt: null,
   updatedAt: null,
   reviewers: 0,
-  flashcards: Array.from({ length: 10 }, (_, i) => ({ _id: `f${i + 1}`, question: `<p>Flashcard ${i + 1}</p>`, answer: "<ul><li>a</li></ul>" })),
+  flashcards: Array.from({ length: 10 }, (_, i) => ({ _id: `f${i + 1}`, question: `<p>Flashcard ${i + 1}</p>`, answer: "<ul><li>a</li></ul>", recall: null })),
   questions: [],
 };
 const progress = (flashcards: ProgressView["flashcards"]): ProgressView => ({ setId: "s", flashcards, questions: {}, order: null, quiz: { started: 0, finished: 0 }, classInProgress: null, lastAt: null });

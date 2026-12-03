@@ -19,12 +19,14 @@ export const ObjectIdHex = z
 // A time zone this machine knows, as the browser names it ("Asia/Kolkata").
 export const TimeZone = z.string().refine(isTimeZone, "must be a time zone");
 
+// A name's spaces tidied: none at either end, one between words, so "Java  Script" and "Java Script" are one name. How
+// study sets keep their topic and subtopic (and, capitalised, their category: subjectName).
+export const tidySpaces = (text: string): string => text.trim().replace(/\s+/g, " ");
+
 // A subject's name as study sets keep it in their category: spaces tidied and each word capitalised, so "web  dev"
 // and "Web Dev" are one subject. The rule every set's category was saved with, now shared.
 export const subjectName = (text: string): string =>
-  text
-    .trim()
-    .replace(/\s+/g, " ")
+  tidySpaces(text)
     .toLowerCase()
     .split(" ")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))

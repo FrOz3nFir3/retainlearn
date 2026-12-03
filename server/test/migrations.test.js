@@ -12,6 +12,7 @@ import { initMongoDB, mongoDisconnect } from "../src/services/mongo.js";
 import { assertLocalRetainlearn } from "../scripts/local-only.js";
 import { migrationStatus, runAtStartup, runMigrations, shouldRunMigrations } from "../src/migrations/runner.js";
 import migrations from "../src/migrations/index.js";
+import * as editingMigration from "../src/migrations/0008-editing.js";
 import Users from "../src/models/users/users.mongo.js";
 import Cards from "../src/models/cards/cards.mongo.js";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
@@ -325,7 +326,8 @@ test("0002 won't merge cards into a study_sets that's already there: that's sort
 });
 
 test("0003 makes answers a time series and expires suggestions by themselves, and is safe to run again", async () => {
-  await runMigrations(db, { log: quiet });
+  // Up to 0003, then 0003 again straight after itself (0008 later replaces one of its indexes).
+  await runMigrations(db, { list: migrations.slice(0, 3), log: quiet });
   const [answers] = await db.listCollections({ name: "answers" }).toArray();
   assert.equal(answers.type, "timeseries");
   assert.deepEqual(
@@ -548,6 +550,62 @@ test("0005 keeps what the new app has written, and says how many players are mad
   ]) {
     assert.ok(lines.includes(line), `${line}\nnot in:\n${lines.join("\n")}`);
   }
+});
+
+test("0008 gives each set its content version and copies its history and suggestions out, as they were; again, it changes nothing", async () => {
+  const sets = db.collection("study_sets");
+  const [set, lee, logId, itemId] = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+  const updatedAt = new Date("2026-11-20T10:00:00Z");
+  const log = { _id: logId, eventType: "updated", timestamp: new Date("2026-11-19T09:00:00Z"), user: lee, summary: "Edited flashcard 2", changes: [{ field: "answer", cardId: "x", oldValue: "a", newValue: "b" }] };
+  const item = { _id: itemId, changeType: "edit", field: "answer", oldValue: "a", newValue: "c", targetId: "x", submittedBy: lee, submittedAt: new Date("2026-11-25T08:00:00Z"), expiresAt: new Date("2026-12-10T08:00:00Z") };
+  await sets.insertOne({ _id: set, "main-topic": "JavaScript", "sub-topic": "Basics", category: "Programming", review: [], quizzes: [], logs: [log], reviewQueue: [item], updatedAt });
+  await sets.insertOne({ "main-topic": "CSS", "sub-topic": "Basics", category: "Programming", review: [], quizzes: [], updatedAt });
+
+  const lines = [];
+  await runMigrations(db, { dryRun: true, log: (text) => lines.push(text), problem: assert.fail });
+  for (const line of [
+    "  study_sets: 2 set(s) will get their content version (contentAt) from updatedAt",
+    "  study_set_history: 1 entry will be copied from the sets' logs",
+    "  study_set_suggestions: 1 suggestion(s) will be copied from the sets' review queues, as legacy ones",
+  ]) {
+    assert.ok(lines.includes(line), `${line}\nnot in:\n${lines.join("\n")}`);
+  }
+  assert.equal(await db.collection("study_set_history").countDocuments(), 0, "the dry run copied nothing");
+
+  await runMigrations(db, { log: quiet });
+  assert.deepEqual((await sets.find({}, { projection: { contentAt: 1, updatedAt: 1 } }).toArray()).map((s) => [s.contentAt, s.updatedAt]), [
+    [updatedAt, updatedAt],
+    [updatedAt, updatedAt],
+  ]);
+  assert.deepEqual(await db.collection("study_set_history").findOne({ _id: logId }), { _id: logId, setId: set, at: log.timestamp, by: lee, kind: "updated", summary: "Edited flashcard 2", changes: log.changes, v: 1 });
+  const legacy = await db.collection("study_set_suggestions").findOne({ _id: itemId });
+  assert.deepEqual(
+    { by: legacy.by, status: legacy.status, sentAt: legacy.sentAt, expiresAt: legacy.expiresAt, changes: legacy.changes, newValue: legacy.legacy.newValue },
+    { by: lee, status: "legacy", sentAt: item.submittedAt, expiresAt: item.expiresAt, changes: [], newValue: "c" },
+  );
+  assert.equal((await sets.findOne({ _id: set })).logs.length, 1, "the old data stays");
+
+  // The suggestions' indexes: the reads they serve, and one open suggestion per person per set, kept by the database.
+  const suggestions = db.collection("study_set_suggestions");
+  const indexes = await suggestions.indexes();
+  const indexOn = (key) => indexes.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
+  assert.ok(indexOn({ setId: 1, status: 1, sentAt: -1 }), "a set's open ones, the latest sent first");
+  assert.ok(indexOn({ by: 1, sentAt: -1 }), "someone's lately, for the daily cap");
+  assert.equal(indexOn({ setId: 1, at: -1 }), undefined, "0003's setId + at went");
+  const mine = { setId: set, by: lee, at: new Date(), sentAt: new Date(), changes: [] };
+  await suggestions.insertOne({ ...mine, status: "open" });
+  await assert.rejects(suggestions.insertOne({ ...mine, status: "open" }), { code: 11000 }, "a second open one is refused");
+  await suggestions.insertOne({ ...mine, status: "declined" }); // decided ones don't count
+
+  // The second copy (with the new editor): only what the old one wrote since.
+  await sets.updateOne({ _id: set }, { $push: { logs: { ...log, _id: new mongoose.Types.ObjectId(), summary: "Since" } } });
+  const again = [];
+  await editingMigration.up(db, { dryRun: false, log: (text) => again.push(text), fail: assert.fail });
+  assert.ok(again.includes("study_set_history: 1 entry were copied from the sets' logs"), again.join("\n"));
+  assert.equal(await db.collection("study_set_history").countDocuments(), 2);
+  const quiet2 = [];
+  await editingMigration.up(db, { dryRun: false, log: (text) => quiet2.push(text), fail: assert.fail });
+  assert.ok(quiet2.every((line) => line.endsWith(": already there")), quiet2.join("\n"));
 });
 
 test("every numbered file in src/migrations is in the list, in order", async () => {

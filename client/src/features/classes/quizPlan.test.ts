@@ -23,8 +23,8 @@ const set: StudySetContent = {
   createdAt: null,
   updatedAt: null,
   reviewers: 0,
-  flashcards: Array.from({ length: 8 }, (_, i) => ({ _id: `f${i + 1}`, question: `<p>Flashcard ${i + 1}</p>`, answer: "<p>A</p>" })),
-  questions: Array.from({ length: 8 }, (_, i) => ({ _id: `q${i + 1}`, question: `<p>Q ${i + 1}</p>`, answer: "Yes", wrongAnswers: ["No", "Maybe", "Never", "Always"], flashcardId: `f${i + 1}` })),
+  flashcards: Array.from({ length: 8 }, (_, i) => ({ _id: `f${i + 1}`, question: `<p>Flashcard ${i + 1}</p>`, answer: "<p>A</p>", recall: null })),
+  questions: Array.from({ length: 8 }, (_, i) => ({ _id: `q${i + 1}`, question: `<p>Q ${i + 1}</p>`, answer: "Yes", wrongAnswers: ["No", "Maybe", "Never", "Always"], flashcardId: `f${i + 1}`, difficulty: null, explanation: "" })),
 };
 const progress = (questions: ProgressView["questions"]): ProgressView => ({ setId: "s", flashcards: {}, questions, order: null, quiz: { started: 0, finished: 0 }, classInProgress: null, lastAt: null });
 const ids = (qs: { _id: string }[]) => qs.map((q) => q._id).sort();
