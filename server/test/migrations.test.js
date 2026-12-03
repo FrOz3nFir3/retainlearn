@@ -585,6 +585,18 @@ test("0008 gives each set its content version and copies its history and suggest
   );
   assert.equal((await sets.findOne({ _id: set })).logs.length, 1, "the old data stays");
 
+  // The suggestions' indexes: the reads they serve, and one open suggestion per person per set, kept by the database.
+  const suggestions = db.collection("study_set_suggestions");
+  const indexes = await suggestions.indexes();
+  const indexOn = (key) => indexes.find((index) => JSON.stringify(index.key) === JSON.stringify(key));
+  assert.ok(indexOn({ setId: 1, status: 1, sentAt: -1 }), "a set's open ones, the latest sent first");
+  assert.ok(indexOn({ by: 1, sentAt: -1 }), "someone's lately, for the daily cap");
+  assert.equal(indexOn({ setId: 1, at: -1 }), undefined, "0003's setId + at went");
+  const mine = { setId: set, by: lee, at: new Date(), sentAt: new Date(), changes: [] };
+  await suggestions.insertOne({ ...mine, status: "open" });
+  await assert.rejects(suggestions.insertOne({ ...mine, status: "open" }), { code: 11000 }, "a second open one is refused");
+  await suggestions.insertOne({ ...mine, status: "declined" }); // decided ones don't count
+
   // The second copy (with the new editor): only what the old one wrote since.
   await sets.updateOne({ _id: set }, { $push: { logs: { ...log, _id: new mongoose.Types.ObjectId(), summary: "Since" } } });
   const again = [];

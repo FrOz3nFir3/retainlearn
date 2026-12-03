@@ -206,6 +206,26 @@ test("undo: each change's opposite as a new save, a deleted flashcard and its qu
   assert.equal((await send("POST", `/api/study-sets/${js}/history/${entry?._id}/undo`, lee)).status, 403);
 });
 
+test("undo with a clash: an item changed since the save stays as it is now and is said; the rest is undone", async () => {
+  const start = await contentOf();
+  const [first, second] = start.flashcards as [Flashcard, Flashcard];
+  const answerOf = (set: StudySetContent, card: Flashcard) => set.flashcards.find((f) => f._id === card._id)?.answer;
+  await save(ada, [
+    { kind: "editFlashcard", id: first._id, before: { answer: first.answer }, after: { answer: "<p>Saved.</p>" } },
+    { kind: "editFlashcard", id: second._id, before: { answer: second.answer }, after: { answer: "<p>Saved too.</p>" } },
+  ]);
+  const entry = (await read<StudySetHistoryPage>(await send("GET", `/api/study-sets/${js}/history`, null))).entries[0];
+  await save(ada, [{ kind: "editFlashcard", id: second._id, before: { answer: "<p>Saved too.</p>" }, after: { answer: "<p>Changed after.</p>" } }]);
+  const undone = await read<StudySetSaved>(await send("POST", `/api/study-sets/${js}/history/${entry?._id}/undo`, ada));
+  assert.equal(undone.applied, 1);
+  assert.deepEqual(undone.clashes.map((c) => [c.reason, (c.now as Flashcard).answer]), [["changed", "<p>Changed after.</p>"]]);
+  const now = await contentOf();
+  assert.deepEqual([answerOf(now, first), answerOf(now, second)], [first.answer, "<p>Changed after.</p>"]);
+  const history = await read<StudySetHistoryPage>(await send("GET", `/api/study-sets/${js}/history`, null));
+  assert.equal(history.entries.find((e) => e._id === entry?._id)?.undone?.by?.username, "ada_author", "the save counts as undone");
+  await save(ada, [{ kind: "editFlashcard", id: second._id, before: { answer: "<p>Changed after.</p>" }, after: { answer: second.answer } }]);
+});
+
 test("history pages by time and searches what entries say", async () => {
   const first = await read<StudySetHistoryPage>(await send("GET", `/api/study-sets/${js}/history`, null));
   assert.ok(first.entries.length > 0);
