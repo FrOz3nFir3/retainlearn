@@ -100,6 +100,7 @@ export async function createNewCard(card, userId, listing = {}) {
     ...normalizedCard,
     ...listing,
     author: userId,
+    contentAt: new Date(),
     logs: [{ eventType: "created", user: userId, summary: "Card created" }],
   });
   return newCard.save();
@@ -848,7 +849,8 @@ export async function updateCard(details) {
       changes,
     };
     updateQuery.$push = { ...updateQuery.$push, logs: logEntry };
-    updateQuery.$set = { ...updateQuery.$set, lastUpdatedBy: userId };
+    // contentAt: the set's content version (studySets.model.ts), moved by this editor too until it's replaced.
+    updateQuery.$set = { ...updateQuery.$set, lastUpdatedBy: userId, contentAt: new Date() };
     return Card.findOneAndUpdate({ _id: { $eq: _id } }, updateQuery, {
       new: true,
     });
@@ -2002,7 +2004,7 @@ export async function acceptReviewItem(cardId, itemId, userId) {
       // Remove the item from review queue and apply the change
       updateQuery.$pull = { reviewQueue: { _id: itemId } };
       updateQuery.$push = { ...updateQuery.$push, logs: logEntry };
-      updateQuery.$set = { ...updateQuery.$set, lastUpdatedBy: userId };
+      updateQuery.$set = { ...updateQuery.$set, lastUpdatedBy: userId, contentAt: new Date() };
 
       const updatedCard = await Card.findByIdAndUpdate(cardId, updateQuery, {
         new: true,

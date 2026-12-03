@@ -73,3 +73,16 @@ test("a set's own reviewers still manage it", async () => {
   assert.equal((await send("DELETE", `/api/card/${leeSet}/reviewers/ada_author`, lee)).status, 200);
   assert.equal((await send("POST", `/api/card/${ids.js}/review-queue/${suggestion}/reject`, ada)).status, 200);
 });
+
+// Until the new editor replaces this one, its saves move the content version too (learners' copies of a set's counts
+// follow it), and what isn't an edit doesn't.
+test("a save here moves the set's content version, and changing its reviewers doesn't", async () => {
+  const version = async () => (await (await t.api(`/api/study-sets/${leeSet}`)).json()).version;
+  const made = await version();
+  assert.ok(made > 0, "a new set has one from the start");
+  assert.equal((await send("POST", `/api/card/${leeSet}/reviewers`, lee, { usernames: ["ada_author"] })).status, 200);
+  assert.equal((await send("DELETE", `/api/card/${leeSet}/reviewers/ada_author`, lee)).status, 200);
+  assert.equal(await version(), made, "reviewers aren't content");
+  assert.equal((await send("PATCH", "/api/card", lee, { _id: leeSet, description: "<p>Versioned</p>" })).status, 200);
+  assert.ok((await version()) > made, "a save is");
+});
