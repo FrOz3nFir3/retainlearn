@@ -115,6 +115,9 @@ test("the details: applied from what the editor saw, clashing when someone chang
   assert.equal(applyChanges(base(), [rename]).set.subtopic, "Basics");
   const theirs = applyChanges(base(), [{ kind: "editDetails", before: { subtopic: "Fundamentals" }, after: { subtopic: "Theirs" } }]).set;
   assert.deepEqual(statuses(applyChanges(theirs, [rename])), ["clash:changed"]);
+  const before = { topic: "JavaScript", subtopic: "Fundamentals", category: "Programming" };
+  const [spaced] = Changes.parse([{ kind: "editDetails", before, after: { topic: "  Java   Script ", subtopic: "Basics\t\tand more", category: "web  dev" } }]);
+  assert.deepEqual(spaced?.kind === "editDetails" && spaced.after, { topic: "Java Script", subtopic: "Basics and more", category: "Web Dev" }, "names are kept with their spaces tidied");
 });
 
 test("an order: applied; already so; clashing when someone else reordered; items added meanwhile kept after, deleted ones left out", () => {

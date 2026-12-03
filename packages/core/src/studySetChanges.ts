@@ -6,7 +6,7 @@
 // change that's already been made counts as done, so repeating a save that stopped half way finishes it. No DOM: the
 // server runs it too.
 import { DIFFICULTIES, plainText } from "./answerTime.ts";
-import { ObjectIdHex, SubjectName, z } from "./schemas.ts";
+import { ObjectIdHex, SubjectName, tidySpaces, z } from "./schemas.ts";
 
 export const STUDY_SET_TOPIC_MAX = 60;
 export const STUDY_SET_SUBTOPIC_MAX = 120;
@@ -56,9 +56,11 @@ export const QuestionFields = z.object({
   difficulty: z.enum(DIFFICULTIES).nullable(),
   explanation: Html,
 });
+// Its topic and subtopic come back with their spaces tidied (tidySpaces), as every set's were saved (checked on
+// production 2026-12-04), so a name with extra spaces can't pass the duplicate-name check.
 export const DetailsFields = z.object({
-  topic: z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`),
-  subtopic: z.string().trim().min(1, "Say which part of the topic it covers.").max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`),
+  topic: z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`).transform(tidySpaces),
+  subtopic: z.string().trim().min(1, "Say which part of the topic it covers.").max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`).transform(tidySpaces),
   category: SubjectName,
   description: Html,
 });
