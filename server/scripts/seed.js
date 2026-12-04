@@ -8,7 +8,9 @@ import mongoose from "mongoose";
 import env from "../src/config/env.js";
 import Users from "../src/models/users/users.mongo.js";
 import Cards from "../src/models/cards/cards.mongo.js";
-import { cards, users } from "../test/fixtures.js";
+import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo.ts";
+import StudySetSuggestion from "../src/models/studySetSuggestions/studySetSuggestions.mongo.ts";
+import { cards, history, suggestions, users } from "../test/fixtures.js";
 import { assertLocalRetainlearn } from "./local-only.js";
 
 async function seed() {
@@ -21,6 +23,8 @@ async function seed() {
     }
     await Users.create(users());
     await Cards.insertMany(cards());
+    await StudySetHistory.insertMany(history());
+    await StudySetSuggestion.insertMany(suggestions());
     console.log(`Seeded "${db}": ${users().length} users, ${cards().length} study sets.`);
   } finally {
     await mongoose.disconnect();

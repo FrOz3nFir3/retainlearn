@@ -3,7 +3,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import type { AddedSubject, Campus, Subject, SubjectsPage } from "@retainlearn/core";
+import type { AddedSubject, Campus, StudySetHistoryPage, StudySetMade, Subject, SubjectsPage } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
 import Cards from "../src/models/cards/cards.mongo.js";
@@ -107,16 +107,30 @@ test("a campus holds at most 100 subjects put on it by hand", async () => {
   assert.equal((await add("Subject 7")).status, 200, "one that's there already is fine");
 });
 
-test("a new study set's topics and subject are checked, and it's listed in its subject straight away", async () => {
+test("a new study set's names are checked and tidied, one set to a name in a subject, listed in it straight away, its making in its history", async () => {
   const ada = await t.signIn("ada_author");
-  const create = (body: Record<string, string>) => t.api("/api/cards", { method: "POST", headers: ada, body: JSON.stringify(body) });
-  assert.equal((await create({ mainTopic: "x".repeat(61), subTopic: "Basics", category: "Spanish" })).status, 400);
-  assert.equal((await create({ mainTopic: "Verbs", subTopic: " ", category: "Spanish" })).status, 400);
-  assert.equal((await create({ mainTopic: "Verbs", subTopic: "Basics", category: "Spanish/French" })).status, 400);
-  const res = await create({ mainTopic: "Verbs", subTopic: "Present tense", category: "spanish" });
-  assert.equal(res.status, 200);
-  const { _id } = (await res.json()) as { _id: string };
+  const create = (body: Record<string, string>) => t.api("/api/study-sets", { method: "POST", headers: ada, body: JSON.stringify(body) });
+  assert.equal((await create({ topic: "x".repeat(61), subtopic: "Basics", category: "Spanish" })).status, 400);
+  assert.equal((await create({ topic: "Verbs", subtopic: " ", category: "Spanish" })).status, 400);
+  assert.equal((await create({ topic: "Verbs", subtopic: "Basics", category: "Spanish/French" })).status, 400);
+  assert.equal((await t.api("/api/study-sets", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ topic: "Verbs", subtopic: "Basics", category: "Spanish" }) })).status, 401);
+  const res = await create({ topic: "  Verbs ", subtopic: "Present   tense", category: "spanish" });
+  assert.equal(res.status, 201);
+  const { _id } = (await res.json()) as StudySetMade;
   assert.deepEqual((await json<Subject>("/api/subjects/Spanish")).sets, [{ _id, topic: "Verbs", subtopic: "Present tense", flashcards: 0, questions: 0 }]);
+  const taken = await create({ topic: "Verbs", subtopic: "Present tense", category: "SPANISH" });
+  assert.equal(taken.status, 409);
+  assert.deepEqual(await taken.json(), { error: "Spanish already has a set called Verbs: Present tense. Give this one another name." });
+  const history = await json<StudySetHistoryPage>(`/api/study-sets/${_id}/history`);
+  assert.deepEqual(
+    history.entries.map((e) => [e.kind, e.by?.username, e.summary, e.v, e.changes]),
+    [["created", "ada_author", "Created the set", 2, []]],
+  );
+  const profile = await json<{ cards: { _id: string; "main-topic": string; reviewLength: number }[]; total: number; hasMore: boolean }>("/api/users/ada_author/cards?page=1");
+  const total = await Cards.countDocuments({ author: ids.author });
+  assert.deepEqual([profile.cards[0]?._id, profile.cards[0]?.["main-topic"], profile.cards[0]?.reviewLength, profile.total, profile.hasMore], [_id, "Verbs", 0, total, total > 9], "the last changed first, on their profile");
+  assert.equal((await t.api("/api/users/ada_author/cards?page=0")).status, 400);
+  assert.deepEqual(await json("/api/users/nobody_here/cards?page=1"), { cards: [], total: 0, hasMore: false });
 });
 
 test("each subject on the campus says how many listed sets it has: the size of its building in 3D", async () => {

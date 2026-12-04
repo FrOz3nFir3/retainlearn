@@ -1,19 +1,10 @@
 /**
- * Cache Invalidation Middleware for Mutation Operations
- * 
- * This middleware implements cache invalidation for POST/PATCH/DELETE requests,
- * providing intelligent tag-based cache deletion that mirrors RTK Query patterns.
- * 
- * Features:
- * - Only processes non-GET requests (mutations)
- * - Tag extraction logic based on request data and endpoint patterns
- * - Post-response cache invalidation for successful operations
- * - Complex invalidation patterns matching RTK Query behavior
- * - Conditional invalidation logic for specific scenarios
+ * Cache invalidation after a successful write that goes through this middleware: today, a profile change (PATCH
+ * /api/user), which clears the cached profiles. Writes to study sets clear their own tags in their model
+ * (studySetEdits.model.ts).
  */
 
 import { cacheService } from '../services/cache.js';
-import { invalidationUtils } from '../services/cacheInvalidation.js';
 import { CACHE_CONFIG } from '../config/cache.config.js';
 
 /**
@@ -163,113 +154,23 @@ async function extractInvalidationTags(req, responseData, options) {
     }
 
     // Extract standard invalidation tags based on endpoint patterns
-    const standardTags = await extractStandardInvalidationTags(req, responseData);
-    standardTags.forEach(tag => tags.add(tag));
+    extractStandardInvalidationTags(req).forEach(tag => tags.add(tag));
 
     return Array.from(tags);
 }
 
-/**
- * Extract standard invalidation tags based on RTK Query patterns
- * With the card-update and review-queue tags from services/cacheInvalidation.js
- * 
- * @param {Object} req - Express request object
- * @param {any} responseData - Response data
- * @returns {Promise<string[]>} Array of standard cache tags to invalidate
- */
-async function extractStandardInvalidationTags(req, responseData) {
-    const tags = [];
-    const path = req.path;
+// A profile change clears that person's own entries. Their id is the token's, which this server signed and can't be
+// spoofed, never one the request names.
+function extractStandardInvalidationTags(req) {
     const fullPath = req.originalUrl || `${req.baseUrl || ''}${req.path}`;
-    const method = req.method;
-    const cardId = invalidationUtils.extractCardId(req);
-    // ALWAYS use req.token.id for security - this is signed by us and cannot be spoofed
-    const userId = invalidationUtils.extractUserId(req);
-
-    if (CACHE_CONFIG.DEBUG?.ENABLED) {
-        console.log('[INVALIDATION EXTRACT] %s %s - userId: %s, cardId: %s', method, fullPath, userId, cardId);
-    }
-
-    // Card operations invalidation
-    if (fullPath.includes('/card')) {
-        if (method === 'POST' && fullPath.includes('/cards')) {
-            // New card creation - invalidate all card lists
-            tags.push('Card');
-        }
-
-        if (method === 'PATCH' && cardId) {
-            // Card update - get tags from invalidation map (don't call service method here)
-            const updateType = invalidationUtils.determineUpdateType(req.body);
-            const { invalidationMap } = await import('../services/cacheInvalidation.js');
-            const updateTags = invalidationMap.cardUpdate(cardId, updateType, req.body);
-            tags.push(...updateTags);
-
-            // Also invalidate category list if category is in the update
-            if (req.body.category) {
-                tags.push(`CardCategory:${req.body.category}`);
-            }
-        }
-
-        if ((method === 'POST' || method === 'DELETE') && fullPath.includes('/reviewers')) {
-            // Reviewer management
-            if (cardId) {
-                tags.push(`Reviewers:${cardId}`);
-            }
-        }
-
-        if (method === 'POST' && fullPath.includes('/review-queue')) {
-            // Review queue operations
-            if (cardId) {
-                if (fullPath.includes('/accept')) {
-                    // Review queue acceptance - use invalidation service
-                    const { invalidationMap } = await import('../services/cacheInvalidation.js');
-                    const acceptTags = invalidationMap.reviewQueueAccept(cardId);
-                    tags.push(...acceptTags);
-                } else if (fullPath.includes('/reject')) {
-                    // Review queue rejection - use same invalidation as accept
-                    const { invalidationMap } = await import('../services/cacheInvalidation.js');
-                    const rejectTags = invalidationMap.reviewQueueAccept(cardId);
-                    tags.push(...rejectTags);
-                }
-            }
-        }
-    }
-
-    // User operations invalidation
-    if (fullPath.includes('/user')) {
-        if (method === 'PATCH') {
-            // A profile update - only invalidate this user's data. (Progress isn't cached here: the old progress
-            // endpoints went with the old study screens.)
-            if (userId) {
-                tags.push(`User:${userId}`);
-            }
-        }
-
-        if (method === 'POST') {
-            if (fullPath.includes('/register') || fullPath.includes('/login')) {
-                // User authentication - invalidate user cache
-                tags.push('User');
-            }
-        }
-    }
-
-    return tags;
+    const userId = req.token?.id;
+    return fullPath.includes('/user') && req.method === 'PATCH' && userId ? [`User:${userId}`] : [];
 }
-
-
 
 /**
  * Create invalidation middleware with specific configuration for different route types
  */
 export const createInvalidationMiddleware = {
-    /**
-     * Invalidation middleware for card mutation routes
-     */
-    cards: (options = {}) => invalidationMiddleware({
-        staticTags: ['Card'],
-        ...options
-    }),
-
     /**
      * Invalidation middleware for user mutation routes
      */
@@ -277,16 +178,4 @@ export const createInvalidationMiddleware = {
         staticTags: ['User'],
         ...options
     }),
-
-    /**
-     * Invalidation middleware for review queue mutation routes
-     */
-    reviewQueue: (options = {}) => invalidationMiddleware({
-        ...options
-    }),
-
-    /**
-     * Generic invalidation middleware with auto-detection
-     */
-    auto: (options = {}) => invalidationMiddleware(options)
 };

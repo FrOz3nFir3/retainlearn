@@ -1,13 +1,30 @@
-// Editing a study set (PLAN 14.14, point 7), under /api/study-sets/:id: a save by its editors, suggestions from anyone
-// else and their review, history with undo, its reviewers and reports. Editors are the set's reviewers (its author is
-// one). The work is in studySetEdits.model.ts; here, who may, and what each outcome answers.
+// Making and editing a study set (PLAN 14.14, point 7): a new set (POST /api/study-sets), and under /api/study-sets/:id
+// a save by its editors, suggestions from anyone else and their review, history with undo, its reviewers and reports.
+// Editors are the set's reviewers (its author is one). The work is in studySetEdits.model.ts; here, who may, and what
+// each outcome answers.
 import type { Request, Response } from "express";
-import { HistoryEntryParams, ReviewerParams, ReviewersAdd, SetParams, StudySetHistoryQuery, StudySetReport, StudySetSave, StudySetSuggest, SuggestionParams, SuggestionReview } from "@retainlearn/core";
-import type { StudySetHistoryPage, StudySetReviewers, StudySetSaved, StudySetSuggestions, SuggestionReviewed } from "@retainlearn/core";
+import {
+  HistoryEntryParams,
+  NewStudySet,
+  REVIEWER_SEARCH_PER_PAGE,
+  ReviewerParams,
+  ReviewerSearchQuery,
+  ReviewersAdd,
+  SetParams,
+  StudySetHistoryQuery,
+  StudySetReport,
+  StudySetSave,
+  StudySetSuggest,
+  SuggestionParams,
+  SuggestionReview,
+} from "@retainlearn/core";
+import type { ReviewerSearchResult, StudySetHistoryPage, StudySetMade, StudySetReviewers, StudySetSaved, StudySetSuggestions, SuggestionReviewed } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
 import { userIdOf } from "#middleware/routeHelpers.ts";
+import { searchUsers } from "#models/users/users.model.js";
 import {
   addReviewers,
+  createStudySet,
   historyOf,
   isEditorOf,
   removeReviewer,
@@ -18,11 +35,13 @@ import {
   setExists,
   suggestChanges,
   suggestionsFor,
+  takenMessage,
   undoEntry,
   withdrawSuggestion,
 } from "#models/studySets/studySetEdits.model.ts";
 import type { Written } from "#models/studySets/studySetEdits.model.ts";
 
+export const newSetInput = { body: NewStudySet };
 export const changesInput = { params: SetParams, body: StudySetSave };
 export const suggestInput = { params: SetParams, body: StudySetSuggest };
 export const setOnlyInput = { params: SetParams };
@@ -31,6 +50,7 @@ export const historyInput = { params: SetParams, query: StudySetHistoryQuery };
 export const undoInput = { params: HistoryEntryParams };
 export const addReviewersInput = { params: SetParams, body: ReviewersAdd };
 export const removeReviewerInput = { params: ReviewerParams };
+export const reviewerSearchInput = { params: SetParams, query: ReviewerSearchQuery };
 export const reportInput = { params: SetParams, body: StudySetReport };
 
 const NOT_FOUND = { error: "There's no such study set." };
@@ -43,6 +63,15 @@ function answerWrite(res: Response, written: Written): void {
   if (written.status === "problems") return void res.status(400).json({ error: written.problems[0], problems: written.problems });
   if (written.status === "busy") return void res.status(503).json(BUSY);
   res.json({ version: written.version, applied: written.applied, clashes: written.clashes } satisfies StudySetSaved);
+}
+
+// POST /: a new set; its editor opens next.
+export async function postStudySet(req: Request, res: Response) {
+  const { body } = inputOf<typeof newSetInput>(res);
+  const made = await createStudySet(userIdOf(req), body);
+  if (made.status === "cap") return void res.status(429).json({ error: `You've created ${made.perDay} study sets in the last day, the most for now. Please try again tomorrow.` });
+  if (made.status === "taken") return void res.status(409).json({ error: takenMessage(body) });
+  res.status(201).json({ _id: made._id } satisfies StudySetMade);
 }
 
 // POST /:id/changes: an editor's save.
@@ -121,6 +150,7 @@ export async function postUndo(req: Request, res: Response) {
   const undone = await undoEntry(params.id, params.entryId, me);
   if (undone.status === "gone") return void res.status(404).json({ error: "There's no such entry in this set's history." });
   if (undone.status === "old") return void res.status(409).json({ error: "Edits from before this editor can't be undone from here." });
+  if (undone.status === "empty") return void res.status(409).json({ error: "There's nothing to undo in this entry." });
   if (undone.status === "done") return void res.status(409).json({ error: "This was undone already." });
   answerWrite(res, undone);
 }
@@ -133,6 +163,17 @@ export async function getReviewers(req: Request, res: Response) {
     return void res.status(there ? 403 : 404).json(there ? EDITORS_ONLY : NOT_FOUND);
   }
   res.json({ reviewers: (await reviewersOf(params.id)) ?? [] } satisfies StudySetReviewers);
+}
+
+// GET /:id/reviewers/search: people to add, for its reviewers only.
+export async function getReviewerSearch(req: Request, res: Response) {
+  const { params, query } = inputOf<typeof reviewerSearchInput>(res);
+  if (!(await isEditorOf(params.id, userIdOf(req)))) {
+    const there = await setExists(params.id);
+    return void res.status(there ? 403 : 404).json(there ? EDITORS_ONLY : NOT_FOUND);
+  }
+  const found = await searchUsers(query.search, query.page, REVIEWER_SEARCH_PER_PAGE);
+  res.json({ people: found.users.map((p: { username: string; name?: string }) => ({ username: p.username, name: p.name || p.username })), more: found.hasMore } satisfies ReviewerSearchResult);
 }
 
 // POST /:id/reviewers: more, by username.

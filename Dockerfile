@@ -11,8 +11,8 @@ ENV NODE_ENV=production
 # No "new npm version available" notice in the logs of commands run in the container.
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
-# The server lives in /app, where Nixpacks put it, so commands run in the container (`npm run cron:cleanup`,
-# `npm run reports`) work as before. The shared rules sit at ../packages/core from it, as in the repo.
+# The server lives in /app, where Nixpacks put it, so commands run in the container (`npm run reports`) work as
+# before. The shared rules sit at ../packages/core from it, as in the repo.
 WORKDIR /app
 
 # The dependencies first, so a code change doesn't reinstall them, and production ones only. The shared rules bring

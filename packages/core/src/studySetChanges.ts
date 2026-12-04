@@ -56,14 +56,16 @@ export const QuestionFields = z.object({
   difficulty: z.enum(DIFFICULTIES).nullable(),
   explanation: Html,
 });
-// Its topic and subtopic come back with their spaces tidied (tidySpaces), as every set's were saved (checked on
-// production 2026-12-04), so a name with extra spaces can't pass the duplicate-name check.
-export const DetailsFields = z.object({
-  topic: z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`).transform(tidySpaces),
-  subtopic: z.string().trim().min(1, "Say which part of the topic it covers.").max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`).transform(tidySpaces),
-  category: SubjectName,
-  description: Html,
-});
+// A set's topic and subtopic, made or renamed: given back with their spaces tidied (tidySpaces), as every set's were
+// saved (checked on production 2026-12-04), so a name with extra spaces can't pass the duplicate-name check.
+export const SetTopic = z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`).transform(tidySpaces);
+export const SetSubtopic = z
+  .string()
+  .trim()
+  .min(1, "Say which part of the topic it covers.")
+  .max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`)
+  .transform(tidySpaces);
+export const DetailsFields = z.object({ topic: SetTopic, subtopic: SetSubtopic, category: SubjectName, description: Html });
 export type FlashcardFields = z.infer<typeof FlashcardFields>;
 export type QuestionFields = z.infer<typeof QuestionFields>;
 export type Details = z.infer<typeof DetailsFields>;

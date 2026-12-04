@@ -54,9 +54,9 @@ test("a subject's name is kept tidied and capitalised, up to 40 characters, with
 });
 
 test("a new study set needs a topic and a subtopic that fit, in a subject that can be one", () => {
-  assert.equal(NewStudySet.safeParse({ mainTopic: "Verbs", subTopic: "Present tense", category: "spanish" }).data?.category, "Spanish");
-  assert.equal(NewStudySet.safeParse({ mainTopic: " ", subTopic: "Present tense", category: "Spanish" }).error?.issues[0]?.message, "Give the set a topic.");
-  assert.equal(NewStudySet.safeParse({ mainTopic: "Verbs", subTopic: "x".repeat(121), category: "Spanish" }).success, false);
+  assert.deepEqual(NewStudySet.parse({ topic: " Verbs ", subtopic: "Present  tense", category: "spanish" }), { topic: "Verbs", subtopic: "Present tense", category: "Spanish" });
+  assert.equal(NewStudySet.safeParse({ topic: " ", subtopic: "Present tense", category: "Spanish" }).error?.issues[0]?.message, "Give the set a topic.");
+  assert.equal(NewStudySet.safeParse({ topic: "Verbs", subtopic: "x".repeat(121), category: "Spanish" }).success, false);
 });
 
 test("a report needs one of the reasons, and its note is optional and short", () => {

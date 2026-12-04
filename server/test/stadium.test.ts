@@ -4,7 +4,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import { advance, affordable, answerCard, botMove, botReply, meetBots, passTurn, playCard, startMatch } from "@retainlearn/core";
+import { advance, affordable, answerCard, botMove, botReply, meetBots, passTurn, playCard, startMatch, timeParts } from "@retainlearn/core";
 import type {
   AnswerPick,
   Campus,
@@ -179,6 +179,30 @@ test("a penalty after its clock ran out misses, and shots can't take longer than
   assert.equal(left.xp, 0, "XP for taking all five");
   assert.equal(left.table.rows[0]?.username, "lee_learner");
   assert.equal(left.table.you?.rank, 2);
+});
+
+// The browser shows a question's clock and a card's cost from the question it's sent, and the server replays a match
+// from the stored one: both must read the same level (core's timeParts), so the editors' level comes with each question.
+test("a question's level and explanation, as its editors set them, come with it, and its clock follows that level", async () => {
+  const deepOnes = <Q extends { setId: string }>(questions: Q[]) => questions.filter((q) => q.setId === String(deep));
+  const auto = deepOnes((await read<PenaltiesView>(await t.api(`/api/stadium/penalties?${tz}&${js}`))).questions);
+  assert.ok(auto.length > 0, "today's five include the second set's questions");
+  for (const q of auto) assert.deepEqual([q.difficulty, q.explanation], [null, ""]);
+
+  await Cards.collection.updateOne({ _id: deep }, { $set: { "quizzes.$[].difficulty": "hard", "quizzes.$[].explanation": "<p>Because it is.</p>" } });
+  try {
+    const hard = deepOnes((await read<PenaltiesView>(await t.api(`/api/stadium/penalties?${tz}&${js}`))).questions);
+    for (const q of hard) {
+      assert.deepEqual([q.difficulty, q.explanation], ["hard", "<p>Because it is.</p>"]);
+      const content = { question: q.question, answer: "Yes", wrongAnswers: ["No", "Maybe"], difficulty: q.difficulty };
+      assert.equal(q.seconds, timeParts(content).seconds, "the clock the browser works out is the server's");
+      assert.ok(q.seconds > (auto.find((a) => a._id === q._id)?.seconds ?? Infinity), "a hard question gets longer than its estimate");
+    }
+    const cards = await read<PlayerCardsPage>(await send("GET", `/api/stadium/cards?${tz}&${js}`, lee));
+    assert.ok(cards.cards.every((c) => c.difficulty === "hard" && c.explanation === "<p>Because it is.</p>"), "and on your player cards");
+  } finally {
+    await Cards.collection.updateOne({ _id: deep }, { $set: { "quizzes.$[].difficulty": null, "quizzes.$[].explanation": "" } });
+  }
 });
 
 // ---------- Matches ----------

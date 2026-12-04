@@ -1,5 +1,5 @@
 import Card from "../models/cards/cards.mongo.js";
-import { listedFilter } from "../models/cards/cards.model.js";
+import { listedFilter } from "../models/studySets/studySets.model.ts";
 import Path from "../models/paths/paths.mongo.ts";
 
 // Helper to escape special XML characters

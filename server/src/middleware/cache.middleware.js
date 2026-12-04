@@ -164,8 +164,7 @@ function generateCacheKey(req, cacheType) {
         : `${req.baseUrl || ''}${req.path || ''}`
     ).replace(/\/+/g, '/');
 
-    // Determine cache type from URL if not provided
-    const type = cacheType || inferCacheTypeFromUrl(path.toLowerCase());
+    const type = cacheType || 'default';
 
     // Generate identifier from path (remove leading slash and replace slashes with colons)
     let identifier = path.replace(/^\//, '').replace(/\//g, ':') || 'root';
@@ -182,9 +181,10 @@ function generateCacheKey(req, cacheType) {
     return cacheService.generateCacheKey(type, identifier, keyQuery(req.query));
 }
 
-// The query parameters handlers read. Any others are ignored by the handlers, so they're left out of the key too:
-// otherwise `?page=1&x=1`, `?page=1&x=2`... would each store another copy of the same response.
-const KEY_QUERY_PARAMS = ['category', 'id', 'page', 'search', 'skipLogs', 'view'];
+// The query parameters the cached handlers read (a profile's list of sets: its page). Any others are ignored by the
+// handlers, so they're left out of the key too: otherwise `?page=1&x=1`, `?page=1&x=2`... would each store another copy
+// of the same response.
+const KEY_QUERY_PARAMS = ['page'];
 
 function keyQuery(query = {}) {
     const picked = {};
@@ -192,31 +192,6 @@ function keyQuery(query = {}) {
         if (query[name] !== undefined) picked[name] = query[name];
     }
     return picked;
-}
-
-/**
- * Infer cache type from URL path for TTL assignment
- * 
- * @param {string} path - URL path
- * @returns {string} Cache type
- */
-function inferCacheTypeFromUrl(path) {
-    // Map URL patterns to cache types
-    if (path.includes('/user') || path.includes('/users')) {
-        return CACHE_TYPES.USER;
-    }
-    if (path.includes('/card')) {
-        return CACHE_TYPES.CARD;
-    }
-    if (path.includes('/review') || path.includes('/queue')) {
-        return CACHE_TYPES.REVIEW_QUEUE;
-    }
-    if (path.includes('/search')) {
-        return CACHE_TYPES.SEARCH;
-    }
-
-    // Default cache type
-    return 'default';
 }
 
 /**
@@ -240,7 +215,7 @@ async function cacheResponse(req, responseData, cacheKey, options) {
         }
 
         // Determine cache type and TTL
-        const cacheType = options.cacheType || inferCacheTypeFromUrl(req.path);
+        const cacheType = options.cacheType || 'default';
         const ttl = cacheService.getTTLForType(cacheType);
 
         // Extract tags for cache invalidation
@@ -286,63 +261,9 @@ function extractTagsFromRequest(req, responseData, customTagExtractor) {
     const params = req.params || {};
     const query = req.query || {};
 
-    // Add base tags based on URL patterns
+    // Someone's study sets (their profile's list): cleared by any write to a set (studySetEdits.model.ts).
     if (fullPath.includes('/card')) {
         tags.push('Card');
-
-        // Add specific card tags if card ID is present
-        const cardId = params.id || params.cardId || query.cardId;
-        if (cardId) {
-            // Add view-specific tags based on query parameters
-            const view = query.view;
-
-            // Only add CardOverview tag for overview view or when no view is specified
-            if (!view || view === 'overview') {
-                tags.push(`CardOverview:${cardId}`);
-            }
-
-            if (view === 'edit_flashcards' || view === 'review' || view === 'review_text') {
-                tags.push(`CardFlashcards:${cardId}`);
-            }
-            if (view === 'edit_quizzes' || view === 'quiz') {
-                tags.push(`CardQuiz:${cardId}`);
-            }
-            if (view === 'review-queue' || fullPath.includes('/review-queue')) {
-                tags.push(`CardReviewQueue:${cardId}`);
-            }
-        }
-
-        // Extract category from response data for list caching
-        if (responseData && responseData.body) {
-            const body = responseData.body;
-            // Handle single card response
-            if (body.card && body.card.category) {
-                tags.push(`CardCategory:${body.card.category}`);
-            }
-            // Handle array of cards response
-            if (Array.isArray(body.cards)) {
-                body.cards.forEach(card => {
-                    if (card.category) {
-                        tags.push(`CardCategory:${card.category}`);
-                    }
-                    if (card._id) {
-                        tags.push(`CardOverview:${card._id}`);
-                    }
-                });
-            }
-            // Handle paginated response
-            if (body.data && Array.isArray(body.data)) {
-                body.data.forEach(card => {
-                    if (card.category) {
-                        tags.push(`CardCategory:${card.category}`);
-                    }
-                    if (card._id) {
-                        tags.push(`CardOverview:${card._id}`);
-                    }
-                });
-            }
-        }
-
     }
 
     if (fullPath.includes('/user')) {
@@ -350,13 +271,6 @@ function extractTagsFromRequest(req, responseData, customTagExtractor) {
         const userId = req.token?.id || params.id || params.userId || query.userId;
         if (userId) {
             tags.push(`User:${userId}`);
-        }
-    }
-
-    if (fullPath.includes('/reviewers')) {
-        const cardId = params.id || params.cardId;
-        if (cardId) {
-            tags.push(`Reviewers:${cardId}`);
         }
     }
 
@@ -369,7 +283,7 @@ function extractTagsFromRequest(req, responseData, customTagExtractor) {
  */
 export const createCacheMiddleware = {
     /**
-     * Cache middleware for card routes
+     * Cache middleware for someone's list of study sets (GET /api/users/:username/cards)
      */
     cards: (options = {}) => cacheMiddleware({
         cacheType: CACHE_TYPES.CARD,
@@ -382,26 +296,5 @@ export const createCacheMiddleware = {
     users: (options = {}) => cacheMiddleware({
         cacheType: CACHE_TYPES.USER,
         ...options
-    }),
-
-    /**
-     * Cache middleware for review queue routes
-     */
-    reviewQueue: (options = {}) => cacheMiddleware({
-        cacheType: CACHE_TYPES.REVIEW_QUEUE,
-        ...options
-    }),
-
-    /**
-     * Cache middleware for search routes
-     */
-    search: (options = {}) => cacheMiddleware({
-        cacheType: CACHE_TYPES.SEARCH,
-        ...options
-    }),
-
-    /**
-     * Generic cache middleware with auto-detection
-     */
-    auto: (options = {}) => cacheMiddleware(options)
+    })
 };

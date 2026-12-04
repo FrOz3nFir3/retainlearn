@@ -5,10 +5,29 @@
 // the old editor is gone (PLAN 14.14, point 7), and then only this file, the schema and that migration change.
 import { Types } from "mongoose";
 import Card from "#models/cards/cards.mongo.js";
-import { isListed, listedFilter } from "#models/cards/cards.model.js";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { SUBJECTS_PER_PAGE } from "@retainlearn/core";
 import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSet } from "@retainlearn/core";
+
+// The sets shown in the subjects, on a subject's page, in the sitemap and in paths (P0-14): every set except unlisted
+// ones whose day to be listed (`listAt`) hasn't come. Sets from before `listed` existed have no such field, so they show.
+export const listedFilter = (now = new Date()) => ({ $or: [{ listed: { $ne: false } }, { listAt: { $lte: now } }] });
+// The same as a yes/no, for a set already read.
+export const isListed = (set: { listed?: boolean | null; listAt?: Date | null }, now = new Date()) => set.listed !== false || (set.listAt instanceof Date && set.listAt <= now);
+
+// A set's name: its subject, topic and subtopic. One set to a name, checked when a set is made and when it's renamed
+// (except: the set being renamed).
+export type SetName = { category: string; topic: string; subtopic: string };
+const storedName = (name: SetName) => ({ category: name.category, "main-topic": name.topic, "sub-topic": name.subtopic });
+export const nameTaken = async (name: SetName, except?: Types.ObjectId): Promise<boolean> =>
+  (await Card.exists({ ...storedName(name), ...(except ? { _id: { $ne: except } } : {}) })) !== null;
+
+// A new set: empty, its author its first reviewer (the schema's default), its content version from now. `listing`: a
+// new account's set starts unlisted until the account is trusted (P0-14).
+export async function insertStudySet(name: SetName, author: Types.ObjectId, at: Date, listing: { listed: false; listAt: Date } | null): Promise<Types.ObjectId> {
+  const set = await Card.create({ ...storedName(name), author, contentAt: at, ...listing });
+  return set._id;
+}
 
 // A study set as the old model stores it. Written by hand: that model is today's JavaScript, which is replaced rather
 // than converted (PLAN 14.15), so there's no schema type to infer this from. contentAt, recall, difficulty and
@@ -259,6 +278,22 @@ export async function subjectsPage(search: string, page: number, perPage = SUBJE
     })),
     total: result?.total[0]?.n ?? 0,
   };
+}
+
+// ---------- A person's sets (their profile) ----------
+
+// The sets someone made, the last changed first, a page at a time, and how many there are: listed or not, as before.
+// In today's answer's names (profileApi.ts reads them) until the account's endpoints are renamed together. The match and
+// the sort come before the facet so they can use the index on author and updatedAt (migration 0009).
+export type AuthoredRow = { _id: Types.ObjectId; "main-topic": string; "sub-topic": string; category: string; createdAt?: Date; updatedAt?: Date; reviewLength: number; quizzesLength: number };
+export async function authoredSetsPage(author: Types.ObjectId, skip: number, limit: number): Promise<{ cards: AuthoredRow[]; total: number }> {
+  const project = { "main-topic": 1, "sub-topic": 1, category: 1, createdAt: 1, updatedAt: 1, reviewLength: sizeOf("$review"), quizzesLength: sizeOf("$quizzes") };
+  const [result] = await Card.aggregate<{ page: AuthoredRow[]; total: { n: number }[] }>([
+    { $match: { author } },
+    { $sort: { updatedAt: -1 } },
+    { $facet: { page: [{ $skip: skip }, { $limit: limit }, { $project: project }], total: [{ $count: "n" }] } },
+  ]);
+  return { cards: result?.page ?? [], total: result?.total[0]?.n ?? 0 };
 }
 
 // ---------- The stadium (Phase 4) ----------

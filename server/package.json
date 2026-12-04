@@ -13,7 +13,6 @@
   "scripts": {
     "start": "node src/server.js",
     "watch": "nodemon src/server.js",
-    "cron:cleanup": "node src/cron-jobs/index.js",
     "test": "node --test --test-concurrency=1 --test-force-exit \"test/**/*.test.js\" \"test/**/*.test.ts\"",
     "typecheck": "tsc",
     "db:copy": "node scripts/copy-db.js",

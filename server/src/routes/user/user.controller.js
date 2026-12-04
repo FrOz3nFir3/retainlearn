@@ -8,7 +8,6 @@ import {
   findUserByEmailOrUsername,
   generateUniqueUsername,
   getPublicProfile,
-  searchUsers,
   endAllSessions,
 } from "../../models/users/users.model.js";
 import {
@@ -428,37 +427,4 @@ export async function httpLogoutUser(req, res) {
     return res.status(500).json({ error: "Logging out failed. Please try again." });
   }
   return res.status(200).json({ ok: true });
-}
-
-export async function httpSearchUsers(req, res) {
-  const token = req.token;
-  const { search: searchTerm } = req.query;
-  const page = parseInt(req.query.page, 10) || 1;
-  const limit = 10;
-
-  if (!token) {
-    return res.status(401).json({ error: "Authentication required" });
-  }
-
-  // Check if user has review permissions (already checked by middleware)
-  if (!req.hasReviewPermission) {
-    return res.status(403).json({
-      error: "You don't have permission to search users for this card.",
-    });
-  }
-
-  // Validate search term
-  if (typeof searchTerm !== "string" || searchTerm.trim().length < 2) {
-    return res.status(400).json({
-      error: "Search term must be at least 2 characters long",
-    });
-  }
-
-  try {
-    const result = await searchUsers(searchTerm, page, limit);
-    res.json(result);
-  } catch (error) {
-    console.log("Error searching users:", error);
-    return res.status(500).json({ error: "Failed to search users" });
-  }
 }

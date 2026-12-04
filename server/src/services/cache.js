@@ -6,7 +6,7 @@
  */
 
 import { redis } from "./redis.js";
-import { CACHE_CONFIG, CACHE_TYPES } from "../config/cache.config.js";
+import { CACHE_CONFIG } from "../config/cache.config.js";
 import crypto from "crypto";
 import zlib from "zlib";
 import { promisify } from "util";
