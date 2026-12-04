@@ -240,7 +240,18 @@ function questionsIn(content: ReadonlyMap<string, SetQuestions>, parts: readonly
       found.push({
         set,
         q,
-        view: { _id: q._id, setId: set._id, subtopic: set.subtopic, topic, question: q.question, answer: q.answer, wrongAnswers: q.wrongAnswers, flashcardId: q.flashcardId },
+        view: {
+          _id: q._id,
+          setId: set._id,
+          subtopic: set.subtopic,
+          topic,
+          question: q.question,
+          answer: q.answer,
+          wrongAnswers: q.wrongAnswers,
+          flashcardId: q.flashcardId,
+          difficulty: q.difficulty,
+          explanation: q.explanation,
+        },
       });
     }
   }
@@ -583,6 +594,8 @@ const penaltyView = ({ located: { view, q }, order, seconds }: Today["picks"][nu
   subtopic: view.subtopic,
   topic: view.topic,
   flashcardId: view.flashcardId,
+  difficulty: view.difficulty,
+  explanation: view.explanation,
   question: view.question,
   options: order.map((pick) => ({ pick, text: pick === "answer" ? q.answer : (q.wrongAnswers[pick] ?? "") })),
   seconds,

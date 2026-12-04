@@ -1,11 +1,13 @@
 // The subjects (PLAN 14.10): every subject a page at a time, one subject's study sets, a new study set, and a subject
 // put on your campus or taken off. The lists are public and change only when a set is made (or edited), so they're
-// kept five minutes after their last use, and a new set marks its subject and the lists out of date. Putting a subject
+// kept five minutes after their last use, and a new set marks its subject, the lists and its author's profile out of
+// date. Putting a subject
 // on your campus marks the campus and the report card (its count of subjects) out of date.
-import type { AddedSubject, NewStudySetBody, Subject, SubjectsPage } from "@retainlearn/core";
+import { subjectName } from "@retainlearn/core";
+import type { AddedSubject, NewStudySetBody, StudySetMade, Subject, SubjectsPage } from "@retainlearn/core";
 import { apiSlice } from "#api/apiSlice.js";
 
-export const subjectsApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Subjects", "Subject", "Campus", "ReportCard"] }).injectEndpoints({
+export const subjectsApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Subjects", "Subject", "Campus", "ReportCard", "Profile", "AuthoredSets"] }).injectEndpoints({
   endpoints: (build) => ({
     getSubjects: build.query<SubjectsPage, { search: string; page: number }>({
       query: ({ search, page }) => ({ url: "/subjects", params: search ? { search, page } : { page } }),
@@ -18,9 +20,9 @@ export const subjectsApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Subjects",
       providesTags: (subject, _error, name) => [{ type: "Subject", id: subject?.name ?? name }],
       keepUnusedDataFor: 300,
     }),
-    createStudySet: build.mutation<{ _id: string }, NewStudySetBody>({
-      query: (body) => ({ url: "/cards", method: "POST", body }),
-      invalidatesTags: (_set, error, body) => (error ? [] : ["Subjects", { type: "Subject", id: body.category }]),
+    createStudySet: build.mutation<StudySetMade, NewStudySetBody>({
+      query: (body) => ({ url: "/study-sets", method: "POST", body }),
+      invalidatesTags: (_set, error, body) => (error ? [] : ["Subjects", { type: "Subject", id: subjectName(body.category) }, "Profile", "AuthoredSets"]),
     }),
     addSubject: build.mutation<AddedSubject, { name: string; tz: string }>({
       query: ({ name, tz }) => ({ url: "/campus/subjects", method: "POST", params: { tz }, body: { name } }),

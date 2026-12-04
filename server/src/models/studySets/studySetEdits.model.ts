@@ -6,25 +6,25 @@
 //   to 3 times, so changes to different items never clash;
 // - history and the suggestion's status are written next, as paths do: production's MongoDB is standalone, with no
 //   transactions, and a change already made counts as done, so repeating one that stopped half way finishes it;
-// - the old /api/card cache (still read by the old editor) is cleared before the reply.
-// Every HTML field a change brings is sanitised here, before it's compared or stored, as the old editor did.
+// - the cached lists of sets (profiles' "Study sets", tagged "Card") are cleared before the reply.
+// Every HTML field a change brings is sanitised here, before it's compared or stored, as the old editor did. A new set
+// is made here too, with its first history entry.
 import { Types } from "mongoose";
 import { EDITING, HISTORY_PER_PAGE, applyChanges, changeNeeds, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
 import type { Change, Clash, HistoryEntryView, PersonShown, StudySetReportBody, SuggestionStatus, SuggestionView } from "@retainlearn/core";
 import Card from "#models/cards/cards.mongo.js";
-import { unlistCard } from "#models/cards/cards.model.js";
 import StudySetHistory from "#models/studySetHistory/studySetHistory.mongo.ts";
 import type { StudySetHistoryDoc } from "#models/studySetHistory/studySetHistory.mongo.ts";
 import StudySetReport from "#models/studySetReports/studySetReports.mongo.js";
 import StudySetSuggestion from "#models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import type { StudySetSuggestionDoc } from "#models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import Users from "#models/users/users.mongo.js";
-import { TRUST } from "#config/trust.config.js";
+import { TRUST, trustedFrom } from "#config/trust.config.js";
 import { cacheService } from "#services/cache.js";
 import { sanitizeHTML } from "#utils/dom.js";
 import { escapeRegex } from "#utils/textNormalization.js";
-import { EDITABLE_FIELDS, contentVersionOf, editableOf, storedOf } from "./studySets.model.ts";
-import type { StoredSet } from "./studySets.model.ts";
+import { EDITABLE_FIELDS, contentVersionOf, editableOf, insertStudySet, nameTaken, storedOf } from "./studySets.model.ts";
+import type { SetName, StoredSet } from "./studySets.model.ts";
 
 const oid = (id: string | Types.ObjectId) => new Types.ObjectId(String(id));
 const DAY = 864e5;
@@ -72,9 +72,6 @@ function sanitised(change: Change): Change {
 
 // ---------- writing ----------
 
-// The old /api/card cache's keys for a set, and the cached lists (its counts and titles show there).
-const cacheTags = (setId: string) => [`CardOverview:${setId}`, `CardFlashcards:${setId}`, `CardQuiz:${setId}`, `CardReviewQueue:${setId}`, "Card"];
-
 type Entry = { by: string; kind: "saved" | "accepted" | "undo"; suggestion?: { id: Types.ObjectId; by: Types.ObjectId }; undoes?: Types.ObjectId };
 export type Written =
   | { status: "saved"; version: number; applied: number; clashes: Clash[]; made: Change[]; entryId: Types.ObjectId | null }
@@ -93,16 +90,14 @@ async function write(setId: string, changes: readonly Change[], entry: Entry): P
     const made = results.flatMap((r) => (r.status === "applied" ? [r.change] : []));
     const clashes = results.filter((r): r is Clash => r.status === "clash");
     const renamed = set.category !== stored.category || set.topic !== stored["main-topic"] || set.subtopic !== stored["sub-topic"];
-    if (renamed && (await Card.exists({ _id: { $ne: stored._id }, category: set.category, "main-topic": set.topic, "sub-topic": set.subtopic }))) {
-      return { status: "problems", problems: [`${set.category} already has a set called ${set.topic}: ${set.subtopic}. Give this one another name.`] };
-    }
+    if (renamed && (await nameTaken(set, stored._id))) return { status: "problems", problems: [takenMessage(set)] };
     if (!made.length) return { status: "saved", version: contentVersionOf(stored), applied: 0, clashes, made, entryId: null };
     const at = new Date();
     const condition = { _id: stored._id, updatedAt: stored.updatedAt ?? { $exists: false } };
     const result = await Card.updateOne(condition, { $set: { ...storedOf(set, stored), contentAt: at, lastUpdatedBy: oid(entry.by) } });
     if (!result.matchedCount) continue; // something wrote the set meanwhile: again, from the set as it is now
     const history = await StudySetHistory.create({ setId: stored._id, at, by: oid(entry.by), kind: entry.kind, summary: summarizeChanges(made), changes: made, v: 2, ...(entry.suggestion ? { suggestion: entry.suggestion } : {}), ...(entry.undoes ? { undoes: entry.undoes } : {}) });
-    await cacheService.invalidateByTags(cacheTags(setId));
+    await cacheService.invalidateByTags(["Card"]);
     return { status: "saved", version: at.getTime(), applied: made.length, clashes, made, entryId: history._id };
   }
   return { status: "busy" };
@@ -110,6 +105,28 @@ async function write(setId: string, changes: readonly Change[], entry: Entry): P
 
 // An editor's save.
 export const saveChanges = (setId: string, by: string, changes: readonly Change[]): Promise<Written> => write(setId, changes.map(sanitised), { by, kind: "saved" });
+
+// ---------- a new set ----------
+
+export type Made = { status: "made"; _id: string } | { status: "cap"; perDay: number } | { status: "taken" };
+export const takenMessage = (name: SetName) => `${name.category} already has a set called ${name.topic}: ${name.subtopic}. Give this one another name.`;
+
+// A new, empty set (its editor opens next), with a "created" entry in its history. New accounts (P0-14) make fewer a
+// day, and theirs start unlisted until the account is trusted. A name already taken in that subject is refused.
+export async function createStudySet(by: string, name: SetName): Promise<Made> {
+  const author = oid(by);
+  const listAt = trustedFrom(author);
+  const isNew = listAt > new Date();
+  const perDay = isNew ? TRUST.SETS_PER_DAY_NEW_ACCOUNT : TRUST.SETS_PER_DAY;
+  const dayAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - DAY) / 1000)); // a set's _id holds when it was made
+  if ((await Card.countDocuments({ author, _id: { $gte: dayAgo } })) >= perDay) return { status: "cap", perDay };
+  if (await nameTaken(name)) return { status: "taken" };
+  const at = new Date();
+  const setId = await insertStudySet(name, author, at, isNew ? { listed: false, listAt } : null);
+  await StudySetHistory.create({ setId, at, by: author, kind: "created", summary: "Created the set", changes: [], v: 2 });
+  await cacheService.invalidateByTags(["Card"]);
+  return { status: "made", _id: String(setId) };
+}
 
 // ---------- suggestions ----------
 
@@ -132,6 +149,7 @@ function suggestionView(doc: SuggestionOut, viewer: string, people: Map<string, 
     status: doc.status as SuggestionStatus,
     changes: changes.map((c, i) => ({ _id: String(c._id), change: c.change, status: c.status, needs: (needs[i] ?? []).map((n) => String(changes[n]?._id)) })),
     legacy: legacy ? { summary: `Suggested with the old editor: ${legacy.changeType ?? "a change"} to ${legacy.field ?? "the set"}` } : null,
+    review: doc.reviewedAt ? { by: doc.reviewedBy ? (people.get(String(doc.reviewedBy)) ?? null) : null, at: new Date(doc.reviewedAt).toISOString(), note: doc.reviewNote ?? "" } : null,
   };
 }
 
@@ -140,7 +158,7 @@ function suggestionView(doc: SuggestionOut, viewer: string, people: Map<string, 
 export async function suggestionsFor(setId: string, viewer: string, editor: boolean): Promise<SuggestionView[]> {
   const filter = editor ? { setId: oid(setId), status: { $in: ["open", "legacy"] } } : { setId: oid(setId), by: oid(viewer) };
   const docs = await StudySetSuggestion.find(filter).sort({ sentAt: -1 }).limit(100).lean<SuggestionOut[]>();
-  const people = await peopleById(docs.map((d) => d.by));
+  const people = await peopleById(docs.flatMap((d) => [d.by, d.reviewedBy]));
   return docs.map((d) => suggestionView(d, viewer, people));
 }
 
@@ -258,14 +276,15 @@ export async function historyOf(setId: string, query: { before?: string | undefi
   };
 }
 
-export type Undone = Written | { status: "gone" } | { status: "done" } | { status: "old" };
+export type Undone = Written | { status: "gone" } | { status: "done" } | { status: "old" } | { status: "empty" };
 
 // A save undone: each of its changes' opposite, as a new save. "done" when it was undone already; "old" for an entry
-// from before the editing API (its changes can't be reversed).
+// from before the editing API (its changes can't be reversed); "empty" for one with no changes (a set's making).
 export async function undoEntry(setId: string, entryId: string, by: string): Promise<Undone> {
   const entry = await StudySetHistory.findOne({ _id: oid(entryId), setId: oid(setId) }).lean<StudySetHistoryDoc>();
   if (!entry) return { status: "gone" };
-  if (entry.v !== 2 || !entry.changes?.length) return { status: "old" };
+  if (entry.v !== 2) return { status: "old" };
+  if (!entry.changes?.length) return { status: "empty" };
   if (entry.undoneBy) return { status: "done" };
   const written = await write(setId, reverseChanges(entry.changes as Change[]), { by, kind: "undo", undoes: entry._id });
   if (written.status === "saved" && written.entryId) {
@@ -321,6 +340,13 @@ export async function reportSet(setId: string, by: string, body: { reason: Study
     if (error.code !== 11000) throw error; // the same report sent twice at once
   });
   const reports = await StudySetReport.countDocuments({ setId: oid(setId) });
-  if (reports >= TRUST.REPORTS_TO_UNLIST && (await unlistCard(setId))) await cacheService.invalidateByTags(["Card"]);
+  if (reports >= TRUST.REPORTS_TO_UNLIST && (await unlist(setId))) await cacheService.invalidateByTags(["Card"]);
   return "done";
+}
+
+// Takes a set out of the lists until it's listed by hand, a new account's set waiting to be listed by itself included:
+// it no longer will be. Whether anything changed.
+async function unlist(setId: string): Promise<boolean> {
+  const result = await Card.updateOne({ _id: oid(setId), $or: [{ listed: { $ne: false } }, { listAt: { $exists: true } }] }, { $set: { listed: false }, $unset: { listAt: 1 } });
+  return result.modifiedCount > 0;
 }

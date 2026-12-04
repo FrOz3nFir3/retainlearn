@@ -7,7 +7,7 @@ import type { RecallPoint } from "./recallPoints.ts";
 import { byPoints, planReview } from "./reviewPlan.ts";
 
 const when = { today: "2026-11-24", timeZone: "Asia/Kolkata" };
-const point = (key: string): RecallPoint => ({ key, kind: "label", label: key, cue: true, html: `<p>${key}</p>`, section: null, items: 1 });
+const point = (key: string): RecallPoint => ({ key, kind: "label", label: key, cue: true, html: `<p>${key}</p>`, section: null, items: 1, at: 0 });
 // Every answer has three recall points, a, b and c, so a round closes at 6 flashcards (18 points, past 16).
 const pointsOf = () => [point("a"), point("b"), point("c")];
 

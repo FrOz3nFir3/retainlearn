@@ -7,9 +7,9 @@
 //   were (the same _id), which can only be declined and go when they'd have expired. Empty on production (2026-12-01).
 // - The suggestions' indexes for the new reads: a set's open ones, the latest sent first; one open per person per set;
 //   yours lately, for the daily cap. The `setId + at` index from 0003 goes.
-// Copies only add what isn't there yet (by _id), so running it again changes nothing, and the second copy just before
-// the old editor goes (with the new one, PR 2) only adds what it wrote since. The old `logs` and `reviewQueue` stay in
-// the sets until you decide (D-15).
+// Copies only add what isn't there yet (by _id), so running it again changes nothing, and the second copy as the old
+// editor goes (0009, with the new one) only adds what it wrote since. The old `logs` and `reviewQueue` stay in the sets
+// until you decide (D-15).
 import { ensureIndex } from "./ensureIndex.js";
 
 export const id = "0008-editing";
@@ -52,7 +52,7 @@ export function suggestionFrom(setId, item, now = new Date()) {
 }
 
 // Adds the documents whose _id isn't in the collection yet; how many were (or, in a dry run, would be) added.
-async function copyIn(collection, docs, dryRun) {
+export async function copyIn(collection, docs, dryRun) {
   if (!docs.length) return 0;
   if (dryRun) return docs.length - (await collection.countDocuments({ _id: { $in: docs.map((d) => d._id) } }));
   const result = await collection.bulkWrite(
@@ -62,8 +62,8 @@ async function copyIn(collection, docs, dryRun) {
   return result.upsertedCount;
 }
 
-export async function up(db, ctx) {
-  const { dryRun, log } = ctx;
+// The content versions, and the history and suggestions copied out: this migration's, and 0009's second copy.
+export async function copyOut(db, { dryRun, log }) {
   const sets = db.collection("study_sets");
 
   const unversioned = { contentAt: { $exists: false } };
@@ -86,8 +86,14 @@ export async function up(db, ctx) {
     entries += await copyIn(history, list(set.logs).map((entry) => historyFrom(set._id, entry, now)), dryRun);
     items += await copyIn(suggestions, list(set.reviewQueue).map((item) => suggestionFrom(set._id, item, now)), dryRun);
   }
-  if (entries) log(`study_set_history: ${entries} entr${entries === 1 ? "y" : "ies"} ${dryRun ? "will be" : "were"} copied from the sets' logs`);
+  if (entries) log(`study_set_history: ${entries} entr${entries === 1 ? "y" : "ies"} ${dryRun ? "will be" : entries === 1 ? "was" : "were"} copied from the sets' logs`);
   if (items) log(`study_set_suggestions: ${items} suggestion(s) ${dryRun ? "will be" : "were"} copied from the sets' review queues, as legacy ones`);
+}
+
+export async function up(db, ctx) {
+  const { dryRun, log } = ctx;
+  await copyOut(db, ctx);
+  const suggestions = db.collection("study_set_suggestions");
 
   await ensureIndex(db, "study_set_suggestions", { setId: 1, status: 1, sentAt: -1 }, {}, ctx);
   await ensureIndex(db, "study_set_suggestions", { setId: 1, by: 1 }, { unique: true, partialFilterExpression: { status: "open" } }, ctx);

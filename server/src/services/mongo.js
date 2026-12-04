@@ -70,7 +70,7 @@ export const initMongoDB = async () => {
       err.message
     );
     // Fail fast: a server without its database only looks like it's running (every request fails instead).
-    // server.js and the cron job exit on this.
+    // server.js and the scripts exit on this.
     throw err;
   }
 };

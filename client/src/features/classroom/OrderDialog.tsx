@@ -56,7 +56,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
   const topic = (id: string) => shortTopic(textOf(byId.get(id)?.question ?? ""));
   // Where each round starts, in the order as it stands.
   const roundStarts = useMemo(() => {
-    const rounds = setRounds({ flashcards: set.flashcards, questions: set.questions }, ids, (f) => reviewLoad(recallPoints(f.answer).length));
+    const rounds = setRounds({ flashcards: set.flashcards, questions: set.questions }, ids, (f) => reviewLoad(recallPoints(f).length));
     return new Map(rounds.filter((r) => r.flashcards[0]).map((r) => [r.flashcards[0]!._id, r.n]));
   }, [set, ids]);
 

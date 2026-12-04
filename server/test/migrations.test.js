@@ -13,6 +13,7 @@ import { assertLocalRetainlearn } from "../scripts/local-only.js";
 import { migrationStatus, runAtStartup, runMigrations, shouldRunMigrations } from "../src/migrations/runner.js";
 import migrations from "../src/migrations/index.js";
 import * as editingMigration from "../src/migrations/0008-editing.js";
+import * as editingAgainMigration from "../src/migrations/0009-editing-again.js";
 import Users from "../src/models/users/users.mongo.js";
 import Cards from "../src/models/cards/cards.mongo.js";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
@@ -601,11 +602,62 @@ test("0008 gives each set its content version and copies its history and suggest
   await sets.updateOne({ _id: set }, { $push: { logs: { ...log, _id: new mongoose.Types.ObjectId(), summary: "Since" } } });
   const again = [];
   await editingMigration.up(db, { dryRun: false, log: (text) => again.push(text), fail: assert.fail });
-  assert.ok(again.includes("study_set_history: 1 entry were copied from the sets' logs"), again.join("\n"));
+  assert.ok(again.includes("study_set_history: 1 entry was copied from the sets' logs"), again.join("\n"));
   assert.equal(await db.collection("study_set_history").countDocuments(), 2);
   const quiet2 = [];
   await editingMigration.up(db, { dryRun: false, log: (text) => quiet2.push(text), fail: assert.fail });
   assert.ok(quiet2.every((line) => line.endsWith(": already there")), quiet2.join("\n"));
+});
+
+test("0009 copies what the old editor wrote since 0008, removes the legacy suggestions it decided since, and indexes a person's sets", async () => {
+  const sets = db.collection("study_sets");
+  const suggestions = db.collection("study_set_suggestions");
+  const oid = () => new mongoose.Types.ObjectId();
+  const [set, gone, lee] = [oid(), oid(), oid()];
+  const updatedAt = new Date("2026-11-20T10:00:00Z");
+  const item = () => ({ _id: oid(), changeType: "edit", field: "answer", oldValue: "a", newValue: "c", targetId: "x", submittedBy: lee, submittedAt: new Date(), expiresAt: new Date(Date.now() + 5 * 864e5) });
+  const [waiting, rejected, declined, ofGoneSet] = [item(), item(), item(), item()];
+  const named = (topic) => ({ "main-topic": topic, "sub-topic": "Basics", category: "Programming", review: [], quizzes: [], author: lee, updatedAt });
+  await sets.insertOne({ _id: set, ...named("JavaScript"), logs: [], reviewQueue: [waiting, rejected, declined] });
+  await sets.insertOne({ _id: gone, ...named("CSS"), reviewQueue: [ofGoneSet] });
+  await runMigrations(db, { list: migrations.slice(0, 8), log: quiet }); // up to 0008: all four copied, as legacy ones
+  assert.equal(await suggestions.countDocuments({ status: "legacy" }), 4);
+
+  // Since: the old editor rejected one (it left the queue) and saved (a history entry); a reviewer declined one with the
+  // new API (it's still in the old queue); a set was deleted.
+  const since = { _id: oid(), eventType: "updated", timestamp: new Date(), user: lee, summary: "Edited since 0008", changes: [] };
+  await sets.updateOne({ _id: set }, { $pull: { reviewQueue: { _id: rejected._id } }, $push: { logs: since } });
+  await suggestions.updateOne({ _id: declined._id }, { $set: { status: "declined" } });
+  await sets.deleteOne({ _id: gone });
+
+  const lines = [];
+  await runMigrations(db, { dryRun: true, log: (text) => lines.push(text), problem: assert.fail });
+  for (const line of [
+    "  study_set_history: 1 entry will be copied from the sets' logs",
+    "  study_set_suggestions: 2 legacy suggestion(s) decided in the old editor since 0008 will be removed",
+  ]) {
+    assert.ok(lines.includes(line), `${line}\nnot in:\n${lines.join("\n")}`);
+  }
+  assert.equal(await suggestions.countDocuments(), 4, "the dry run removed nothing");
+
+  await runMigrations(db, { log: quiet });
+  const left = await suggestions.find({}, { projection: { status: 1 } }).sort({ _id: 1 }).toArray();
+  assert.deepEqual(
+    left.map((s) => [String(s._id), s.status]),
+    [
+      [String(waiting._id), "legacy"],
+      [String(declined._id), "declined"],
+    ],
+    "the one still waiting stays, and so does the one decided with the new API",
+  );
+  assert.equal((await db.collection("study_set_history").findOne({ _id: since._id }))?.summary, "Edited since 0008");
+  assert.equal((await sets.findOne({ _id: set })).reviewQueue.length, 2, "the old queue stays");
+  const indexed = (await sets.indexes()).some((index) => JSON.stringify(index.key) === JSON.stringify({ author: 1, updatedAt: -1 }));
+  assert.ok(indexed, "a person's sets, the last changed first");
+
+  const again = [];
+  await editingAgainMigration.up(db, { dryRun: false, log: (text) => again.push(text), fail: assert.fail });
+  assert.ok(again.every((line) => line.endsWith(": already there")), again.join("\n"));
 });
 
 test("every numbered file in src/migrations is in the list, in order", async () => {

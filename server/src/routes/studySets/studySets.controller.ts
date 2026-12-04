@@ -1,10 +1,12 @@
-// Studying a set (PLAN 14.4, 14.10): its content, your progress in it, and saving your answers as a class goes.
+// Studying a set (PLAN 14.4, 14.10): its content, your progress in it, and saving your answers as a class goes. And
+// the sets someone made, for their profile.
 import type { Request, Response } from "express";
-import { ResetQuizQuery, SaveAnswers, SetParams, StudySetOrder, dayKey } from "@retainlearn/core";
+import { AUTHORED_PER_PAGE, AuthoredSetsQuery, ResetQuizQuery, SaveAnswers, SetParams, StudySetOrder, dayKey, z } from "@retainlearn/core";
 import type { SavedAnswers, When } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
 import { userIdOf } from "#middleware/routeHelpers.ts";
-import { studySetContent, studySetExists, studySetOutline } from "#models/studySets/studySets.model.ts";
+import { authoredSetsPage, studySetContent, studySetExists, studySetOutline } from "#models/studySets/studySets.model.ts";
+import { getPublicUserByUsername } from "#models/users/users.model.js";
 import { progressView, resetQuiz, saveAnswers, setOrder } from "#models/progress/progress.model.ts";
 import { logAnswers } from "#models/answers/answers.model.ts";
 import { countAnswers, dropRetryPeriods, finishPeriod } from "#models/activity/activity.model.ts";
@@ -15,8 +17,18 @@ export const setInput = { params: SetParams };
 export const answersInput = { params: SetParams, body: SaveAnswers };
 export const resetQuizInput = { params: SetParams, query: ResetQuizQuery };
 export const orderInput = { params: SetParams, body: StudySetOrder };
+export const authoredInput = { params: z.object({ username: z.string().min(1).max(100) }), query: AuthoredSetsQuery };
 
 const notFound = (res: Response) => res.status(404).json({ error: "There's no such study set" });
+
+// GET /api/users/:username/cards (the users' router): public, like the profile. Someone unknown has none.
+export async function getAuthoredSets(_req: Request, res: Response) {
+  const { params, query } = inputOf<typeof authoredInput>(res);
+  const user = await getPublicUserByUsername(params.username, false);
+  const skip = (query.page - 1) * AUTHORED_PER_PAGE;
+  const { cards, total } = user ? await authoredSetsPage(user._id, skip, AUTHORED_PER_PAGE) : { cards: [], total: 0 };
+  res.json({ cards, total, hasMore: skip + cards.length < total });
+}
 
 // GET /api/study-sets/:id: public, like the set's page.
 export async function getStudySet(req: Request, res: Response) {

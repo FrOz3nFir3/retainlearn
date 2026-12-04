@@ -12,8 +12,7 @@ import env from "../src/config/env.js";
 import { runMigrations } from "../src/migrations/runner.js";
 import Users from "../src/models/users/users.mongo.js";
 import Cards from "../src/models/cards/cards.mongo.js";
-import { getCardById, listedFilter } from "../src/models/cards/cards.model.js";
-import { subjectsPage } from "../src/models/studySets/studySets.model.ts";
+import { listedFilter, studySetContent, subjectsPage } from "../src/models/studySets/studySets.model.ts";
 import { userDetailsProjection } from "../src/utils/constants.js";
 
 const where = (uri) => (uri || "(no MONGO_URI set)").replace(/\/\/[^@/]*@/, "//").split("?")[0];
@@ -71,8 +70,8 @@ try {
   if (!sets && stillCards) {
     note(`they're still in \`cards\` here: 0002 renames it to \`${Cards.collection.name}\` when this version starts, so check again after the deploy`);
   }
-  const badLists = await Cards.countDocuments({ $or: [notArray("review"), notArray("quizzes"), notArray("reviewQueue")] });
-  check(badLists === 0, `every set has flashcard, question and review-queue lists (its page counts them): ${badLists} don't`);
+  const badLists = await Cards.countDocuments({ $or: [notArray("review"), notArray("quizzes")] });
+  check(badLists === 0, `every set has flashcard and question lists (its page counts them): ${badLists} don't`);
   const noCategory = await Cards.countDocuments({ category: { $not: { $type: "string" } } });
   check(noCategory === 0, `every set has a category: ${noCategory} don't`);
   const listed = await Cards.countDocuments(listedFilter());
@@ -86,7 +85,7 @@ try {
   const ids = await Cards.find({}, { _id: 1 }).limit(1000).lean();
   for (const { _id } of ids) {
     try {
-      const page = await getCardById(_id.toString());
+      const page = await studySetContent(_id.toString());
       if (!page) pagesBroken++;
       else if (page.listed === false) pagesUnlisted++;
     } catch {

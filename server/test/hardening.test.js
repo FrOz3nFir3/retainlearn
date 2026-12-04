@@ -32,8 +32,8 @@ test("a request body over 1 MB is refused", async () => {
 });
 
 const searchLogs = async (search) => {
-  const res = await t.api(`/api/card/${ids.js}/logs?page=1&search=${encodeURIComponent(search)}`);
-  return { status: res.status, logs: res.status === 200 ? (await res.json()).logs ?? [] : [] };
+  const res = await t.api(`/api/study-sets/${ids.js}/history?search=${encodeURIComponent(search)}`);
+  return { status: res.status, logs: res.status === 200 ? (await res.json()).entries : [] };
 };
 
 test("the history search finds words as typed", async () => {

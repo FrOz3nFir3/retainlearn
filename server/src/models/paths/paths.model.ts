@@ -11,7 +11,7 @@ import PathHistory from "#models/pathHistory/pathHistory.mongo.ts";
 import type { PathHistoryDoc } from "#models/pathHistory/pathHistory.mongo.ts";
 import PathReport from "#models/pathReports/pathReports.mongo.ts";
 import Users from "#models/users/users.mongo.js";
-import { isListed, listedFilter } from "#models/cards/cards.model.js";
+import { isListed, listedFilter } from "#models/studySets/studySets.model.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { TRUST } from "#config/trust.config.js";
 
