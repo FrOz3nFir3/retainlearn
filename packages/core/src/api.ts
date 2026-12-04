@@ -230,7 +230,7 @@ export type StudySetSuggestBody = z.input<typeof StudySetSuggest>;
 // GET /api/study-sets/:id/suggestions: the open suggestions, the latest sent first: every one for the set's reviewers
 // (with who sent it), only your own for anyone else. Each change with its status and the changes it needs accepted
 // with it (by _id). legacy: one sent with the old editor before the editing API, as it was: it can only be declined,
-// and it lapses after 15 days like the rest.
+// and it lapses after 15 days like the rest. review: a decided one's reviewer, when, and their note to whoever sent it.
 export type SuggestionStatus = "open" | "legacy" | "accepted" | "partly" | "declined";
 export type SuggestedChange = { _id: string; change: Change; status: "open" | "accepted" | "declined" | "clashed"; needs: string[] };
 export type SuggestionView = {
@@ -245,8 +245,12 @@ export type SuggestionView = {
   status: SuggestionStatus;
   changes: SuggestedChange[];
   legacy: { summary: string } | null;
+  review: { by: PersonShown | null; at: string; note: string } | null;
 };
 export type StudySetSuggestions = { suggestions: SuggestionView[] };
+// What sending one answers: the suggestion as it's kept, and the changes that clash with the set as it is now (kept in
+// it, for its reviewers to see).
+export type SuggestionSent = { suggestion: SuggestionView; clashes: Clash[] };
 
 // POST /api/study-sets/:id/suggestions/:suggestionId/review: a reviewer's decision, change by change: the changes to
 // accept (by _id; the rest are declined) and a note for whoever sent it. The accepted are applied as one save, credited

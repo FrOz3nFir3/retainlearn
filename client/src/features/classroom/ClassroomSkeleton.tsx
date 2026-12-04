@@ -53,7 +53,7 @@ export function ClassroomSkeleton() {
   const desk: [IconName, string][] = [
     ["review", "Flashcards"],
     ["quiz", "Quiz questions"],
-    ...(signedIn ? [["inbox", "Review queue"] as [IconName, string]] : []),
+    ...(signedIn ? [["inbox", "Suggestions"] as [IconName, string]] : []),
     ["users", "Reviewers"],
     ["clock", "History"],
   ];

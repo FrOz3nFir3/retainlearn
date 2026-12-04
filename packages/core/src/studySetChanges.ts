@@ -11,14 +11,15 @@ import { ObjectIdHex, SubjectName, tidySpaces, z } from "./schemas.ts";
 export const STUDY_SET_TOPIC_MAX = 60;
 export const STUDY_SET_SUBTOPIC_MAX = 120;
 // The limits of one save or suggestion (and the server's 1 MB body limit): how many changes, how many wrong answers a
-// question offers, how much HTML one field holds, how many recall points a flashcard's overrides name, and the
-// suggestions' own: a note, how many a person sends a day, and how long a waiting one lasts.
+// question offers, how much HTML one field holds, how many recall points a flashcard's overrides name (and their keys:
+// the keys progress keeps, up to 120 characters before a number, "#2", or a bullet's, "›3"; a part's up to 140), and
+// the suggestions' own: a note, how many a person sends a day, and how long a waiting one lasts.
 export const EDITING = {
   changes: 200,
   wrongAnswers: { min: 1, max: 7 },
   html: 50_000,
   recallPoints: 60,
-  recallKey: 120,
+  recallKey: 160,
   recallLabel: 200,
   items: 1_000,
   note: 500,

@@ -18,6 +18,7 @@ import type {
   StudySetSaved,
   StudySetSuggestions,
   SuggestionReviewed,
+  SuggestionSent,
 } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids, PASSWORD } from "./fixtures.js";
@@ -180,6 +181,7 @@ test("a reviewer accepts part of a suggestion: live as one entry crediting both,
   assert.deepEqual([entry?.kind, entry?.by?.username, entry?.suggestion?.by?.username], ["accepted", "ada_author", "lee_learner"]);
   const mine = (await read<StudySetSuggestions>(await send("GET", `/api/study-sets/${js}/suggestions`, lee))).suggestions.find((s) => s._id === sent.suggestion._id);
   assert.deepEqual(mine?.changes.map((c) => c.status), ["accepted", "accepted", "declined"], "whoever sent it sees what became of each change");
+  assert.deepEqual([mine?.review?.by?.username, mine?.review?.note], ["ada_author", "Thanks: the answer stays as it is."], "and who decided, with their note");
   assert.equal((await send("POST", path, ada, { accept: [] })).status, 409, "decided already");
   void editCard;
 });
@@ -306,4 +308,23 @@ test("an editor of another set has no rights on this one, whatever the request n
   assert.equal(made?.kind, "created");
   const undo = await send("POST", `/api/study-sets/${leeSet}/history/${made?._id}/undo`, lee);
   assert.deepEqual([undo.status, await undo.json()], [409, { error: "There's nothing to undo in this entry." }]);
+});
+
+test("a flashcard's recall overrides keep their keys as the answer names its parts: dots, a leading $ or +, up to 160 characters", async () => {
+  const keys = ["1. The Creation Phase›Scope", "$state in Svelte›(text)", "+main›code const x = 1; x.y…", `main›${"x".repeat(150)}#2`];
+  const recall = { mode: "auto" as const, points: Object.fromEntries(keys.map((key, i) => [key, i % 2 ? { hidden: true as const } : { label: `Prompt ${i}`, split: true as const }])) };
+  const id = newId();
+  await save(ada, [{ kind: "addFlashcard", id, flashcard: { ...newCard("Where do the keys go"), recall } }]);
+  assert.deepEqual((await contentOf()).flashcards.find((f) => f._id === id)?.recall, recall);
+  const [entry] = (await read<StudySetHistoryPage>(await send("GET", `/api/study-sets/${js}/history`, null))).entries;
+  assert.deepEqual((entry?.changes[0] as Extract<Change, { kind: "addFlashcard" }>).flashcard.recall, recall, "kept in history too");
+
+  const whole = { mode: "whole" as const, points: recall.points };
+  const { version } = await contentOf();
+  const sent = await read<SuggestionSent>(await send("PUT", `/api/study-sets/${js}/suggestions/mine`, lee, { version, changes: [{ kind: "editFlashcard", id, before: { recall }, after: { recall: whole } }] }));
+  assert.deepEqual(sent.suggestion.changes[0]?.change, { kind: "editFlashcard", id, before: { recall }, after: { recall: whole } }, "and in a suggestion");
+  await read(await send("DELETE", `/api/study-sets/${js}/suggestions/mine`, lee));
+
+  const tooLong = { mode: "auto", points: { [`main›${"x".repeat(160)}`]: { hidden: true } } };
+  assert.equal((await send("POST", `/api/study-sets/${js}/changes`, ada, { version, changes: [{ kind: "editFlashcard", id, before: { recall }, after: { recall: tooLong } }] })).status, 400);
 });

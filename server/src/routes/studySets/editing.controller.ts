@@ -18,7 +18,7 @@ import {
   SuggestionParams,
   SuggestionReview,
 } from "@retainlearn/core";
-import type { ReviewerSearchResult, StudySetHistoryPage, StudySetMade, StudySetReviewers, StudySetSaved, StudySetSuggestions, SuggestionReviewed } from "@retainlearn/core";
+import type { ReviewerSearchResult, StudySetHistoryPage, StudySetMade, StudySetReviewers, StudySetSaved, StudySetSuggestions, SuggestionReviewed, SuggestionSent } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
 import { userIdOf } from "#middleware/routeHelpers.ts";
 import { searchUsers } from "#models/users/users.model.js";
@@ -101,7 +101,7 @@ export async function putMySuggestion(req: Request, res: Response) {
   if (sent.status === "editor") return void res.status(409).json({ error: "You review this set: save your changes instead." });
   if (sent.status === "cap") return void res.status(429).json({ error: "You've sent a lot of suggestions today. Send more tomorrow." });
   if (sent.status === "problems") return void res.status(400).json({ error: sent.problems[0], problems: sent.problems });
-  res.json({ suggestion: sent.suggestion, clashes: sent.clashes });
+  res.json({ suggestion: sent.suggestion, clashes: sent.clashes } satisfies SuggestionSent);
 }
 
 // DELETE /:id/suggestions/mine: withdrawn.

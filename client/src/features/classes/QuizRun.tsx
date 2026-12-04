@@ -260,7 +260,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   if (result || finishing) {
     // The set's rounds as they stand now, for the round's panel and what's next.
     const after = { setId: set._id, order: progress?.order ?? null, flashcards: progress?.flashcards ?? {}, questions: mine, quiz: progress?.quiz ?? { started: 0, finished: 0 }, classInProgress: null, lastAt: null };
-    const rounds = setRounds(set, progress?.order, (f) => reviewLoad(recallPoints(f.answer).length));
+    const rounds = setRounds(set, progress?.order, (f) => reviewLoad(recallPoints(f).length));
     const states = rounds.map((r) => roundState(r, after, when));
     const here = plan.round ? states[rounds.findIndex((r) => r.n === plan.round)] : undefined;
     const quizOnly = view === "quiz" || !set.flashcards.length;

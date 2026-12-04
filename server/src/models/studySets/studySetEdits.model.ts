@@ -149,6 +149,7 @@ function suggestionView(doc: SuggestionOut, viewer: string, people: Map<string, 
     status: doc.status as SuggestionStatus,
     changes: changes.map((c, i) => ({ _id: String(c._id), change: c.change, status: c.status, needs: (needs[i] ?? []).map((n) => String(changes[n]?._id)) })),
     legacy: legacy ? { summary: `Suggested with the old editor: ${legacy.changeType ?? "a change"} to ${legacy.field ?? "the set"}` } : null,
+    review: doc.reviewedAt ? { by: doc.reviewedBy ? (people.get(String(doc.reviewedBy)) ?? null) : null, at: new Date(doc.reviewedAt).toISOString(), note: doc.reviewNote ?? "" } : null,
   };
 }
 
@@ -157,7 +158,7 @@ function suggestionView(doc: SuggestionOut, viewer: string, people: Map<string, 
 export async function suggestionsFor(setId: string, viewer: string, editor: boolean): Promise<SuggestionView[]> {
   const filter = editor ? { setId: oid(setId), status: { $in: ["open", "legacy"] } } : { setId: oid(setId), by: oid(viewer) };
   const docs = await StudySetSuggestion.find(filter).sort({ sentAt: -1 }).limit(100).lean<SuggestionOut[]>();
-  const people = await peopleById(docs.map((d) => d.by));
+  const people = await peopleById(docs.flatMap((d) => [d.by, d.reviewedBy]));
   return docs.map((d) => suggestionView(d, viewer, people));
 }
 

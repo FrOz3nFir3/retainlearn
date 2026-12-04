@@ -3,18 +3,40 @@
 // the browser's DOM, and lives here rather than in packages/core. The answer is parsed into a document that's never
 // shown, so nothing in it runs; a point's html is shown later through RichText, which sanitizes it.
 // Each point has a key (its part and label), kept in your progress with what you marked, so the same point lines up
-// across reviews. The keys match the prototype's, so the editor's later overrides ("rename this prompt", "split this
-// list") can be added on top without changing them.
+// across reviews. The keys match the prototype's. A flashcard's editors can change what was worked out (its recall,
+// core's RecallOverrides): review it as one card, or per point, by key, rename a prompt, stop asking a point, split a
+// list into a point per bullet, or make a part no point asks a point (withOverrides).
+import type { RecallOverrides } from "@retainlearn/core";
 
 export type RecallPoint = {
   key: string;
-  kind: "opening" | "section" | "list" | "item" | "label";
+  kind: "opening" | "section" | "list" | "item" | "label" | "added";
   label: string; // the prompt you recall from
   cue: boolean; // false: the label is only the point's first words, with nothing to prompt it
   html: string; // what to recall, as user HTML
   section: string | null; // the titled part it's in
   items: number;
+  at: number; // where it starts: its block (AnswerBlock.at), and a list's bullets in hundredths
+  parts?: { html: string; text: string }[]; // a list's bullets, which its editors can split into points
+  detected?: string; // the prompt worked out, when its editors wrote another
 };
+
+// The answer's parts, in order, each with the role it plays: a title starts a part of the answer; a point is asked
+// (in part, or whole); a prompt is the sentence that introduces a list; context (before a list) and notes (after one,
+// and code) aren't asked, and each has a key that makes it a point (add), and the term it defines (suggest).
+export type AnswerBlock = {
+  kind: "code" | "list" | "title" | "text";
+  text: string;
+  html: string;
+  at: number;
+  section: string | null;
+  role: "title" | "point" | "prompt" | "context" | "note";
+  key: string | null;
+  suggest: string | null;
+  lang: string | null; // code's language
+};
+export type AnswerAnalysis = { points: RecallPoint[]; blocks: AnswerBlock[] };
+type Recallable = { answer: string; recall?: RecallOverrides | null };
 
 // Fewer points than this, and a flashcard is reviewed whole (packages/core, reviewLoad).
 export { MIN_POINTS } from "@retainlearn/core";
@@ -111,6 +133,7 @@ type Block = {
   at: number;
   section?: string | null;
   role?: "title" | "point" | "prompt" | "context" | "note";
+  lang?: string | null;
 };
 
 // The answer's recall points, in reading order. Each is a prompt you can recall from:
@@ -121,19 +144,69 @@ type Block = {
 // - section: a titled part with no list, prompted by its title;
 // - opening: what the answer starts with, before any title or list, prompted by the term it defines, or "The short
 //   answer".
-// Text after a list, and code, explain or show more than they state, so no point asks them.
-export function recallPoints(answerHtml: string | null | undefined): RecallPoint[] {
+// Text after a list, and code, explain or show more than they state, so no point asks them, unless an editor makes
+// them points. A flashcard reviewed as one card (recall "whole") has none.
+export function recallPoints(flashcard: Recallable): RecallPoint[] {
+  return flashcard.recall?.mode === "whole" ? [] : withOverrides(analyzeAnswer(flashcard.answer), flashcard.recall);
+}
+
+// The answer's points as worked out, and its parts (blocks), for the editor's map of them. Kept for the last answers
+// read, since the classroom asks for every flashcard's points on each look.
+export function analyzeAnswer(answerHtml: string | null | undefined): AnswerAnalysis {
   const html = answerHtml ?? "";
   const hit = cache.get(html);
   if (hit) return hit;
-  const points = parser ? analyze(parser.parseFromString(html, "text/html")) : [];
+  const analysis = parser ? analyze(parser.parseFromString(html, "text/html")) : { points: [], blocks: [] };
   if (cache.size > 500) cache.clear();
-  cache.set(html, points);
-  return points;
+  cache.set(html, analysis);
+  return analysis;
 }
-const cache = new Map<string, RecallPoint[]>();
+const cache = new Map<string, AnswerAnalysis>();
 
-function analyze(doc: Document): RecallPoint[] {
+// The points a review asks: those worked out, with its editors' changes on top (none: the same list). label renames a
+// point's prompt; hidden leaves it out; split makes a list a point per bullet ("<key>›1", "›2"…), each needing a
+// prompt; add makes a part no point asks a point, prompted by its label (or the term it defines). A change whose point
+// or part is gone (the answer changed since) is ignored: orphanedOverrides lists them, for the editor to say so.
+export function withOverrides(analysis: AnswerAnalysis, recall: RecallOverrides | null | undefined): RecallPoint[] {
+  const o = recall?.points ?? {};
+  if (!Object.keys(o).length) return analysis.points;
+  const label = (key: string) => o[key]?.label?.trim() || null;
+  const out: RecallPoint[] = [];
+  for (const p of analysis.points) {
+    if (o[p.key]?.hidden) continue;
+    if (p.parts && o[p.key]?.split) {
+      p.parts.forEach((part, i) => {
+        const key = `${p.key}›${i + 1}`;
+        const named = label(key);
+        if (!o[key]?.hidden) out.push({ key, kind: "item", section: p.section, label: named ?? firstWords(part.text), cue: !!named, html: part.html, items: 1, at: p.at + i / 10_000 });
+      });
+    } else {
+      const named = label(p.key);
+      out.push(named ? { ...p, label: named, detected: p.label, cue: true } : p);
+    }
+  }
+  for (const b of analysis.blocks) {
+    if (!b.key || !o[b.key]?.add || o[b.key]?.hidden) continue;
+    const named = label(b.key) ?? b.suggest;
+    out.push({ key: b.key, kind: "added", section: b.section, label: named ?? firstWords(b.text), cue: !!named, html: b.html, items: 1, at: b.at });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+
+// Every key a change can name: the points, a list's bullets, and the parts no point asks.
+export function knownKeys(analysis: AnswerAnalysis): Set<string> {
+  const keys = new Set(analysis.points.map((p) => p.key));
+  for (const p of analysis.points) p.parts?.forEach((_, i) => keys.add(`${p.key}›${i + 1}`));
+  for (const b of analysis.blocks) if (b.key) keys.add(b.key);
+  return keys;
+}
+// The changes whose point or part the answer no longer has.
+export const orphanedOverrides = (analysis: AnswerAnalysis, recall: RecallOverrides | null | undefined): string[] => {
+  const keys = knownKeys(analysis);
+  return Object.keys(recall?.points ?? {}).filter((key) => !keys.has(key));
+};
+
+function analyze(doc: Document): AnswerAnalysis {
   const els: Element[] = [];
   const collect = (root: Element) => {
     for (const el of root.children) {
@@ -146,7 +219,10 @@ function analyze(doc: Document): RecallPoint[] {
 
   const blocks: Block[] = [];
   for (const el of els) {
-    if (isCode(el)) blocks.push({ kind: "code", html: el.outerHTML, text: clean(el.querySelector("pre")?.textContent ?? el.textContent ?? ""), at: 0 });
+    if (isCode(el)) {
+      const lang = el.getAttribute("data-language") ?? el.querySelector("pre")?.getAttribute("data-language") ?? null;
+      blocks.push({ kind: "code", html: el.outerHTML, text: clean(el.querySelector("pre")?.textContent ?? el.textContent ?? ""), at: 0, lang });
+    }
     else if (el.tagName === "UL" || el.tagName === "OL") blocks.push({ kind: "list", el, html: el.outerHTML, text: clean(el.textContent ?? ""), at: 0 });
     else {
       const text = clean(el.textContent ?? "");
@@ -164,12 +240,12 @@ function analyze(doc: Document): RecallPoint[] {
     b.at = i;
   });
 
-  const points: (RecallPoint & { at: number })[] = [];
+  const points: RecallPoint[] = [];
   let section: string | null = null;
   let opening = true; // nothing but text so far
   let listed = false; // this part has a list, so text after it is a note
   let prose: Block[] = []; // text and code since the last title or list
-  const add = (point: Omit<RecallPoint, "key" | "section" | "cue" | "items"> & Partial<Pick<RecallPoint, "cue" | "items">> & { at: number }, key?: string) => {
+  const add = (point: Omit<RecallPoint, "key" | "section" | "cue" | "items"> & Partial<Pick<RecallPoint, "cue" | "items">>, key?: string) => {
     const base = key ?? `${section ?? "main"}›${point.label}`.slice(0, 120);
     const seen = points.filter((p) => p.key === base || p.key.startsWith(`${base}#`)).length;
     points.push({ section, cue: true, items: 1, ...point, key: seen ? `${base}#${seen + 1}` : base });
@@ -227,7 +303,8 @@ function analyze(doc: Document): RecallPoint[] {
       if (!plain.length) return;
       if (introText) {
         const cue = introCue(introText);
-        add({ kind: "list", label: plain.length > 1 ? `${cue} (${plain.length} items)` : cue, html: `<${tag}>${plain.map((li) => li.outerHTML).join("")}</${tag}>`, items: plain.length, at: b.at + n++ / 100 });
+        const parts = plain.map((li) => ({ html: li.innerHTML, text: clean(li.textContent ?? "") }));
+        add({ kind: "list", label: plain.length > 1 ? `${cue} (${plain.length} items)` : cue, html: `<${tag}>${plain.map((li) => li.outerHTML).join("")}</${tag}>`, items: plain.length, parts, at: b.at + n++ / 100 });
         prompted = true;
       } else plain.forEach((li) => add({ kind: "item", label: firstWords(li.textContent ?? ""), cue: false, html: li.innerHTML, at: b.at + n++ / 100 }));
       plain = [];
@@ -244,5 +321,20 @@ function analyze(doc: Document): RecallPoint[] {
     if (intro) intro.role = prompted ? "prompt" : "context";
   }
   flush(false);
-  return points.sort((a, b) => a.at - b.at).map(({ at: _at, ...point }) => point);
+
+  // The parts no point asks can be made points by editors: each gets a key from its part and first words.
+  const seen = new Map<string, number>();
+  const parts: AnswerBlock[] = blocks.map((b) => {
+    const role = b.role ?? "note";
+    let key: string | null = null;
+    if (role === "context" || role === "note") {
+      const base = `+${b.section ?? "main"}›${b.kind === "code" ? "code " : ""}${firstWords(b.text, 8)}`.slice(0, 140);
+      const n = (seen.get(base) ?? 0) + 1;
+      seen.set(base, n);
+      key = n > 1 ? `${base}#${n}` : base;
+    }
+    const suggest = key && b.kind === "text" ? boldTerm(b.el) : null;
+    return { kind: b.kind, text: b.text, html: b.html, at: b.at, section: b.section ?? null, role, key, suggest, lang: b.lang ?? null };
+  });
+  return { points: points.sort((a, b) => a.at - b.at), blocks: parts };
 }

@@ -104,7 +104,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, start, re
     const quizIds = set.questions.filter((q) => q.flashcardId && plan.flashcards.some((c) => c._id === q.flashcardId)).map((q) => q._id);
     // The set's rounds as they stand now, for the round's panel and what's next.
     const after = { setId: set._id, order: progress?.order ?? null, flashcards: mine, questions: progress?.questions ?? {}, quiz: progress?.quiz ?? { started: 0, finished: 0 }, classInProgress: null, lastAt: null };
-    const rounds = setRounds(set, progress?.order, (f) => reviewLoad(recallPoints(f.answer).length));
+    const rounds = setRounds(set, progress?.order, (f) => reviewLoad(recallPoints(f).length));
     const states = rounds.map((r) => roundState(r, after, when));
     const at = plan.round ? rounds.findIndex((r) => r.n === plan.round) : -1;
     const round = rounds[at];
