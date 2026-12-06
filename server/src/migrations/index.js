@@ -8,5 +8,6 @@ import * as paths from "./0006-paths.js";
 import * as stadium from "./0007-stadium.js";
 import * as editing from "./0008-editing.js";
 import * as editingAgain from "./0009-editing-again.js";
+import * as fieldNames from "./0010-field-names.js";
 
-export default [indexes, studySetNames, newCollections, copyProgress, copyProgressAgain, paths, stadium, editing, editingAgain];
+export default [indexes, studySetNames, newCollections, copyProgress, copyProgressAgain, paths, stadium, editing, editingAgain, fieldNames];

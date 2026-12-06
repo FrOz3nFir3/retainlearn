@@ -3,7 +3,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import type { AddedSubject, Campus, StudySetHistoryPage, StudySetMade, Subject, SubjectsPage } from "@retainlearn/core";
+import type { AddedSubject, Campus, StudySetContent, StudySetHistoryPage, StudySetMade, Subject, SubjectsPage } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
 import Cards from "../src/models/cards/cards.mongo.js";
@@ -21,10 +21,10 @@ before(async () => {
   // its counts leave out, and one in a subject of its own, which isn't listed at all.
   await Cards.collection.updateOne({ _id: ids.js }, { $set: { updatedAt: new Date("2026-02-01") } });
   await Cards.collection.updateOne({ _id: ids.bio }, { $set: { updatedAt: new Date("2026-03-01") } });
-  const unlisted = { author: ids.author, review: [{ _id: new mongoose.Types.ObjectId(), question: "q", answer: "a" }], quizzes: [], listed: false, listAt: new Date("2099-01-01") };
+  const unlisted = { author: ids.author, flashcards: [{ _id: new mongoose.Types.ObjectId(), question: "q", answer: "a" }], questions: [], listed: false, listAt: new Date("2099-01-01") };
   await Cards.collection.insertMany([
-    { ...unlisted, "main-topic": "Genes", "sub-topic": "Not yet", category: "Biology", updatedAt: new Date("2026-04-01") },
-    { ...unlisted, "main-topic": "Spam", "sub-topic": "Not yet", category: "Secret Stuff", updatedAt: new Date("2026-04-01") },
+    { ...unlisted, topic: "Genes", subtopic: "Not yet", category: "Biology", updatedAt: new Date("2026-04-01") },
+    { ...unlisted, topic: "Spam", subtopic: "Not yet", category: "Secret Stuff", updatedAt: new Date("2026-04-01") },
   ]);
 });
 after(async () => {
@@ -131,6 +131,27 @@ test("a new study set's names are checked and tidied, one set to a name in a sub
   assert.deepEqual([profile.cards[0]?._id, profile.cards[0]?.["main-topic"], profile.cards[0]?.reviewLength, profile.total, profile.hasMore], [_id, "Verbs", 0, total, total > 9], "the last changed first, on their profile");
   assert.equal((await t.api("/api/users/ada_author/cards?page=0")).status, 400);
   assert.deepEqual(await json("/api/users/nobody_here/cards?page=1"), { cards: [], total: 0, hasMore: false });
+});
+
+// The name's unique index (migration 0010): the check before each write can't see a set made or renamed meanwhile.
+test("one set to a name, even when sets are made or renamed to it at the same moment: one gets it, the others are told it's taken", async () => {
+  const ada = await t.signIn("ada_author");
+  const make = (topic: string) => t.api("/api/study-sets", { method: "POST", headers: ada, body: JSON.stringify({ topic, subtopic: "Plurals", category: "Spanish" }) });
+  const statuses = (responses: Response[]) => responses.map((res) => res.status).sort((a, b) => a - b);
+  assert.deepEqual(statuses(await Promise.all([make("Nouns"), make("Nouns"), make("Nouns")])), [201, 409, 409]);
+  assert.equal(await Cards.countDocuments({ category: "Spanish", topic: "Nouns", subtopic: "Plurals" }), 1);
+
+  const [a, b] = await Promise.all(["Articles", "Pronouns"].map(async (topic) => ((await (await make(topic)).json()) as StudySetMade)._id));
+  const rename = async (setId: string, from: string) => {
+    const { version } = await json<StudySetContent>(`/api/study-sets/${setId}`);
+    const changes = [{ kind: "editDetails", before: { topic: from }, after: { topic: "Adjectives" } }];
+    return t.api(`/api/study-sets/${setId}/changes`, { method: "POST", headers: ada, body: JSON.stringify({ version, changes }) });
+  };
+  const renamed = await Promise.all([rename(a ?? "", "Articles"), rename(b ?? "", "Pronouns")]);
+  assert.deepEqual(statuses(renamed), [200, 400]);
+  const refused = (await renamed.find((res) => res.status === 400)?.json()) as { error: string } | undefined;
+  assert.equal(refused?.error, "Spanish already has a set called Adjectives: Plurals. Give this one another name.");
+  assert.equal(await Cards.countDocuments({ category: "Spanish", topic: "Adjectives" }), 1);
 });
 
 test("each subject on the campus says how many listed sets it has: the size of its building in 3D", async () => {

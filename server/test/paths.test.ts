@@ -22,13 +22,13 @@ const bigFlashcards = Array.from({ length: 12 }, () => new ObjectId());
 const bigQuestions = Array.from({ length: 12 }, () => new ObjectId());
 const setOf = (_id: InstanceType<typeof ObjectId>, title: string, more: object = {}) => ({
   _id,
-  "main-topic": "JavaScript",
-  "sub-topic": title,
+  topic: "JavaScript",
+  subtopic: title,
   category: "Programming",
   author: ids.author,
   reviewers: [ids.author],
-  review: bigFlashcards.map((f) => ({ _id: f, question: "<p>Q</p>", answer: "<p>A</p>" })),
-  quizzes: bigQuestions.map((q, i) => ({ _id: q, quizQuestion: "<p>Q?</p>", quizAnswer: "Yes", options: [{ value: "No" }], flashcardId: bigFlashcards[i] })),
+  flashcards: bigFlashcards.map((f) => ({ _id: f, question: "<p>Q</p>", answer: "<p>A</p>" })),
+  questions: bigQuestions.map((q, i) => ({ _id: q, question: "<p>Q?</p>", answer: "Yes", wrongAnswers: ["No"], flashcardId: bigFlashcards[i] })),
   ...more,
 });
 
@@ -41,7 +41,7 @@ let jsQuestion: string;
 before(async () => {
   t = await startApi();
   await Cards.collection.insertMany([setOf(big, "Closures and more"), setOf(hidden, "Not listed yet", { listed: false, listAt: new Date("2099-01-01") })]);
-  jsQuestion = String((await Cards.collection.findOne({ _id: ids.js }))?.quizzes[0]._id);
+  jsQuestion = String((await Cards.collection.findOne({ _id: ids.js }))?.questions[0]._id);
   await Users.create([
     { name: "Nina New", username: "nina_new", email: "nina@example.test", password: PASSWORD },
     { name: "Omar Other", username: "omar_other", email: "omar@example.test", password: PASSWORD },

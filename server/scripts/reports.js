@@ -31,9 +31,10 @@ try {
 
   if (reported.length === 0) console.log("No reported sets.");
   for (const entry of reported) {
-    const card = await Card.findById(entry._id, { "main-topic": 1, "sub-topic": 1, category: 1, listed: 1, listAt: 1 }).lean();
+    // Under either name (migration 0010; studySets.model.ts, "The old names").
+    const card = await Card.findById(entry._id, { topic: 1, subtopic: 1, "main-topic": 1, "sub-topic": 1, category: 1, listed: 1, listAt: 1 }).lean();
     const reporters = await Users.find({ _id: { $in: entry.reporters } }, { _id: 0, username: 1 }).lean();
-    const title = card ? `${card.category} / ${card["main-topic"]} / ${card["sub-topic"]}` : "(set deleted)";
+    const title = card ? `${card.category} / ${card["main-topic"] ?? card.topic} / ${card["sub-topic"] ?? card.subtopic}` : "(set deleted)";
     const listed = !card ? "" : card.listed === false ? (card.listAt ? `unlisted until ${card.listAt.toISOString().slice(0, 10)}` : "unlisted") : "listed";
     console.log(`\n${entry._id}  ${title}  [${listed}]`);
     console.log(`  ${entry.reports} report(s), last ${entry.last.toISOString().slice(0, 16).replace("T", " ")}: ${entry.reasons.join(", ")}`);

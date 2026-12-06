@@ -70,8 +70,15 @@ try {
   if (!sets && stillCards) {
     note(`they're still in \`cards\` here: 0002 renames it to \`${Cards.collection.name}\` when this version starts, so check again after the deploy`);
   }
-  const badLists = await Cards.countDocuments({ $or: [notArray("review"), notArray("quizzes")] });
+  // Under either name: 0010 gives the fields their new names when this version starts, and the code reads both.
+  const noList = (fresh, old) => ({ $and: [notArray(fresh), notArray(old)] });
+  const badLists = await Cards.countDocuments({ $or: [noList("flashcards", "review"), noList("questions", "quizzes")] });
   check(badLists === 0, `every set has flashcard and question lists (its page counts them): ${badLists} don't`);
+  const oldNames = await Cards.countDocuments({ $or: ["main-topic", "sub-topic", "review", "quizzes"].map((name) => ({ [name]: { $exists: true } })) });
+  const renamedHere = (await mongoose.connection.db.collection("migrations").countDocuments({ _id: "0010-field-names" })) > 0;
+  if (!renamedHere && oldNames) note(`${oldNames} have the old field names (main-topic, review, quizzes…): 0010 renames them when this version starts`);
+  else if (oldNames) note(`${oldNames} still have old field names (saved under them by the server before 0010's, as it stopped): the code reads them, and each one's next save renames it`);
+  else if (renamedHere) check(true, "every set has the new field names (0010): the code's old names can go");
   const noCategory = await Cards.countDocuments({ category: { $not: { $type: "string" } } });
   check(noCategory === 0, `every set has a category: ${noCategory} don't`);
   const listed = await Cards.countDocuments(listedFilter());

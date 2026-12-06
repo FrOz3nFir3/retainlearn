@@ -29,36 +29,34 @@ export const users = () => [
 export const cards = () => [
   {
     _id: ids.js,
-    "main-topic": "JavaScript",
-    "sub-topic": "Fundamentals",
+    topic: "JavaScript",
+    subtopic: "Fundamentals",
     category: "Programming",
     description: "Variables, scope and the event loop.",
     author: ids.author,
     reviewers: [ids.author],
-    review: [
+    flashcards: [
       { _id: ids.constCard, question: "<p>What does <code>const</code> declare?</p>", answer: "<p>A block-scoped binding that can't be reassigned.</p>" },
       { _id: ids.loopCard, question: "<p>What does the event loop do?</p>", answer: "<p>Runs queued callbacks once the call stack is empty.</p>" },
     ],
-    // `options` are the wrong answers; the right one is `quizAnswer` (as in the real model).
-    quizzes: [
+    questions: [
       {
-        quizQuestion: "<p>Can a <code>const</code> binding be reassigned?</p>",
-        quizAnswer: "No",
-        options: [{ value: "Yes" }, { value: "Only inside a loop" }, { value: "Only inside a function" }],
-        minimumOptions: 2,
+        question: "<p>Can a <code>const</code> binding be reassigned?</p>",
+        answer: "No",
+        wrongAnswers: ["Yes", "Only inside a loop", "Only inside a function"],
         flashcardId: ids.constCard,
       },
     ],
   },
   {
     _id: ids.bio,
-    "main-topic": "Cells",
-    "sub-topic": "Basics",
+    topic: "Cells",
+    subtopic: "Basics",
     category: "Biology",
     author: ids.author,
     reviewers: [ids.author],
-    review: [{ _id: ids.cellCard, question: "<p>Which organelle makes most of a cell's energy?</p>", answer: "<p>The mitochondrion.</p>" }],
-    quizzes: [],
+    flashcards: [{ _id: ids.cellCard, question: "<p>Which organelle makes most of a cell's energy?</p>", answer: "<p>The mitochondrion.</p>" }],
+    questions: [],
   },
 ];
 
