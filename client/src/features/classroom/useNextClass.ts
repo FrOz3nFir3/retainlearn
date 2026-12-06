@@ -16,7 +16,7 @@ import { recallPoints } from "#features/classes/recallPoints.ts";
 import { classroomApi } from "./classroomApi.ts";
 import { useStudyView } from "./useStudyView.ts";
 
-const loadOf = (f: { answer: string }) => reviewLoad(recallPoints(f.answer).length);
+const loadOf = (f: StudySetContent["flashcards"][number]) => reviewLoad(recallPoints(f).length);
 
 export function useNextClass(): { open: (setId: string) => Promise<void>; prefetch: (setId: string) => void; opening: string | null } {
   const dispatch = useAppDispatch();

@@ -26,8 +26,8 @@ test("the subjects list the made-up sets' subjects", async () => {
   assert.match(listed, /Biology/);
 });
 
-test("a study set's overview opens", async () => {
-  const res = await t.api(`/api/card/${ids.js}`);
+test("a study set's page opens", async () => {
+  const res = await t.api(`/api/study-sets/${ids.js}`);
   assert.equal(res.status, 200);
   assert.match(JSON.stringify(await res.json()), /Fundamentals/);
 });

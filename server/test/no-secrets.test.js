@@ -27,19 +27,16 @@ function assertNoSecrets(path, body) {
 }
 
 const reads = [
-  ["/api/card/" + ids.js, false],
-  ["/api/card/" + ids.js + "?view=review", false],
-  ["/api/card/" + ids.js + "?view=quiz", false],
-  ["/api/card/" + ids.js + "?view=review-queue", true],
-  ["/api/card/" + ids.js + "/logs?page=1", false],
-  ["/api/card/" + ids.js + "/review-queue?page=1", true],
-  ["/api/card/" + ids.js + "/reviewers", true],
+  ["/api/study-sets/" + ids.js, false],
+  ["/api/study-sets/" + ids.js + "/history", false],
+  ["/api/study-sets/" + ids.js + "/suggestions", true],
+  ["/api/study-sets/" + ids.js + "/reviewers", true],
   ["/api/subjects/Programming", false],
   ["/api/subjects?page=1", false],
   ["/api/users/ada_author", false],
   ["/api/users/lee_learner", false],
   ["/api/users/ada_author/cards?page=1", false],
-  ["/api/users/search?id=" + ids.js + "&search=lee&page=1", true],
+  ["/api/study-sets/" + ids.js + "/reviewers/search?search=lee", true],
 ];
 
 for (const [path, signedIn] of reads) {
@@ -52,8 +49,8 @@ for (const [path, signedIn] of reads) {
 
 test("the reviewer search finds an email only from the whole address, never from part of it", async () => {
   const found = async (search) => {
-    const res = await t.api(`/api/users/search?id=${ids.js}&search=${encodeURIComponent(search)}&page=1`, { headers: ada });
-    return (await res.json()).users.map((user) => user.username);
+    const res = await t.api(`/api/study-sets/${ids.js}/reviewers/search?search=${encodeURIComponent(search)}`, { headers: ada });
+    return (await res.json()).people.map((person) => person.username);
   };
   assert.deepEqual(await found("lee@example"), []);
   assert.deepEqual(await found("example.test"), []);

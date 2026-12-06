@@ -11,14 +11,15 @@ import { ObjectIdHex, SubjectName, tidySpaces, z } from "./schemas.ts";
 export const STUDY_SET_TOPIC_MAX = 60;
 export const STUDY_SET_SUBTOPIC_MAX = 120;
 // The limits of one save or suggestion (and the server's 1 MB body limit): how many changes, how many wrong answers a
-// question offers, how much HTML one field holds, how many recall points a flashcard's overrides name, and the
-// suggestions' own: a note, how many a person sends a day, and how long a waiting one lasts.
+// question offers, how much HTML one field holds, how many recall points a flashcard's overrides name (and their keys:
+// the keys progress keeps, up to 120 characters before a number, "#2", or a bullet's, "›3"; a part's up to 140), and
+// the suggestions' own: a note, how many a person sends a day, and how long a waiting one lasts.
 export const EDITING = {
   changes: 200,
   wrongAnswers: { min: 1, max: 7 },
   html: 50_000,
   recallPoints: 60,
-  recallKey: 120,
+  recallKey: 160,
   recallLabel: 200,
   items: 1_000,
   note: 500,
@@ -56,14 +57,16 @@ export const QuestionFields = z.object({
   difficulty: z.enum(DIFFICULTIES).nullable(),
   explanation: Html,
 });
-// Its topic and subtopic come back with their spaces tidied (tidySpaces), as every set's were saved (checked on
-// production 2026-12-04), so a name with extra spaces can't pass the duplicate-name check.
-export const DetailsFields = z.object({
-  topic: z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`).transform(tidySpaces),
-  subtopic: z.string().trim().min(1, "Say which part of the topic it covers.").max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`).transform(tidySpaces),
-  category: SubjectName,
-  description: Html,
-});
+// A set's topic and subtopic, made or renamed: given back with their spaces tidied (tidySpaces), as every set's were
+// saved (checked on production 2026-12-04), so a name with extra spaces can't pass the duplicate-name check.
+export const SetTopic = z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`).transform(tidySpaces);
+export const SetSubtopic = z
+  .string()
+  .trim()
+  .min(1, "Say which part of the topic it covers.")
+  .max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`)
+  .transform(tidySpaces);
+export const DetailsFields = z.object({ topic: SetTopic, subtopic: SetSubtopic, category: SubjectName, description: Html });
 export type FlashcardFields = z.infer<typeof FlashcardFields>;
 export type QuestionFields = z.infer<typeof QuestionFields>;
 export type Details = z.infer<typeof DetailsFields>;

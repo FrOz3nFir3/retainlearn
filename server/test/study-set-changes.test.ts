@@ -1,18 +1,30 @@
 // Editing a study set (PLAN 14.14, point 7): its editors' saves, applied in one write with one history entry, clashing
 // change by change with what others changed meanwhile; everyone else's one open suggestion, replaced or withdrawn, and
 // its review change by change; undo; the limits; its reviewers and reports; and the content version, moved by edits
-// only. Runs on the fixtures (fixtures.js), with migration 0008 run again once they're in, as it runs on a database
-// with study sets: their history and the old queue's suggestion copied out.
+// only. Runs on the fixtures (fixtures.js): a set with its history and the old queue's suggestion, as 0008 copied them
+// out.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
-import type { Change, Flashcard, Question, StudySetContent, StudySetHistoryPage, StudySetReviewers, StudySetSaved, StudySetSuggestions, SuggestionReviewed } from "@retainlearn/core";
+import type {
+  Change,
+  Flashcard,
+  Question,
+  ReviewerSearchResult,
+  StudySetContent,
+  StudySetHistoryPage,
+  StudySetMade,
+  StudySetReviewers,
+  StudySetSaved,
+  StudySetSuggestions,
+  SuggestionReviewed,
+  SuggestionSent,
+} from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids, PASSWORD } from "./fixtures.js";
 import Users from "../src/models/users/users.mongo.js";
 import StudySetSuggestion from "#models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
-import * as editingMigration from "../src/migrations/0008-editing.js";
 
 const { ObjectId } = mongoose.Types;
 const js = String(ids.js);
@@ -25,7 +37,6 @@ let lee: Record<string, string>; // a learner
 let omar: Record<string, string>; // another
 before(async () => {
   t = await startApi();
-  await editingMigration.up(mongoose.connection.db, { dryRun: false, log: () => {}, fail: assert.fail });
   await Users.create([{ name: "Omar Other", username: "omar_other", email: "omar@example.test", password: PASSWORD }]);
   ada = await t.signIn("ada_author");
   lee = await t.signIn("lee_learner");
@@ -170,6 +181,7 @@ test("a reviewer accepts part of a suggestion: live as one entry crediting both,
   assert.deepEqual([entry?.kind, entry?.by?.username, entry?.suggestion?.by?.username], ["accepted", "ada_author", "lee_learner"]);
   const mine = (await read<StudySetSuggestions>(await send("GET", `/api/study-sets/${js}/suggestions`, lee))).suggestions.find((s) => s._id === sent.suggestion._id);
   assert.deepEqual(mine?.changes.map((c) => c.status), ["accepted", "accepted", "declined"], "whoever sent it sees what became of each change");
+  assert.deepEqual([mine?.review?.by?.username, mine?.review?.note], ["ada_author", "Thanks: the answer stays as it is."], "and who decided, with their note");
   assert.equal((await send("POST", path, ada, { accept: [] })).status, 409, "decided already");
   void editCard;
 });
@@ -269,4 +281,50 @@ test("reporting a set: not your own, once per person", async () => {
   await read(await send("POST", `/api/study-sets/${js}/report`, lee, { reason: "wrong", note: "Question 1 is off" }));
   await read(await send("POST", `/api/study-sets/${js}/report`, lee, { reason: "spam" }));
   assert.equal(await StudySetReport.countDocuments({ setId: ids.js }), 1);
+});
+
+// Being an editor of one set gives no rights on another, whatever the request names (an editor's own set's id in its
+// body or query is never read): only the set in the address counts.
+test("an editor of another set has no rights on this one, whatever the request names; on their own set, they have", async () => {
+  const leeSet = (await read<StudySetMade>(await send("POST", "/api/study-sets", lee, { topic: "Verbs", subtopic: "Basics", category: "Spanish" }), 201))._id;
+  const reviewersOfJs = async () => (await read<StudySetReviewers>(await send("GET", `/api/study-sets/${js}/reviewers`, ada))).reviewers.map((r) => r.username);
+  const before = await reviewersOfJs();
+  const stray = { _id: leeSet, id: leeSet, setId: leeSet };
+  assert.equal((await send("POST", `/api/study-sets/${js}/reviewers`, lee, { usernames: ["lee_learner"], ...stray })).status, 403);
+  assert.equal((await send("DELETE", `/api/study-sets/${js}/reviewers/ada_author`, lee, stray)).status, 403);
+  assert.equal((await send("GET", `/api/study-sets/${js}/reviewers/search?search=ada&id=${leeSet}`, lee)).status, 403);
+  assert.equal((await send("POST", `/api/study-sets/${js}/suggestions/${newId()}/review`, lee, { accept: [], note: "", ...stray })).status, 403);
+  assert.equal((await send("POST", `/api/study-sets/${js}/history/${String(ids.edited)}/undo`, lee, stray)).status, 403);
+  assert.deepEqual(await reviewersOfJs(), before);
+
+  // On their own set they find people and add them.
+  const found = await read<ReviewerSearchResult>(await send("GET", `/api/study-sets/${leeSet}/reviewers/search?search=ada`, lee));
+  assert.deepEqual(found, { people: [{ username: "ada_author", name: "Ada Author" }], more: false });
+  assert.equal((await send("GET", `/api/study-sets/${leeSet}/reviewers/search?search=a`, lee)).status, 400, "at least 2 characters");
+  const added = await read<StudySetReviewers>(await send("POST", `/api/study-sets/${leeSet}/reviewers`, lee, { usernames: ["ada_author"] }));
+  assert.deepEqual(added.reviewers.map((r) => r.username), ["lee_learner", "ada_author"]);
+  // Its making is in its history, and isn't something to undo.
+  const [made] = (await read<StudySetHistoryPage>(await send("GET", `/api/study-sets/${leeSet}/history`, null))).entries;
+  assert.equal(made?.kind, "created");
+  const undo = await send("POST", `/api/study-sets/${leeSet}/history/${made?._id}/undo`, lee);
+  assert.deepEqual([undo.status, await undo.json()], [409, { error: "There's nothing to undo in this entry." }]);
+});
+
+test("a flashcard's recall overrides keep their keys as the answer names its parts: dots, a leading $ or +, up to 160 characters", async () => {
+  const keys = ["1. The Creation Phase›Scope", "$state in Svelte›(text)", "+main›code const x = 1; x.y…", `main›${"x".repeat(150)}#2`];
+  const recall = { mode: "auto" as const, points: Object.fromEntries(keys.map((key, i) => [key, i % 2 ? { hidden: true as const } : { label: `Prompt ${i}`, split: true as const }])) };
+  const id = newId();
+  await save(ada, [{ kind: "addFlashcard", id, flashcard: { ...newCard("Where do the keys go"), recall } }]);
+  assert.deepEqual((await contentOf()).flashcards.find((f) => f._id === id)?.recall, recall);
+  const [entry] = (await read<StudySetHistoryPage>(await send("GET", `/api/study-sets/${js}/history`, null))).entries;
+  assert.deepEqual((entry?.changes[0] as Extract<Change, { kind: "addFlashcard" }>).flashcard.recall, recall, "kept in history too");
+
+  const whole = { mode: "whole" as const, points: recall.points };
+  const { version } = await contentOf();
+  const sent = await read<SuggestionSent>(await send("PUT", `/api/study-sets/${js}/suggestions/mine`, lee, { version, changes: [{ kind: "editFlashcard", id, before: { recall }, after: { recall: whole } }] }));
+  assert.deepEqual(sent.suggestion.changes[0]?.change, { kind: "editFlashcard", id, before: { recall }, after: { recall: whole } }, "and in a suggestion");
+  await read(await send("DELETE", `/api/study-sets/${js}/suggestions/mine`, lee));
+
+  const tooLong = { mode: "auto", points: { [`main›${"x".repeat(160)}`]: { hidden: true } } };
+  assert.equal((await send("POST", `/api/study-sets/${js}/changes`, ada, { version, changes: [{ kind: "editFlashcard", id, before: { recall }, after: { recall: tooLong } }] })).status, 400);
 });

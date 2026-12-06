@@ -1,6 +1,7 @@
 // The "why" behind a quiz question (the prototype's data/match.js): which flashcard teaches it, and which part of that
 // flashcard answers it, so "Why?" shows a few lines rather than a long answer whole. A question linked to a flashcard
-// uses it; one linked to none gets the closest flashcard, as a guess, when one comes close enough. Plain TF-IDF
+// uses it; one linked to none gets the closest flashcard, as a guess, when one comes close enough, unless its editors
+// wrote an explanation (that's its why, Why.tsx). Plain TF-IDF
 // cosine over words and code identifiers: no index, no dependencies.
 // Measured in the prototype on the real Programming questions (146 linked by their author): the author's flashcard
 // was the closest 60% of the time and in the closest 3 89% of the time, so a guess is labelled as one.
@@ -8,7 +9,7 @@
 import { textOf } from "#utils/safeHtml.ts";
 
 type Flashcard = { _id: string; question: string; answer: string };
-type Question = { question: string; answer: string; wrongAnswers: readonly string[]; flashcardId?: string | null };
+type Question = { question: string; answer: string; wrongAnswers: readonly string[]; flashcardId?: string | null; explanation?: string };
 
 const STOP = new Set(
   "the and for are was were that this with from into what which when will would should could does did has have had not but you your its it's they them their there then than can how why who use used using each also only just like more most some such very other about after before because between both during following given here many must same these those through under until while where whether being been value values code".split(
@@ -156,11 +157,12 @@ export function whyPassage(question: Question, flashcard: Flashcard): Passage & 
   return part ? { ...part, partial: true } : whole;
 }
 
-// Where a question's why comes from: its linked flashcard, or the closest one as a guess (null when none is close).
+// Where a question's why comes from: its linked flashcard, or the closest one as a guess (null when none is close, or
+// when its editors explained it: a guess next to their explanation would only muddle it).
 export type WhySource = { index: number; flashcard: Flashcard; guess: boolean; passage: Passage & { partial: boolean } };
 export function whySource(question: Question, flashcards: readonly Flashcard[]): WhySource | null {
   const linked = question.flashcardId ? flashcards.findIndex((f) => f._id === question.flashcardId) : -1;
-  const guess = linked < 0 ? closestFlashcards(question, flashcards, 1)[0] : undefined;
+  const guess = linked < 0 && !textOf(question.explanation ?? "") ? closestFlashcards(question, flashcards, 1)[0] : undefined;
   const index = linked >= 0 ? linked : guess && guess.score >= WEAK_MATCH ? guess.index : -1;
   const flashcard = flashcards[index];
   return flashcard ? { index, flashcard, guess: linked < 0, passage: whyPassage(question, flashcard) } : null;

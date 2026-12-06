@@ -30,20 +30,21 @@ after(async () => {
   await t?.stop();
 });
 
-const createSet = (who, mainTopic, category) =>
-  t.api("/api/cards", { method: "POST", headers: who, body: JSON.stringify({ mainTopic, subTopic: "Basics", category }) });
+const createSet = (who, topic, category) =>
+  t.api("/api/study-sets", { method: "POST", headers: who, body: JSON.stringify({ topic, subtopic: "Basics", category }) });
 const categories = async () => (await (await t.api("/api/subjects?page=1")).json()).subjects.map((s) => s.name);
 const setsIn = async (category) => (await (await t.api(`/api/subjects/${category}`)).json()).sets.length;
 const sitemap = async () => (await t.api("/api/sitemap.xml")).text();
-const overview = async (id) => (await t.api(`/api/card/${id}`)).json();
+const overview = async (id) => (await t.api(`/api/study-sets/${id}`)).json();
+const reportSet = (id, who, body) => t.api(`/api/study-sets/${id}/report`, { method: "POST", headers: who, body: JSON.stringify(body) });
 
 let freshSetId;
 
 test("a new account's set starts unlisted: not in the lists or the sitemap, and not to be indexed", async () => {
   const res = await createSet(fresh, "Atoms", "Chemistry");
-  assert.equal(res.status, 200);
-  const created = await res.json();
-  freshSetId = created._id;
+  assert.equal(res.status, 201);
+  freshSetId = (await res.json())._id;
+  const created = await Cards.findById(freshSetId).lean();
   assert.equal(created.listed, false);
   const days = (new Date(created.listAt) - Date.now()) / (24 * 60 * 60 * 1000);
   assert.ok(days > TRUST.NEW_ACCOUNT_DAYS - 1 && days <= TRUST.NEW_ACCOUNT_DAYS, `listed in ${days} days`);
@@ -60,7 +61,7 @@ test("a new account's set starts unlisted: not in the lists or the sitemap, and 
 
 test("an established account's set is listed at once", async () => {
   const res = await createSet(ada, "Motion", "Physics");
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 201);
   const created = await res.json();
   assert.ok((await categories()).includes("Physics"));
   assert.ok((await sitemap()).includes(created._id));
@@ -78,10 +79,11 @@ test("a new account's set is listed by itself once the account is trusted", asyn
 
 test(`a new account can create ${TRUST.SETS_PER_DAY_NEW_ACCOUNT} sets a day`, async () => {
   for (let i = 2; i <= TRUST.SETS_PER_DAY_NEW_ACCOUNT; i++) {
-    assert.equal((await createSet(fresh, `Topic ${i}`, "Chemistry")).status, 200);
+    assert.equal((await createSet(fresh, `Topic ${i}`, "Chemistry")).status, 201);
   }
   const over = await createSet(fresh, "One too many", "Chemistry");
   assert.equal(over.status, 429);
+  assert.match((await over.json()).error, new RegExp(`created ${TRUST.SETS_PER_DAY_NEW_ACCOUNT} study sets in the last day`));
 });
 
 test("links in what people write are marked nofollow ugc", () => {
@@ -90,8 +92,7 @@ test("links in what people write are marked nofollow ugc", () => {
 });
 
 test("reporting a set: one report per person, a reason, a login, and not your own set", async () => {
-  const report = (who, body) =>
-    t.api(`/api/card/${ids.js}/report`, { method: "POST", headers: who, body: JSON.stringify(body) });
+  const report = (who, body) => reportSet(ids.js, who, body);
 
   assert.equal((await report(lee, { reason: "spam", note: "Links to a shop" })).status, 200);
   assert.equal((await report(lee, { reason: "offensive" })).status, 200, "reporting again changes nothing");
@@ -100,7 +101,7 @@ test("reporting a set: one report per person, a reason, a login, and not your ow
 
   assert.equal((await report(lee, { reason: "because" })).status, 400);
   assert.equal((await report(ada, { reason: "spam" })).status, 400, "the author can't report their own set");
-  const anonymous = await t.api(`/api/card/${ids.js}/report`, {
+  const anonymous = await t.api(`/api/study-sets/${ids.js}/report`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reason: "spam" }),
@@ -111,7 +112,7 @@ test("reporting a set: one report per person, a reason, a login, and not your ow
 test(`a set reported by ${TRUST.REPORTS_TO_UNLIST} people is unlisted until it's checked`, async () => {
   assert.equal(TRUST.REPORTS_TO_UNLIST, 3, "this test reports with three accounts");
   const third = await t.signIn("third_person");
-  const report = (who) => t.api(`/api/card/${ids.js}/report`, { method: "POST", headers: who, body: JSON.stringify({ reason: "spam" }) });
+  const report = (who) => reportSet(ids.js, who, { reason: "spam" });
 
   // Lee reported above; Fresh makes two.
   assert.equal((await report(fresh)).status, 200);
@@ -134,7 +135,7 @@ test(`a set reported by ${TRUST.REPORTS_TO_UNLIST} people is unlisted until it's
     listAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
   });
   for (const who of [lee, ada, third]) {
-    const res = await t.api(`/api/card/${waiting._id}/report`, { method: "POST", headers: who, body: JSON.stringify({ reason: "spam" }) });
+    const res = await reportSet(waiting._id, who, { reason: "spam" });
     assert.equal(res.status, 200);
   }
   assert.equal((await Cards.findById(waiting._id).lean()).listAt, undefined);

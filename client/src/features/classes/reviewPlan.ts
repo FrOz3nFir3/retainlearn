@@ -7,7 +7,8 @@
 // - a path's step of picked flashcards (?step=, the prototype's): its flashcards in your order, the ones you haven't
 //   seen first, about a round's worth of recall points; going over what you missed keeps to the step's flashcards.
 // A flashcard with fewer than MIN_POINTS points is reviewed whole. Plain functions with the recall points passed in
-// (they read the answer's HTML in a browser), so they're tested without one (reviewPlan.test.ts).
+// (they read the answer's HTML in a browser, with its editors' overrides), so they're tested without one
+// (reviewPlan.test.ts).
 import { MIN_POINTS, ROUND_POINTS, nextReview, orderedFlashcards, reviewLoad, roundState, setRounds } from "@retainlearn/core";
 import type { ProgressView, StudySetContent, When } from "@retainlearn/core";
 import type { RecallPoint } from "./recallPoints.ts";
@@ -26,10 +27,10 @@ export function planReview(
   missedOnly: boolean,
   when: When,
   choice: { round?: number | null; picked?: ReadonlySet<string> | null; step?: ReadonlySet<string> | null },
-  pointsOf: (answerHtml: string) => RecallPoint[],
+  pointsOf: (flashcard: StudySetContent["flashcards"][number]) => RecallPoint[],
 ): ReviewPlan {
   const withPoints = (flashcard: StudySetContent["flashcards"][number]): ReviewFlashcard => {
-    const points = pointsOf(flashcard.answer);
+    const points = pointsOf(flashcard);
     const last = new Map((progress?.flashcards[flashcard._id]?.points ?? []).map((p) => [p.key, p.knew]));
     const missed = missedOnly ? points.filter((p) => last.get(p.key) === false) : [];
     return { ...flashcard, points: missed.length ? missed : points, focused: missed.length > 0 };
@@ -48,7 +49,7 @@ export function planReview(
     const taken: typeof ahead = [];
     let load = 0;
     for (const c of ahead) {
-      const cost = reviewLoad(pointsOf(c.answer).length);
+      const cost = reviewLoad(pointsOf(c).length);
       if (taken.length && load + cost > ROUND_POINTS) break;
       taken.push(c);
       load += cost;
@@ -57,7 +58,7 @@ export function planReview(
   }
   if (choice.picked) return { title: "Your pick", flashcards: inOrder.filter((c) => choice.picked?.has(c._id)).map(withPoints), round: null, again: false, picked: true };
   // The same load as the quiz's rounds (QuizClass), so a round number means the same flashcards in both.
-  const rounds = setRounds(set, progress?.order, (c) => reviewLoad(pointsOf(c.answer).length));
+  const rounds = setRounds(set, progress?.order, (c) => reviewLoad(pointsOf(c).length));
   const states = rounds.map((r) => roundState(r, progress, when));
   const round = (choice.round ? rounds[choice.round - 1] : null) ?? nextReview(rounds, states) ?? rounds[0];
   if (!round) return { title: null, flashcards: [], round: null, again: false, picked: false };

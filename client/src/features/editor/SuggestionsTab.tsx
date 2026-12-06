@@ -1,245 +1,312 @@
-// The review queue (the prototype's QueueTab): changes suggested by people who aren't the set's reviewers, oldest
-// first, each with who suggested it and when, what it changes (before and after, each part of it; of a long text, only
-// the paragraphs that changed), and how long it waits before it lapses. The set's reviewers accept or decline each;
-// anyone else signed in can follow them, their own on top.
-import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
-import { useMyUsername } from "#app/hooks.ts";
+// Suggestions (PLAN 14.14; the prototype's QueueTab, one suggestion per person): changes from people who can't edit the
+// set, the latest sent first, each with who sent it, when, their note and when it lapses. The set's editors decide
+// change by change: each shown before and after, all accepted to begin with; a change that needs another (a question
+// linked to a new flashcard) follows it either way, and one whose item someone changed since is said (accepting it
+// can't apply it). Their note goes to whoever sent it. Anyone else sees their own: waiting, with Withdraw; or decided,
+// change by change, with the reviewer's note, until it goes.
+import { useId, useMemo, useState } from "react";
+import { EDITING, applyChanges } from "@retainlearn/core";
+import type { EditableSet, SuggestedChange, SuggestionView } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
+import { Avatar } from "#components/ui/Avatar.tsx";
 import { Button } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import type { ChipTone } from "#components/ui/Chip.tsx";
-import { Confirm } from "#components/ui/Confirm.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
-import { Icon } from "#components/ui/Icon.tsx";
-import { RichText } from "#components/ui/RichText.tsx";
+import { inputClass } from "#components/ui/Field.tsx";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
-import { textOf } from "#utils/safeHtml.ts";
-import { useAcceptSuggestionMutation, useGetSuggestionsQuery, useRejectSuggestionMutation } from "./editorApi.ts";
-import type { SuggestedChange, Suggestion } from "./editorApi.ts";
+import { toast } from "#components/ui/Toast.tsx";
+import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
-import { clip, daysAgo } from "./shared.ts";
-import type { Access, Notice } from "./shared.ts";
+import { describeChange } from "./changeText.ts";
+import { ChangeView } from "./ChangeView.tsx";
+import { useReviewSuggestionMutation } from "./editorApi.ts";
+import { CHECKBOX_LABEL } from "./ItemRow.tsx";
+import { daysAgo } from "./shared.ts";
+import type { Access } from "./shared.ts";
 
-type Props = { setId: string; access: Exclude<Access, "guest">; onNotice: (notice: Notice) => void };
-
-// The queue's names for what changed, in the editor's words.
-const FIELDS: Record<string, string> = {
-  "Main Topic": "Topic",
-  "main-topic": "Topic",
-  "Sub Topic": "Subtopic",
-  "sub-topic": "Subtopic",
-  Category: "Subject",
-  category: "Subject",
-  Description: "Description",
-  description: "Description",
-  Flashcard: "Flashcard",
-  "Flashcard Question": "Flashcard's question",
-  "Flashcard Answer": "Flashcard's answer",
-  "New Flashcard": "New flashcard",
-  Quiz: "Quiz question",
-  "Quiz Question": "Question",
-  "Quiz Answer": "Correct answer",
-  "Quiz Option": "Wrong option",
-  "New Quiz Option": "New wrong option",
-  "Quiz Minimum Options": "Fewest options",
-  "Quiz Flashcard Association": "Linked flashcard",
-  "New Quiz": "New quiz question",
-  "Flashcard Order": "Order of the flashcards",
-  "Quiz Order": "Order of the quiz questions",
-};
-const fieldName = (field: string): string =>
-  FIELDS[field] ?? field.replace(/^Quiz Option (\d+)$/, "Wrong option $1").replace(/^(\d+) Fields$/, "$1 details");
-
-const KIND: Record<SuggestedChange["changeType"], [string, ChipTone]> = {
-  edit: ["Change", "brand"],
-  addition: ["Addition", "mint"],
-  deletion: ["Deletion", "rose"],
+type Props = {
+  setId: string;
+  access: Exclude<Access, "guest">;
+  // The set as it's live now: what the changes are shown against.
+  base: EditableSet;
+  suggestions: SuggestionView[] | undefined;
+  failed: boolean;
+  onRetry: () => void;
+  // Yours, withdrawn (the editor asks first).
+  onWithdraw: () => void;
 };
 
-export function SuggestionsTab({ setId, access, onNotice }: Props) {
-  const me = useMyUsername();
-  const suggestions = useGetSuggestionsQuery(setId);
-  const [accept] = useAcceptSuggestionMutation();
-  const [reject] = useRejectSuggestionMutation();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [declining, setDeclining] = useState<Suggestion | null>(null);
+const whoOf = (s: SuggestionView) => s.by?.name || s.by?.username || "Someone";
+const daysLeft = (iso: string | null) => (iso ? Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 864e5)) : null);
+// Shown open when there are few changes: a long suggestion opens change by change.
+const OPEN_UP_TO = 3;
 
-  const decide = async (s: Suggestion, how: "accept" | "decline") => {
-    setBusy(s._id);
-    const who = s.submittedBy.name || s.submittedBy.username || "someone";
-    try {
-      await (how === "accept" ? accept : reject)({ setId, suggestionId: s._id }).unwrap();
-      onNotice({ text: how === "accept" ? `Accepted ${who}'s suggestion. It's live now.` : `Declined ${who}'s suggestion.`, tone: how === "accept" ? "mint" : "bell" });
-    } catch (error) {
-      onNotice({ text: problemOf(error, "That didn't go through. Check your connection and try again."), tone: "rose" });
-    } finally {
-      setBusy(null);
-    }
-  };
+const OUTCOME: Record<SuggestionView["status"], [string, ChipTone]> = {
+  open: ["Waiting for review", "bell"],
+  legacy: ["Waiting for review", "bell"],
+  accepted: ["Accepted", "mint"],
+  partly: ["Partly accepted", "bell"],
+  declined: ["Declined", "rose"],
+};
+const CHANGE_STATUS: Record<SuggestedChange["status"], [string, ChipTone]> = {
+  open: ["Waiting", "neutral"],
+  accepted: ["Accepted", "mint"],
+  declined: ["Declined", "rose"],
+  clashed: ["Not applied: changed since", "orange"],
+};
 
-  if (suggestions.isLoading) return <SkeletonBlock className="h-40" />;
-  if (suggestions.isError) return <Empty icon="x" title="The review queue didn't load" body="Check your connection, then open this tab again." />;
-  const list = suggestions.data ?? [];
-  const yours = access === "contributor" && me ? list.filter((s) => s.submittedBy.username === me) : [];
-  const daysLeft = (s: Suggestion) => Math.max(0, Math.ceil((Date.parse(s.expiresAt) - Date.now()) / 864e5));
+export function SuggestionsTab({ setId, access, base, suggestions, failed, onRetry, onWithdraw }: Props) {
+  if (failed) {
+    return (
+      <Empty
+        icon="inbox"
+        title="The suggestions couldn't be loaded"
+        body="Check your connection and try again."
+        action={
+          <Button tone="primary" onClick={onRetry}>
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+  if (!suggestions) {
+    return (
+      <div className="space-y-2" aria-busy="true">
+        <SkeletonBlock className="h-28 w-full rounded-2xl" />
+        <SkeletonBlock className="h-28 w-full rounded-2xl" />
+      </div>
+    );
+  }
+  const editor = access === "editor";
+  const theirs = editor ? suggestions.filter((s) => !s.mine && (s.status === "open" || s.status === "legacy")) : [];
+  const mine = suggestions.filter((s) => s.mine);
 
+  if (!theirs.length && !mine.length) {
+    return editor ? (
+      <Empty icon="inbox" title="No suggestions waiting" body="When someone who can't edit this set suggests changes, they wait here. You accept or decline each change; a suggestion lapses after 15 days." />
+    ) : (
+      <Empty icon="inbox" title="You haven't suggested anything" body="Make your changes in the other tabs, then press Suggest changes. An editor of this set accepts or declines each one." />
+    );
+  }
   return (
     <div className="space-y-3">
-      {/* Your own suggestions first, so you can see where they stand (the prototype's). */}
-      {yours.length > 0 && (
-        <section aria-labelledby="yours-title" className="rounded-2xl bg-bell-wash p-4">
-          <h3 id="yours-title" className="flex items-center gap-2 text-sm font-semibold text-bell-ink">
-            <Icon name="clock" className="size-4" /> Your suggestions: {plural(yours.length, "change")} waiting for a reviewer
-          </h3>
-          <ul className="mt-2 space-y-1.5">
-            {yours.map((s) => (
-              <li key={s._id} className="flex flex-wrap items-center gap-2 rounded-xl bg-surface/70 px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1">{fieldName(s.field)}</span>
-                <span className="text-xs text-ink/55">Lapses in {plural(daysLeft(s), "day")}</span>
-              </li>
+      {mine.map((s) => (
+        <Yours key={s._id} suggestion={s} base={base} onWithdraw={onWithdraw} />
+      ))}
+      {editor && theirs.length > 0 && (
+        <>
+          <p className="text-xs text-ink/55">
+            {plural(theirs.length, "suggestion")} waiting. What you accept goes live at once, credited to whoever suggested it; what you decline goes back to them with your note.
+          </p>
+          <ul className="space-y-3">
+            {theirs.map((s) => (
+              <Review key={s._id} setId={setId} suggestion={s} base={base} />
             ))}
           </ul>
-        </section>
-      )}
-      <p className="text-xs text-ink/55">
-        {access === "editor"
-          ? "Changes from people who aren't reviewers of this set wait here until you or another reviewer accepts or declines them. Any left undecided lapses after a while."
-          : "Changes suggested by people who aren't reviewers of this set wait here until a reviewer accepts or declines them. Any left undecided lapses after a while."}
-      </p>
-      {!list.length && <Empty icon="inbox" title="Nothing waiting for review" body="Suggested changes to this set show up here." />}
-      <ul className="space-y-3">
-        {list.map((s) => {
-          const [kind, tone] = KIND[s.changeType] ?? KIND.edit;
-          const changes = s.metadata?.individualChanges?.length ? s.metadata.individualChanges : [s];
-          const about = textOf(s.metadata?.flashcardQuestion ?? s.metadata?.quizQuestion ?? "");
-          const left = Math.max(0, Math.ceil((Date.parse(s.expiresAt) - Date.now()) / 864e5));
-          const mine = !!me && s.submittedBy.username === me;
-          return (
-            <li key={s._id} className="rounded-2xl border border-ink/[0.07] bg-surface p-3 sm:p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <Chip tone={tone}>{kind}</Chip>
-                <p className="min-w-0 flex-1 text-sm font-semibold">{fieldName(s.field)}</p>
-                {mine && <Chip tone="bell">Yours</Chip>}
-              </div>
-              {about && <p className="mt-1 text-sm text-ink/60">{clip(about, 140)}</p>}
-              <p className="mt-1 text-xs text-ink/50">
-                {s.submittedBy.name || "A deleted account"}
-                {s.submittedBy.username && ` (@${s.submittedBy.username})`}, {daysAgo(s.submittedAt)}. Lapses in {plural(left, "day")}.
-              </p>
-              <details className="mt-2 group">
-                <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline">
-                  {changes.length === 1 ? "See the change" : `See the ${changes.length} changes`}
-                </summary>
-                <ol className="mt-2 space-y-3">
-                  {changes.map((c, i) => (
-                    <li key={i}>
-                      <ChangeView change={c} />
-                    </li>
-                  ))}
-                </ol>
-              </details>
-              {access === "editor" && (
-                <div className="mt-3 flex flex-wrap justify-end gap-2">
-                  <Button size="sm" disabled={busy === s._id} onClick={() => setDeclining(s)}>
-                    Decline
-                  </Button>
-                  <Button size="sm" tone="primary" icon="check" disabled={busy === s._id} onClick={() => void decide(s, "accept")}>
-                    Accept
-                  </Button>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {declining && (
-        <Confirm
-          title="Decline this suggestion?"
-          confirmLabel="Decline"
-          tone="danger"
-          onConfirm={() => void decide(declining, "decline")}
-          onClose={() => setDeclining(null)}
-          body={<p>It's taken out of the queue and the set stays as it is.</p>}
-        />
+        </>
       )}
     </div>
   );
 }
 
-// A text's top-level blocks (its paragraphs, lists and code), so a long answer with one tip added shows just that tip.
-const parser = typeof DOMParser === "undefined" ? null : new DOMParser();
-function blocksOf(html: string): string[] {
-  if (!parser) return [html];
-  return [...parser.parseFromString(html, "text/html").body.childNodes].map((n) => (n.nodeType === 1 ? (n as Element).outerHTML : (n.textContent ?? ""))).filter((s) => s.trim());
-}
-// The blocks that changed between two texts: what's the same at the start and the end is left out, and counted.
-function changedBlocks(before: string, after: string) {
-  const a = blocksOf(before);
-  const b = blocksOf(after);
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start++;
-  let end = 0;
-  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
-  return { before: a.slice(start, a.length - end).join(""), after: b.slice(start, b.length - end).join(""), same: start + end };
-}
-
-// One change: before and after, each part of a whole flashcard or question on its own, or the order as a list. An
-// edited text shows only the paragraphs that changed (the prototype's), with the full text a tap away.
-function ChangeView({ change }: { change: SuggestedChange }) {
-  const [full, setFull] = useState(false);
-  const texts = change.changeType === "edit" && typeof change.oldValue === "string" && typeof change.newValue === "string";
-  const diff = useMemo(() => (texts ? changedBlocks(String(change.oldValue), String(change.newValue)) : null), [texts, change.oldValue, change.newValue]);
-  const partial = !!diff && diff.same > 0 && !full;
-  const before = partial ? (diff.before ? [<RichText key="b" html={diff.before} className="!text-sm" />] : [<p key="b" className="text-sm text-ink/45">Nothing removed here</p>]) : partsOf(change.oldValue, change.oldDisplayText);
-  const after = partial ? (diff.after ? [<RichText key="a" html={diff.after} className="!text-sm" />] : [<p key="a" className="text-sm text-ink/45">Removed</p>]) : partsOf(change.newValue, change.newDisplayText);
+// Who sent it, when, and when it lapses.
+function Header({ suggestion: s, chip }: { suggestion: SuggestionView; chip?: [string, ChipTone] | undefined }) {
+  const left = daysLeft(s.expiresAt);
   return (
-    <div className="rounded-xl bg-ink/[0.03] p-3">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <p className="text-xs font-semibold text-ink/70">{fieldName(change.field)}</p>
-        {diff && diff.same > 0 && (
-          <>
-            <span className="text-[11px] text-ink/50">{full ? "The full text" : `Only the changed part: ${plural(diff.same, "unchanged paragraph")} hidden`}</span>
-            <button type="button" className="cursor-pointer text-[11px] font-semibold text-brand hover:underline" onClick={() => setFull((f) => !f)}>
-              {full ? "Show only the changes" : "Show full text"}
-            </button>
-          </>
-        )}
-      </div>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        {change.changeType !== "addition" && before.length > 0 && <Side title="Before">{before}</Side>}
-        {change.changeType !== "deletion" && after.length > 0 && <Side title={change.changeType === "addition" ? "Added" : "After"}>{after}</Side>}
+    <div className="flex items-start gap-3">
+      <Avatar name={whoOf(s)} className="size-9" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-sm font-semibold">{s.mine ? "Your suggestion" : whoOf(s)}</span>
+          {!s.mine && s.by?.username && <span className="text-xs text-ink/50">@{s.by.username}</span>}
+          {chip && <Chip tone={chip[1]}>{chip[0]}</Chip>}
+        </div>
+        <p className="mt-0.5 text-xs text-ink/55">
+          {s.legacy ? s.legacy.summary : plural(s.changes.length, "change")}. Sent {daysAgo(s.sentAt)}.
+          {left !== null && ` ${s.status === "open" || s.status === "legacy" ? "It lapses" : "It goes"} in ${plural(left, "day")}.`}
+        </p>
+        {s.note && <p className="mt-1.5 rounded-lg bg-mist px-2.5 py-1.5 text-sm text-ink/75">"{s.note}"</p>}
       </div>
     </div>
   );
 }
 
-function Side({ title, children }: { title: string; children: ReactNode }) {
+// Yours: what it holds, and what became of each change once it's decided.
+function Yours({ suggestion: s, base, onWithdraw }: { suggestion: SuggestionView; base: EditableSet; onWithdraw: () => void }) {
+  const waiting = s.status === "open" || s.status === "legacy";
   return (
-    <section className="min-w-0">
-      <h3 className="mb-1 text-[11px] font-semibold text-ink/50">{title}</h3>
-      <div className="space-y-2">{children}</div>
+    <section className="rounded-2xl border border-ink/[0.07] bg-surface p-3 sm:p-4">
+      <Header suggestion={s} chip={OUTCOME[s.status]} />
+      {s.review && (
+        <div className="mt-3 rounded-xl bg-brand/[0.05] px-3 py-2 text-sm">
+          <p className="text-xs font-semibold text-ink/60">
+            {s.review.by?.name || s.review.by?.username || "A reviewer"} reviewed it {daysAgo(s.review.at)}
+            {s.review.note ? ":" : "."}
+          </p>
+          {s.review.note && <p className="mt-0.5 text-ink/80">"{s.review.note}"</p>}
+        </div>
+      )}
+      <ol className="mt-3 space-y-2">
+        {s.changes.map((c) => (
+          <ChangeItem key={c._id} change={c} base={base} open={s.changes.length <= OPEN_UP_TO} status={waiting ? null : CHANGE_STATUS[c.status]} />
+        ))}
+      </ol>
+      {waiting && (
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          <p className="mr-auto text-xs text-ink/55">To change it, make more changes in the other tabs and press Update suggestion.</p>
+          <Button size="sm" onClick={onWithdraw}>
+            Withdraw
+          </Button>
+        </div>
+      )}
     </section>
   );
 }
 
-// A value as the queue keeps it: HTML or plain text; a whole flashcard or question (its parts); or a new order (a
-// list of ids, so its display text, one line per place, is shown instead).
-function partsOf(value: unknown, display: string | undefined): ReactNode[] {
-  if (Array.isArray(value) || value == null || value === "") return display ? [<p key="d" className="text-sm whitespace-pre-line text-ink/75">{display}</p>] : [];
-  if (typeof value !== "object") return [<RichText key="v" html={String(value)} className="!text-sm" />];
-  const v = value as Record<string, unknown>;
-  const parts: [string, unknown][] = [
-    ["Question", v.question ?? v.quizQuestion],
-    [v.quizAnswer !== undefined ? "Correct answer" : "Answer", v.answer ?? v.quizAnswer],
-    ...(Array.isArray(v.options) ? v.options.map((o, i): [string, unknown] => [`Wrong option ${i + 1}`, typeof o === "object" && o ? (o as { value?: unknown }).value : o]) : []),
-  ];
-  return parts
-    .filter(([, html]) => typeof html === "string" && html)
-    .map(([label, html]) => (
-      <div key={label}>
-        <p className="text-[11px] text-ink/45">{label}</p>
-        <RichText html={html as string} className="!text-sm" />
+// One change: what it is, its outcome or its box to accept it, and the change itself, before and after.
+function ChangeItem({ change, base, open, status, select, clash }: { change: SuggestedChange; base: EditableSet; open: boolean; status: [string, ChipTone] | null; select?: Accepting; clash?: boolean }) {
+  const line = describeChange(change.change, base);
+  return (
+    <li className="rounded-xl border border-ink/[0.07] p-3">
+      <div className="flex items-start gap-2">
+        {select && (
+          <label className={CHECKBOX_LABEL}>
+            <input type="checkbox" className="size-4 accent-brand" checked={select.checked} onChange={(e) => select.onChange(e.target.checked)} />
+            <span className="sr-only">Accept: {line.what}</span>
+          </label>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">{line.what}</p>
+          {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/60">{line.about}</p>}
+          <div className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
+            {status && <Chip tone={status[1]}>{status[0]}</Chip>}
+            {clash && <Chip tone="orange">Changed since it was sent: accepting it can't apply it</Chip>}
+            {select && change.needs.length > 0 && <Chip>Goes with {plural(change.needs.length, "other change")}</Chip>}
+          </div>
+        </div>
       </div>
-    ));
+      <details className="mt-2" open={open}>
+        <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline">Show the change</summary>
+        <div className="mt-2">
+          <ChangeView change={change.change} set={base} />
+        </div>
+      </details>
+    </li>
+  );
+}
+type Accepting = { checked: boolean; onChange: (on: boolean) => void };
+
+// The changes that go with one, through others too: the ones it needs (accepting it accepts them), or the ones that
+// need it (declining it declines them).
+function goesWith(changes: readonly SuggestedChange[], id: string, way: "needs" | "neededBy"): Set<string> {
+  const found = new Set([id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const c of changes) {
+      const more = way === "needs" ? (found.has(c._id) ? c.needs : []) : c.needs.some((n) => found.has(n)) ? [c._id] : [];
+      for (const m of more) {
+        if (found.has(m)) continue;
+        found.add(m);
+        grew = true;
+      }
+    }
+  }
+  return found;
+}
+
+// A reviewer's decision on one suggestion.
+function Review({ setId, suggestion: s, base }: { setId: string; suggestion: SuggestionView; base: EditableSet }) {
+  const open = useMemo(() => s.changes.filter((c) => c.status === "open"), [s.changes]);
+  const [accepted, setAccepted] = useState<ReadonlySet<string>>(() => new Set(s.legacy ? [] : open.map((c) => c._id)));
+  const [note, setNote] = useState("");
+  const [failure, setFailure] = useState<string | null>(null);
+  const [review, reviewing] = useReviewSuggestionMutation();
+  const noteId = useId();
+  // Which changes can't apply to the set as it is now (their item changed since).
+  const clashes = useMemo(() => {
+    const results = applyChanges(base, open.map((c) => c.change)).results;
+    return new Set(open.filter((_c, i) => results[i]?.status === "clash").map((c) => c._id));
+  }, [base, open]);
+  const who = whoOf(s);
+
+  const toggle = (id: string, on: boolean) =>
+    setAccepted((was) => {
+      const next = new Set(was);
+      for (const linked of goesWith(open, id, on ? "needs" : "neededBy")) {
+        if (on) next.add(linked);
+        else next.delete(linked);
+      }
+      return next;
+    });
+  const n = accepted.size;
+  const declined = open.length - n;
+  const submit = async () => {
+    setFailure(null);
+    try {
+      const out = await review({ setId, suggestionId: s._id, accept: [...accepted], note: note.trim() }).unwrap();
+      const clashed = out.clashes.length ? ` ${plural(out.clashes.length, "change")} couldn't be applied: someone changed ${out.clashes.length === 1 ? "its item" : "their items"} since.` : "";
+      toast(
+        out.status === "declined"
+          ? `Declined ${who}'s suggestion.`
+          : out.status === "accepted"
+            ? `Accepted ${who}'s ${plural(out.applied, "change")}. ${out.applied === 1 ? "It's" : "They're"} live now.${clashed}`
+            : `Accepted ${plural(out.applied, "change")} from ${who}, and declined the rest.${clashed}`,
+      );
+    } catch (error) {
+      setFailure(problemOf(error, "Your decision wasn't sent. Check your connection and try again."));
+    }
+  };
+
+  return (
+    <li className="rounded-2xl border border-ink/[0.07] bg-surface p-3 sm:p-4">
+      <Header suggestion={s} />
+      {s.legacy ? (
+        <p className="mt-3 rounded-xl bg-mist px-3 py-2 text-sm text-ink/70">It was sent with the old editor, so it can only be declined. Make the change yourself if it's right.</p>
+      ) : (
+        <>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" icon="check" onClick={() => setAccepted(new Set(open.map((c) => c._id)))} disabled={n === open.length}>
+              Accept all
+            </Button>
+            <Button size="sm" icon="x" onClick={() => setAccepted(new Set())} disabled={n === 0}>
+              Decline all
+            </Button>
+            <span className="text-xs text-ink/55">Untick a change to decline it. A change that goes with another follows it.</span>
+          </div>
+          <ol className="mt-3 space-y-2">
+            {open.map((c) => (
+              <ChangeItem
+                key={c._id}
+                change={c}
+                base={base}
+                open={open.length <= OPEN_UP_TO}
+                status={null}
+                clash={clashes.has(c._id)}
+                select={{ checked: accepted.has(c._id), onChange: (on) => toggle(c._id, on) }}
+              />
+            ))}
+          </ol>
+        </>
+      )}
+      <div className="mt-3 space-y-1.5">
+        <label htmlFor={noteId} className="block text-sm font-semibold">
+          A note for {who} (optional)
+        </label>
+        <textarea id={noteId} value={note} maxLength={EDITING.note} rows={2} onChange={(e) => setNote(e.target.value)} className={cx(inputClass, "min-h-14 resize-y")} />
+      </div>
+      {failure && (
+        <p role="alert" className="mt-2 rounded-xl bg-rose-wash px-3 py-2 text-sm text-rose-ink">
+          {failure}
+        </p>
+      )}
+      <div className="mt-3 flex justify-end">
+        <Button tone={n ? "primary" : "danger"} disabled={reviewing.isLoading} onClick={() => void submit()}>
+          {reviewing.isLoading ? "Sending…" : !n ? "Decline the suggestion" : declined ? `Accept ${n}, decline ${declined}` : `Accept ${plural(n, "change")}`}
+        </Button>
+      </div>
+    </li>
+  );
 }

@@ -261,11 +261,13 @@ export function Question({
   );
 }
 
-// The first lines of the why, right under the answer; the whole of it opens in a pop-up. For every question, yours too:
-// seeing why the answer is right is the lesson, whoever answered.
+// The first lines of the why (its editors' explanation, else the part of its flashcard that answers it), right under
+// the answer; the whole of it opens in a pop-up. For every question, yours too: seeing why the answer is right is the
+// lesson, whoever answered.
 function WhyTeaser({ entry, card, onOpen }: { entry: Entry; card: MatchQuestion; onOpen: () => void }) {
   const { data: set } = useGetStudySetQuery(card.setId);
   const source = useMemo(() => (set ? whySource(card, set.flashcards) : null), [set, card]);
+  const explanation = plainText(card.explanation);
   const wrong = entry.result === "goal";
   const youMissed = wrong && entry.by !== "me";
   const letter = LETTERS[entry.shown.findIndex((o) => o.pick === "answer")];
@@ -279,10 +281,10 @@ function WhyTeaser({ entry, card, onOpen }: { entry: Entry; card: MatchQuestion;
         <Icon name="review" className="size-3.5 text-bell" />
         <span className="min-w-0 truncate">
           {wrong ? `Why it's ${letter}` : "Why"}
-          {source && <span className="font-normal text-white/55">{`, flashcard ${source.index + 1}${source.passage.title ? `: ${source.passage.title}` : ""}`}</span>}
+          {source && !explanation && <span className="font-normal text-white/55">{`, flashcard ${source.index + 1}${source.passage.title ? `: ${source.passage.title}` : ""}`}</span>}
         </span>
       </span>
-      <span className="mt-1 line-clamp-2 block text-sm text-white/80">{source ? plainText(source.passage.html) : set ? "Nothing explains this question yet." : "…"}</span>
+      <span className="mt-1 line-clamp-2 block text-sm text-white/80">{explanation || (source ? plainText(source.passage.html) : set ? "Nothing explains this question yet." : "…")}</span>
       <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-bell">
         Read why <Icon name="chevronRight" className="size-3.5" />
       </span>

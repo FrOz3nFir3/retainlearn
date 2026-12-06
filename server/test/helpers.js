@@ -8,9 +8,11 @@ import { initMongoDB, mongoDisconnect } from "../src/services/mongo.js";
 import { redis } from "../src/services/redis.js";
 import Users from "../src/models/users/users.mongo.js";
 import Cards from "../src/models/cards/cards.mongo.js";
+import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo.ts";
+import StudySetSuggestion from "../src/models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import { assertLocalRetainlearn } from "../scripts/local-only.js";
 import { runMigrations } from "../src/migrations/runner.js";
-import { cards, PASSWORD, users } from "./fixtures.js";
+import { cards, history, PASSWORD, suggestions, users } from "./fixtures.js";
 
 // The tests' Redis database (1, setup-env.js) is theirs alone, and it's emptied at the start of each test file, so
 // rate-limit counts and sign-in "strikes" left by earlier runs can't block this one.
@@ -35,6 +37,8 @@ export async function startApi() {
   await resetTestRedis();
   await Users.create(users());
   await Cards.insertMany(cards());
+  await StudySetHistory.insertMany(history());
+  await StudySetSuggestion.insertMany(suggestions());
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));

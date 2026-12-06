@@ -1,29 +1,13 @@
 import express from "express";
-import {
-  httpGetPublicUserByUsername,
-  httpSearchUsers,
-} from "./user.controller.js";
-import { httpGetCardsByAuthor } from "../cards/cards.controller.js";
-import { requireAuthenticationWithCSRF } from "../../middleware/auth.middleware.js";
-import { checkReviewPermissions, requireReviewPermission } from "../../middleware/reviewPermission.middleware.js";
+import { httpGetPublicUserByUsername } from "./user.controller.js";
+import { authoredInput, getAuthoredSets } from "../studySets/studySets.controller.ts";
+import { validate } from "../../middleware/validate.ts";
 import { createCacheMiddleware } from "../../middleware/cache.middleware.js";
 
 const usersRouter = express.Router();
 
-// TODO: later have this accept based on usernames only
-// More specific routes should come first - apply cache middleware to GET endpoints
-// The search is for a set's reviewers (to add more), and the check runs before the cache (P0-08).
-usersRouter.get(
-  "/search",
-  requireAuthenticationWithCSRF,
-  checkReviewPermissions,
-  requireReviewPermission,
-  createCacheMiddleware.search(),
-  httpSearchUsers
-);
-
-// Parameterized routes should come after specific routes - apply cache middleware
+// Public profiles, cached. (Searching for people to add as a set's reviewers is GET /api/study-sets/:id/reviewers/search.)
 usersRouter.get("/:username", createCacheMiddleware.users(), httpGetPublicUserByUsername);
-usersRouter.get("/:username/cards", createCacheMiddleware.cards(), httpGetCardsByAuthor);
+usersRouter.get("/:username/cards", validate(authoredInput), createCacheMiddleware.cards(), getAuthoredSets);
 
 export default usersRouter;

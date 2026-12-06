@@ -1,5 +1,6 @@
-// The why behind a quiz question: its linked flashcard, else the closest one as a guess, else none. Each test is a rule
-// written as an example. (Splitting an answer into its parts needs a browser: prototype/e2e app-round-2.mjs checks it.)
+// The why behind a quiz question: its linked flashcard, else the closest one as a guess (not when it's explained), else
+// none. Each test is a rule written as an example. (Splitting an answer into its parts needs a browser: prototype/e2e
+// app-round-2.mjs checks it.)
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closestFlashcards, terms, whySource } from "./why.ts";
@@ -27,6 +28,13 @@ test("an unlinked question gets the closest flashcard, as a guess", () => {
   const source = whySource(q, flashcards);
   assert.equal(source?.flashcard._id, "f2");
   assert.equal(source?.guess, true);
+});
+
+test("an explained question gets no guess: its explanation is the why; a linked one still has its flashcard", () => {
+  const q = { question: "<p>When does the event loop run queued callbacks?</p>", answer: "<p>When the call stack is empty</p>" };
+  assert.equal(whySource(question({ ...q, explanation: "<p>Callbacks wait until nothing else runs.</p>" }), flashcards), null);
+  assert.equal(whySource(question({ ...q, explanation: "<p></p>" }), flashcards)?.guess, true);
+  assert.equal(whySource(question({ ...q, explanation: "<p>Callbacks wait.</p>", flashcardId: "f2" }), flashcards)?.guess, false);
 });
 
 test("nothing close: no why", () => {

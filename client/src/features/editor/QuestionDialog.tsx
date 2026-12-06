@@ -1,130 +1,183 @@
-// A quiz question in a dialog, new or saved (the prototype's QuizEditor): the question, its correct answer, the wrong
-// options (one to seven; a class shows the answer with up to three of them, shuffled), and the flashcard that teaches
-// it. The set's editors save it; anyone else signed in suggests the change. A guest sees it, with a way to sign in.
-import { useRef, useState } from "react";
+// A quiz question in a dialog, new or changed (the prototype's QuizEditor): the question, its correct answer, the wrong
+// options (one to seven; a class shows the answer with up to three of them, shuffled), its difficulty (Auto, worked
+// out from its content, or picked) with the time it gives in matches and the player card's cost, and why the answer
+// is right: the flashcard that teaches it (suggested from the set's words) and an explanation. A new question needs one
+// of the two. What's done here goes into your changes (the bar saves or suggests them). A guest sees it, with a way to
+// sign in.
+import { useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import type { StudySetContent } from "@retainlearn/core";
-import { problemOf } from "#api/problem.ts";
+import { DIFFICULTIES, DIFFICULTY, EDITING, costOf, difficultyOf, timeParts } from "@retainlearn/core";
+import type { Difficulty, Flashcard, Question, QuestionFields } from "@retainlearn/core";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { Field } from "#components/ui/Field.tsx";
+import { Icon } from "#components/ui/Icon.tsx";
 import { IconButton } from "#components/ui/IconButton.tsx";
 import { PickList } from "#components/ui/PickList.tsx";
 import { RichEditor, RichField } from "#components/ui/RichEditor.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { useSaveStudySetMutation } from "./editorApi.ts";
-import type { SetChange } from "./editorApi.ts";
+import { closestFlashcards } from "#features/classes/why.ts";
+import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
-import { SAVE_LABEL, flashcardOptions, isBlank, sameText, savedNotice } from "./shared.ts";
-import type { Access, Notice } from "./shared.ts";
+import { textOf } from "#utils/safeHtml.ts";
+import { DifficultyChip, LinkPicks, timeText, whyOf } from "./QuestionMeta.tsx";
+import { flashcardOptions, isBlank, sameText } from "./shared.ts";
+import type { Access } from "./shared.ts";
 
-const MAX_WRONG = 7;
-type Question = StudySetContent["questions"][number];
 type Props = {
-  set: StudySetContent;
+  eyebrow: string;
+  // As it is in your changes; null: a new one.
   question: Question | null;
   index: number;
-  linkTo?: string | null; // a new question added from a flashcard is linked to it
+  // The flashcards as they are in your changes, to link.
+  flashcards: readonly Flashcard[];
+  // A new question added from a flashcard is linked to it.
+  linkTo?: string | null;
   access: Access;
   onClose: () => void;
-  onSaved: (notice: Notice) => void;
+  // A change's fields: the ones changed, or all of a new one's.
+  onDone: (fields: Partial<QuestionFields>) => void;
 };
 
-export function QuestionDialog({ access, question, ...rest }: Props) {
-  if (access === "guest") return question ? <QuestionView question={question} {...rest} /> : null;
-  return <QuestionForm access={access} question={question} {...rest} />;
+// A wrong option as it's edited: its text as it was (original) is kept when it wasn't touched.
+type Option = { key: string; html: string; changed: boolean; original: string | null };
+let made = 0;
+const blankOption = (): Option => ({ key: `new-${made++}`, html: "", changed: false, original: null });
+const wordsIn = (html: string) => textOf(html).split(" ").filter(Boolean).length;
+
+export function QuestionDialog(props: Props) {
+  return props.access === "guest" ? props.question && <QuestionView {...props} question={props.question} /> : <QuestionForm {...props} />;
 }
 
-type Option = { key: string; html: string; changed: boolean };
-let added = 0;
-
-function QuestionForm({ set, question, index, linkTo, access, onClose, onSaved }: Props & { access: Exclude<Access, "guest"> }) {
-  const exists = (id: string | null | undefined) => !!id && set.flashcards.some((f) => f._id === id);
+function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, onDone }: Props) {
+  const exists = (id: string | null | undefined) => !!id && flashcards.some((f) => f._id === id);
   const [text, setText] = useState({ html: question?.question ?? "", changed: false });
   const [answer, setAnswer] = useState({ html: question?.answer ?? "", changed: false });
-  const original = useRef<Option[]>((question?.wrongAnswers ?? []).map((html, i) => ({ key: `saved-${i}`, html, changed: false })));
-  const [options, setOptions] = useState<Option[]>(() => (question ? original.current : [0, 1, 2].map(() => ({ key: `new-${added++}`, html: "", changed: false }))));
-  const savedLink = question?.flashcardId ?? null;
-  const [link, setLink] = useState<string>(() => [savedLink, linkTo].find(exists) ?? "");
+  const original = useRef<Option[]>((question?.wrongAnswers ?? []).map((html, i) => ({ key: `kept-${i}`, html, changed: false, original: html })));
+  const [options, setOptions] = useState<Option[]>(() => (question ? original.current : [blankOption(), blankOption(), blankOption()]));
+  const [link, setLink] = useState<string>(() => [question?.flashcardId, linkTo].find(exists) ?? "");
+  const [difficulty, setDifficulty] = useState<Difficulty | null>(question?.difficulty ?? null);
+  const [explanation, setExplanation] = useState({ html: question?.explanation ?? "", changed: false });
   const [tried, setTried] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [save, saving] = useSaveStudySetMutation();
+  const [leaving, setLeaving] = useState(false);
+  const radioName = useId();
+  const refs = { question: useRef<HTMLDivElement>(null), answer: useRef<HTMLDivElement>(null), options: useRef<HTMLFieldSetElement>(null), why: useRef<HTMLElement>(null) };
+  // Suggestions are for questions that start without a link (new ones, or the odd unlinked one).
+  const [suggest] = useState(() => !exists(question?.flashcardId) && !exists(linkTo));
 
+  // A field you didn't touch keeps its text as it was (the editor tidies what it loads).
+  const textHtml = text.changed || !question ? text.html : question.question;
+  const answerHtml = answer.changed || !question ? answer.html : question.answer;
+  const explanationHtml = explanation.changed || !question ? (isBlank(explanation.html) ? "" : explanation.html) : question.explanation;
+  const wrongAnswers = useMemo(() => options.map((o) => (o.changed || o.original === null ? o.html : o.original)), [options]);
+  const content = { question: textHtml, answer: answerHtml, wrongAnswers, difficulty };
+  const timing = timeParts(content);
+  const estimate = difficultyOf({ ...content, difficulty: null }).level;
+  const cost = costOf(content);
+  const enough = wordsIn(textHtml) + wordsIn(answerHtml) >= 4;
+  const picks = useMemo(
+    () => (suggest && enough ? closestFlashcards({ question: textHtml, answer: answerHtml, wrongAnswers }, flashcards, 3) : []),
+    [suggest, enough, textHtml, answerHtml, wrongAnswers, flashcards],
+  );
+
+  const tooLong = (html: string) => html.length > EDITING.html;
   const optionErrors = options.map((o, i) => {
     if (isBlank(o.html)) return "Write this option, or remove it.";
-    if (!isBlank(answer.html) && sameText(o.html, answer.html)) return "It's the same as the correct answer.";
+    if (tooLong(o.html)) return `Keep it to ${EDITING.html.toLocaleString("en")} characters.`;
+    if (!isBlank(answerHtml) && sameText(o.html, answerHtml)) return "It's the same as the correct answer.";
     if (options.some((p, j) => j < i && !isBlank(p.html) && sameText(p.html, o.html))) return "It's the same as another option.";
     return null;
   });
-  const errors = { question: isBlank(text.html) ? "Add a question." : null, answer: isBlank(answer.html) ? "Add the correct answer." : null };
-  const valid = !errors.question && !errors.answer && optionErrors.every((e) => !e);
-  const optionsChanged =
-    options.length !== original.current.length || options.some((o, i) => o.changed || o.key !== original.current[i]?.key);
-  const linkChanged = (link || null) !== savedLink;
-  const changed = question ? text.changed || answer.changed || optionsChanged || linkChanged : !isBlank(text.html) || !isBlank(answer.html) || options.some((o) => !isBlank(o.html));
-  const linkedTo = set.flashcards.findIndex((f) => f._id === linkTo);
-  const what = question ? `quiz question ${index + 1}` : linkedTo >= 0 ? `a new quiz question for flashcard ${linkedTo + 1}` : "a new quiz question";
-  const title = question ? `Edit quiz question ${index + 1}` : access === "editor" ? "New quiz question" : "Suggest a quiz question";
-
-  const submit = async () => {
-    setTried(true);
-    if (!valid || !changed) return;
-    const change: SetChange = question
-      ? {
-          quizId: question._id,
-          ...(text.changed ? { quizQuestion: text.html } : {}),
-          ...(answer.changed ? { quizAnswer: answer.html } : {}),
-          ...(optionsChanged ? { options: options.map((o) => o.html) } : {}),
-          ...(linkChanged ? { cardId: link || null } : {}),
-        }
-      : { quizQuestion: text.html, quizAnswer: answer.html, options: options.map((o) => o.html), cardId: link || null };
-    try {
-      const { suggested } = await save({ setId: set._id, change }).unwrap();
-      onSaved(savedNotice(suggested, `Saved ${what}.`, `Suggestion for ${what} sent.`));
-      onClose();
-    } catch (error) {
-      setProblem(problemOf(error, "That didn't save. Check your connection and try again."));
-    }
+  const why = whyOf({ flashcardId: link || null, explanation: explanationHtml }, flashcards);
+  const errors = {
+    question: isBlank(textHtml) ? "Add a question." : tooLong(textHtml) ? `Keep the question to ${EDITING.html.toLocaleString("en")} characters.` : null,
+    answer: isBlank(answerHtml) ? "Add the correct answer." : tooLong(answerHtml) ? `Keep the answer to ${EDITING.html.toLocaleString("en")} characters.` : null,
+    // Every new question needs a "why"; one already in the set without it only gets a warning.
+    why: !question && !why.has ? "Link the flashcard that teaches it, or write an explanation. Learners who miss it need something to read." : null,
   };
-  const updateOption = (key: string, html: string, changed: boolean) => setOptions((list) => list.map((o) => (o.key === key ? { ...o, html, changed } : o)));
+  const valid = !errors.question && !errors.answer && !errors.why && optionErrors.every((e) => !e);
+
+  const optionsChanged = options.length !== original.current.length || options.some((o, i) => o.changed || o.key !== original.current[i]?.key);
+  const fields: Partial<QuestionFields> = question
+    ? {
+        ...(text.changed ? { question: textHtml } : {}),
+        ...(answer.changed ? { answer: answerHtml } : {}),
+        ...(optionsChanged ? { wrongAnswers } : {}),
+        ...((link || null) !== question.flashcardId ? { flashcardId: link || null } : {}),
+        ...(difficulty !== question.difficulty ? { difficulty } : {}),
+        ...(explanation.changed && explanationHtml !== question.explanation ? { explanation: explanationHtml } : {}),
+      }
+    : { question: textHtml, answer: answerHtml, wrongAnswers, flashcardId: link || null, difficulty, explanation: explanationHtml };
+  const changed = question ? Object.keys(fields).length > 0 : !isBlank(textHtml) || !isBlank(answerHtml) || options.some((o) => !isBlank(o.html));
+  const linkTarget = linkTo ? flashcards.findIndex((f) => f._id === linkTo) : -1;
+
+  const updateOption = (key: string, html: string, c: boolean) => setOptions((list) => list.map((o) => (o.key === key ? { ...o, html, changed: c } : o)));
+  const done = () => {
+    setTried(true);
+    if (!changed) return;
+    if (!valid) {
+      const first = errors.question ? "question" : errors.answer ? "answer" : optionErrors.some(Boolean) ? "options" : "why";
+      refs[first].current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
+    onDone(fields);
+    onClose();
+  };
 
   return (
     <Dialog
-      title={title}
-      eyebrow={set.subtopic}
+      title={question ? `Edit quiz question ${index + 1}` : "New quiz question"}
+      eyebrow={eyebrow}
       onClose={onClose}
+      onCloseRequest={() => {
+        if (!changed) return true;
+        setLeaving(true);
+        return false;
+      }}
       wide
       footer={
-        <>
-          <span className="mr-auto self-center text-xs text-ink/50">
-            {question && !changed ? "No changes yet" : `Learners see the answer and up to ${Math.min(3, options.length)} wrong ${options.length === 1 ? "option" : "options"}, shuffled`}
-          </span>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button tone="primary" disabled={!changed || saving.isLoading} onClick={submit}>
-            {saving.isLoading ? "Saving…" : SAVE_LABEL[access]}
-          </Button>
-        </>
+        leaving ? (
+          <>
+            <span className="mr-auto self-center text-sm font-semibold text-bell-ink">Close without keeping your edits?</span>
+            <Button data-autofocus onClick={() => setLeaving(false)}>
+              Keep editing
+            </Button>
+            <Button tone="danger" onClick={onClose}>
+              Discard edits
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="mr-auto self-center text-xs text-ink/50">
+              {question && !changed ? "No changes yet" : `Learners see the answer and up to ${Math.min(3, options.length)} wrong ${options.length === 1 ? "option" : "options"}, shuffled`}
+            </span>
+            <Button onClick={onClose}>Cancel</Button>
+            <Button tone="primary" disabled={!changed} onClick={done}>
+              {question ? "Update question" : "Add question"}
+            </Button>
+          </>
+        )
       }
     >
       <div className="space-y-4">
-        {problem && (
-          <p role="alert" className="rounded-xl bg-rose-wash px-3 py-2 text-sm text-rose-ink">
-            {problem}
-          </p>
-        )}
-        <RichField label="Question" value={text.html} onChange={(html, c) => setText({ html, changed: c })} error={tried ? errors.question : null} placeholder="Ask one clear thing" className="min-h-16" />
-        <RichField
-          label="Correct answer"
-          value={answer.html}
-          onChange={(html, c) => setAnswer({ html, changed: c })}
-          error={tried ? errors.answer : null}
-          hint="Keep it short: it sits next to the wrong options."
-          placeholder="The right answer"
-          compact
-          className="min-h-11"
-        />
-        <fieldset className="space-y-2">
+        <div ref={refs.question}>
+          <RichField label="Question" value={question?.question ?? ""} onChange={(html, c) => setText({ html, changed: c })} error={tried ? errors.question : null} placeholder="Ask one clear thing" className="min-h-16" />
+        </div>
+        <div ref={refs.answer}>
+          <RichField
+            label="Correct answer"
+            value={question?.answer ?? ""}
+            onChange={(html, c) => setAnswer({ html, changed: c })}
+            error={tried ? errors.answer : null}
+            hint="Keep it short: it sits next to the wrong options."
+            placeholder="The right answer"
+            compact
+            className="min-h-11"
+          />
+        </div>
+
+        <fieldset ref={refs.options} className="space-y-2">
           <legend className="mb-1.5 text-sm font-semibold">Wrong options</legend>
           {options.map((o, i) => (
             <div key={o.key}>
@@ -135,7 +188,7 @@ function QuestionForm({ set, question, index, linkTo, access, onClose, onSaved }
                 <div className="min-w-0 flex-1">
                   <RichEditor
                     label={`Wrong option ${i + 1}`}
-                    value={o.html}
+                    value={o.original ?? ""}
                     onChange={(html, c) => updateOption(o.key, html, c)}
                     invalid={tried && !!optionErrors[i]}
                     placeholder="A believable wrong answer"
@@ -143,37 +196,105 @@ function QuestionForm({ set, question, index, linkTo, access, onClose, onSaved }
                     className="min-h-10"
                   />
                 </div>
-                <IconButton
-                  icon="x"
-                  label={`Remove wrong option ${i + 1}`}
-                  size="sm"
-                  className="mt-10"
-                  disabled={options.length <= 1}
-                  onClick={() => setOptions((list) => list.filter((x) => x.key !== o.key))}
-                />
+                <IconButton icon="x" label={`Remove wrong option ${i + 1}`} size="sm" className="mt-10" disabled={options.length <= 1} onClick={() => setOptions((list) => list.filter((x) => x.key !== o.key))} />
               </div>
               {tried && optionErrors[i] && <p className="mt-1 ml-8 text-xs font-medium text-rose-ink">{optionErrors[i]}</p>}
             </div>
           ))}
-          <Button size="sm" icon="plus" disabled={options.length >= MAX_WRONG} onClick={() => setOptions((list) => [...list, { key: `new-${added++}`, html: "", changed: false }])}>
+          <Button size="sm" icon="plus" disabled={options.length >= EDITING.wrongAnswers.max} onClick={() => setOptions((list) => [...list, blankOption()])}>
             Add a wrong option
           </Button>
         </fieldset>
-        <Field label="The flashcard that teaches it" hint="Type a word from it, or its number, to find it. Learners who miss the question read this flashcard's answer, and the question comes up with it in rounds.">
-          {({ id, describedBy }) => <PickList id={id} aria-describedby={describedBy} value={link} onChange={setLink} options={flashcardOptions(set.flashcards, [{ value: "", label: "Not linked" }])} />}
-        </Field>
+
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-semibold">Difficulty</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {[null, ...DIFFICULTIES].map((level) => {
+              const on = difficulty === level;
+              return (
+                <label
+                  key={level ?? "auto"}
+                  className={cx(
+                    "flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold transition-colors has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-brand/20 pointer-coarse:min-h-11",
+                    on ? "border-brand bg-brand text-white" : "border-ink/12 bg-surface text-ink/70 hover:border-brand/50",
+                  )}
+                >
+                  <input type="radio" name={radioName} className="sr-only" checked={on} onChange={() => setDifficulty(level)} />
+                  {level ? DIFFICULTY[level].label : `Auto: ${DIFFICULTY[estimate].label}`}
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-2 flex items-start gap-2 rounded-xl bg-ink/[0.035] px-3 py-2 text-xs text-ink/65">
+            <Icon name="clock" className="mt-px size-4 shrink-0 text-ink/45" />
+            <span>
+              <strong className="font-semibold text-ink">{timing.seconds} s to answer in matches</strong>: {timeText(timing)}. It plays as a {cost}-cost player card.
+            </span>
+          </p>
+          <p className="mt-1.5 text-xs text-ink/55">Auto guesses from the length, the code and whether it asks what the code logs. Pick a level when the guess is off, like a short question with tricky output.</p>
+        </fieldset>
+
+        <section ref={refs.why} aria-labelledby={`${radioName}-why`} className="space-y-3 rounded-2xl border border-ink/[0.08] p-3 sm:p-4">
+          <div>
+            <h2 id={`${radioName}-why`} className="text-sm font-semibold">
+              Why it's right
+            </h2>
+            <p className="mt-0.5 text-xs text-ink/55">
+              Shown after someone answers, most of all when they miss it. Link the flashcard that teaches it, write an explanation, or both.{!question && " A new question needs at least one."}
+            </p>
+          </div>
+          {tried && errors.why && (
+            <p role="alert" className="rounded-xl bg-rose-wash px-3 py-2 text-xs font-medium text-rose-ink">
+              {errors.why}
+            </p>
+          )}
+          {question && !why.has && <p className="rounded-xl bg-bell-wash px-3 py-2 text-xs font-medium text-bell-ink">This question has no "why" yet, so people who miss it get nothing to read. You can still keep it without one.</p>}
+
+          <Field label="The flashcard that teaches it" hint="Type a word from it, or its number, to find it. Learners who miss the question read this flashcard, and the question comes up with it in rounds.">
+            {({ id, describedBy }) => <PickList id={id} aria-describedby={describedBy} value={link} onChange={setLink} options={flashcardOptions(flashcards, [{ value: "", label: "Not linked" }])} />}
+          </Field>
+          {!question && linkTarget >= 0 && link === linkTo && (
+            <p className="flex items-start gap-2 text-xs text-brand">
+              <Icon name="review" className="mt-px size-4 shrink-0" /> Linked to flashcard {linkTarget + 1} because you're adding this question from it. Pick another above if it belongs elsewhere.
+            </p>
+          )}
+          {suggest && (
+            <div>
+              <h3 className="mb-1.5 text-xs font-semibold text-ink/55">Suggested from this set</h3>
+              {!enough ? (
+                <p className="text-xs text-ink/50">Suggestions appear once the question and answer have a few words.</p>
+              ) : picks.length ? (
+                <>
+                  <LinkPicks picks={picks} flashcards={flashcards} value={link || null} onPick={setLink} />
+                  <p className="mt-1.5 text-[11px] text-ink/50">Matched by the words they share, so check it's the one that teaches this.</p>
+                </>
+              ) : (
+                <p className="text-xs text-ink/50">No close matches in this set. Pick one from the list, or write an explanation.</p>
+              )}
+            </div>
+          )}
+
+          <RichField
+            label="Explanation"
+            value={question?.explanation ?? ""}
+            onChange={(html, c) => setExplanation({ html, changed: c })}
+            hint="Why the right answer is right, in a sentence or two. Shown first when someone misses it."
+            placeholder="Why is the right answer right?"
+            className="min-h-16"
+          />
+        </section>
       </div>
     </Dialog>
   );
 }
 
-function QuestionView({ set, question, index, onClose }: Omit<Props, "access" | "question"> & { question: Question }) {
+function QuestionView({ eyebrow, question, index, flashcards, onClose }: Props & { question: Question }) {
   const location = useLocation();
-  const linked = set.flashcards.findIndex((f) => f._id === question.flashcardId);
+  const why = whyOf(question, flashcards);
   return (
     <Dialog
       title={`Quiz question ${index + 1}`}
-      eyebrow={set.subtopic}
+      eyebrow={eyebrow}
       onClose={onClose}
       wide
       footer={
@@ -200,9 +321,16 @@ function QuestionView({ set, question, index, onClose }: Omit<Props, "access" | 
           ))}
         </ul>
         <div className="flex flex-wrap gap-1.5">
-          {linked >= 0 ? <Chip tone="brand">Linked to flashcard {linked + 1}</Chip> : <Chip tone="cold">Not linked to a flashcard</Chip>}
+          {why.linked >= 0 ? <Chip tone="brand">Linked to flashcard {why.linked + 1}</Chip> : !why.has && <Chip tone="orange">No "why" yet</Chip>}
           <Chip>{plural(question.wrongAnswers.length + 1, "option")}</Chip>
+          <DifficultyChip question={question} />
         </div>
+        {why.explained && (
+          <section>
+            <h2 className="mb-1 text-xs font-semibold text-ink/50">Explanation</h2>
+            <RichText html={question.explanation} />
+          </section>
+        )}
       </div>
     </Dialog>
   );

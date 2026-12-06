@@ -6,8 +6,9 @@ import { MAX_RECALL_POINTS } from "./answers.ts";
 import { PathContent, StepId, TEST_OUT } from "./paths.ts";
 import type { PathStep, PathVersion, PathVisibility, StepCheck, StepSet } from "./paths.ts";
 import { CLASS_MODES } from "./timetable.ts";
-import { Changes, EDITING, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC_MAX } from "./studySetChanges.ts";
+import { Changes, EDITING, SetSubtopic, SetTopic } from "./studySetChanges.ts";
 import type { Change, Clash, Flashcard, Question } from "./studySetChanges.ts";
+import type { Difficulty } from "./answerTime.ts";
 import type { ClassMode, Period } from "./timetable.ts";
 import { BOT_LEVELS, BotSeed } from "./bots.ts";
 import type { Bot, BotLevel } from "./bots.ts";
@@ -187,17 +188,20 @@ export const SubjectParams = z.object({ name: SubjectName });
 export type SubjectSet = { _id: string; topic: string; subtopic: string; flashcards: number; questions: number };
 export type Subject = { name: string; sets: SubjectSet[] };
 
-// POST /api/cards: a new study set in a subject, from the subject's page. The old endpoint, with its old field names,
-// until the editor's own endpoints replace it (P1-11); it answers with the new set, its _id among the rest.
-export const NewStudySet = z.object({
-  mainTopic: z.string().trim().min(1, "Give the set a topic.").max(STUDY_SET_TOPIC_MAX, `Keep the topic to ${STUDY_SET_TOPIC_MAX} characters.`),
-  subTopic: z.string().trim().min(1, "Say which part of the topic it covers.").max(STUDY_SET_SUBTOPIC_MAX, `Keep it to ${STUDY_SET_SUBTOPIC_MAX} characters.`),
-  category: SubjectName,
-});
+// POST /api/study-sets: a new study set in a subject, from the subject's page, by its topic, subtopic and subject (the
+// rules a rename follows too). It answers 201 with the new set's _id; its editor opens next. 409 when the subject has a
+// set by that name; 429 past the day's limit (fewer for a new account, whose sets start unlisted).
+export const NewStudySet = z.object({ topic: SetTopic, subtopic: SetSubtopic, category: SubjectName });
 export type NewStudySetBody = z.input<typeof NewStudySet>;
+export type StudySetMade = { _id: string };
 
-// POST /api/card/:id/report: "Report this set" (P0-14), with a reason and an optional note. The old endpoint's name
-// until the editing API (P1-11). The reasons are the ones the reports collection keeps (studySetReports.mongo.js).
+// GET /api/users/:username/cards: the study sets someone made, on their profile, AUTHORED_PER_PAGE at a time. Today's
+// address and answer (profileApi.ts reads it into the new names) until the account's endpoints are renamed together.
+export const AUTHORED_PER_PAGE = 9;
+export const AuthoredSetsQuery = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) });
+
+// POST /api/study-sets/:id/report: "Report this set" (P0-14), with a reason and an optional note. The reasons are the
+// ones the reports collection keeps (studySetReports.mongo.js).
 export const REPORT_REASONS = ["spam", "offensive", "wrong", "other"] as const;
 export const REPORT_NOTE_MAX = 500;
 export const StudySetReport = z.object({
@@ -226,7 +230,7 @@ export type StudySetSuggestBody = z.input<typeof StudySetSuggest>;
 // GET /api/study-sets/:id/suggestions: the open suggestions, the latest sent first: every one for the set's reviewers
 // (with who sent it), only your own for anyone else. Each change with its status and the changes it needs accepted
 // with it (by _id). legacy: one sent with the old editor before the editing API, as it was: it can only be declined,
-// and it lapses after 15 days like the rest.
+// and it lapses after 15 days like the rest. review: a decided one's reviewer, when, and their note to whoever sent it.
 export type SuggestionStatus = "open" | "legacy" | "accepted" | "partly" | "declined";
 export type SuggestedChange = { _id: string; change: Change; status: "open" | "accepted" | "declined" | "clashed"; needs: string[] };
 export type SuggestionView = {
@@ -241,8 +245,12 @@ export type SuggestionView = {
   status: SuggestionStatus;
   changes: SuggestedChange[];
   legacy: { summary: string } | null;
+  review: { by: PersonShown | null; at: string; note: string } | null;
 };
 export type StudySetSuggestions = { suggestions: SuggestionView[] };
+// What sending one answers: the suggestion as it's kept, and the changes that clash with the set as it is now (kept in
+// it, for its reviewers to see).
+export type SuggestionSent = { suggestion: SuggestionView; clashes: Clash[] };
 
 // POST /api/study-sets/:id/suggestions/:suggestionId/review: a reviewer's decision, change by change: the changes to
 // accept (by _id; the rest are declined) and a note for whoever sent it. The accepted are applied as one save, credited
@@ -299,6 +307,14 @@ export const ReviewersAdd = z.object({ usernames: z.array(Username).min(1).max(2
 export type ReviewersAddBody = z.input<typeof ReviewersAdd>;
 export const ReviewerParams = z.object({ id: ObjectIdHex, username: Username });
 export type StudySetReviewers = { reviewers: (PersonShown & { author: boolean })[] };
+// GET /api/study-sets/:id/reviewers/search: people to add, by any part of their name or username (or their whole email
+// address, which is never shown), REVIEWER_SEARCH_PER_PAGE at a time; for the set's reviewers only.
+export const REVIEWER_SEARCH_PER_PAGE = 10;
+export const ReviewerSearchQuery = z.object({
+  search: z.string().trim().min(2, "Type at least 2 characters.").max(100),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type ReviewerSearchResult = { people: PersonShown[]; more: boolean };
 
 export const NewPassword = z
   .string()
@@ -513,8 +529,20 @@ export type StadiumChoice = { subject: string; topic: string; set: string | null
 export type ScopeOn = { subject: string; topic: string; set: { _id: string; title: string } | null; path: { _id: string; title: string } | null };
 
 // A question as the stadium shows it: its set, and its topic line (the short topic of the flashcard it's linked to,
-// else the set's subtopic).
-export type StadiumQuestion = { _id: string; setId: string; subtopic: string; topic: string; question: string; answer: string; wrongAnswers: string[]; flashcardId: string | null };
+// else the set's subtopic). difficulty (null: Auto) is its editors', the one its clock and cost come from on both
+// sides of a match (answerTime.ts); explanation ("" for none) shows first under "Why?".
+export type StadiumQuestion = {
+  _id: string;
+  setId: string;
+  subtopic: string;
+  topic: string;
+  question: string;
+  answer: string;
+  wrongAnswers: string[];
+  flashcardId: string | null;
+  difficulty: Difficulty | null;
+  explanation: string;
+};
 
 // Today's daily penalties in a topic, done: the score and each penalty's goal or miss.
 export type PenaltiesDone = { score: number; goals: boolean[] };

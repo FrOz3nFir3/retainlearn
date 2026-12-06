@@ -5,7 +5,7 @@
 // (what it is, who made it and when, its details edited in place) and the noticeboard (the latest changes). While the
 // set, your progress and your settings load, its skeleton. Someone not signed in can study, and is told signing in
 // saves it. The description is the editor's HTML, shown as user content.
-import { Suspense, lazy, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { isClassStep, isPlayerCard, reviewLoad, roundState, setRounds, shortTopic, studyPlan, studySetStats } from "@retainlearn/core";
@@ -31,7 +31,6 @@ import { setPath, stepPath } from "#features/classes/modes.ts";
 import { recallPoints } from "#features/classes/recallPoints.ts";
 import { useGetHistoryInfiniteQuery, useGetSuggestionsQuery } from "#features/editor/editorApi.ts";
 import { daysAgo } from "#features/editor/shared.ts";
-import type { Notice } from "#features/editor/shared.ts";
 import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 import { stadiumHref } from "#features/stadium/addresses.ts";
 import { useGetStadiumQuery } from "#features/stadium/stadiumApi.ts";
@@ -167,7 +166,7 @@ type ViewProps = {
 
 function ClassroomView({ set, progress, when, signedIn, view: picked, onView, overRoom, path, stadium }: ViewProps) {
   const order = progress?.order ?? null;
-  const rounds: SetRound[] = useMemo(() => setRounds(set, order, (f) => reviewLoad(recallPoints(f.answer).length)), [set, order]);
+  const rounds: SetRound[] = useMemo(() => setRounds(set, order, (f) => reviewLoad(recallPoints(f).length)), [set, order]);
   const states = rounds.map((r) => roundState(r, progress, when));
   const stats = studySetStats(set, progress, when);
   const held = Object.values(progress?.questions ?? {}).filter((q) => isPlayerCard(q)).length;
@@ -182,7 +181,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
 
   // Up next and what else there is to do here: one rule for everywhere that suggests it (core's studyPlan). A set
   // with only flashcards, or only questions, shows what it has.
-  const plan = studyPlan({ rounds, states, progress, when, view: picked, loadOf: (f) => reviewLoad(recallPoints(f.answer).length), stadium });
+  const plan = studyPlan({ rounds, states, progress, when, view: picked, loadOf: (f) => reviewLoad(recallPoints(f).length), stadium });
   const view = plan.view;
   const next = plan.next;
   const hrefOf = (action: NextStep["action"]) => (isClassStep(action) ? stepPath(set._id, action) : stadiumHref({ subject: set.category, topic: stadium?.topic ?? set.topic, set: action.stadium.set ? set._id : null }));
@@ -331,11 +330,11 @@ function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signe
   const suggestions = useGetSuggestionsQuery(set._id, { skip: !signedIn });
   const me = useMyUsername();
   const edit = `${setPath(set._id)}/edit`;
-  const waiting = suggestions.data?.length ?? 0;
+  const waiting = suggestions.data?.filter((s) => s.status === "open" || s.status === "legacy").length ?? 0;
   const rows: [IconName, string, string, string][] = [
     ["review", "Flashcards", plural(set.flashcards.length, "flashcard"), "flashcards"],
     ["quiz", "Quiz questions", plural(set.questions.length, "question"), "questions"],
-    ...(signedIn ? [["inbox", "Review queue", waiting ? `${waiting} waiting` : "Nothing waiting", "review-queue"] as [IconName, string, string, string]] : []),
+    ...(signedIn ? [["inbox", "Suggestions", waiting ? `${waiting} waiting` : "Nothing waiting", "suggestions"] as [IconName, string, string, string]] : []),
     ["users", "Reviewers", plural(set.reviewers, "reviewer"), "reviewers"],
     ["clock", "History", "Every change", "history"],
   ];
@@ -353,7 +352,7 @@ function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signe
             <>
               <Icon name={icon} className="size-4 shrink-0 text-ink/50" />
               <span className="flex-1 font-medium">{signedIn || view === "reviewers" ? label : `See its ${label.toLowerCase()}`}</span>
-              <span className={cx("text-xs", view === "review-queue" && waiting ? "font-semibold text-bell-ink" : "text-ink/50")}>{note}</span>
+              <span className={cx("text-xs", view === "suggestions" && waiting ? "font-semibold text-bell-ink" : "text-ink/50")}>{note}</span>
             </>
           );
           return (
@@ -379,14 +378,10 @@ function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signe
 }
 
 // What the set is (the prototype's About): its topic, subtopic and description, when it was made and last changed and
-// by whom, and its details edited right here (the editor's Details: its reviewers save, anyone else suggests). The
-// dialog's rich text editor is loaded only when it opens.
-const DetailsDialog = lazy(() => import("#features/editor/DetailsDialog.tsx").then((m) => ({ default: m.DetailsDialog })));
+// by whom, and the way to change its details: the editor, with its Details open (changes are made there, with the rest).
 const onDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
 
 export function About({ set, signedIn, reviewer }: { set: StudySetContent; signedIn: boolean; reviewer: boolean }) {
-  const [editing, setEditing] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
   const created = onDay(set.createdAt);
   const updated = onDay(set.updatedAt);
   return (
@@ -396,13 +391,11 @@ export function About({ set, signedIn, reviewer }: { set: StudySetContent; signe
           About
         </h2>
         {signedIn && (
-          <Button size="sm" icon="edit" onClick={() => setEditing(true)}>
+          <Link to={`${setPath(set._id)}/edit?details=open`} className={buttonClass("quiet", "sm")}>
+            <Icon name="edit" className="size-4 shrink-0" />
             {reviewer ? "Edit details" : "Suggest a change"}
-          </Button>
+          </Link>
         )}
-      </div>
-      <div role="status" className="empty:hidden">
-        {notice && <p className={cx("mb-2 rounded-xl px-3 py-2 text-sm", NOTICE_TONE[notice.tone])}>{notice.text}</p>}
       </div>
       <div className="rounded-2xl border border-ink/[0.08] bg-surface p-3.5 text-sm">
         <dl className="space-y-2">
@@ -426,11 +419,6 @@ export function About({ set, signedIn, reviewer }: { set: StudySetContent; signe
           </p>
         )}
       </div>
-      {editing && (
-        <Suspense fallback={null}>
-          <DetailsDialog set={set} access={reviewer ? "editor" : "contributor"} onClose={() => setEditing(false)} onSaved={setNotice} />
-        </Suspense>
-      )}
     </section>
   );
 }
@@ -443,12 +431,11 @@ function AboutRow({ label, children }: { label: string; children: ReactNode }) {
     </div>
   );
 }
-const NOTICE_TONE: Record<Notice["tone"], string> = { mint: "bg-mint-wash text-mint-ink", bell: "bg-bell-wash text-bell-ink", rose: "bg-rose-wash text-rose-ink" };
 
 // The latest changes to the set (the prototype's noticeboard): three, and the way to all of them.
 function Noticeboard({ set }: { set: StudySetContent }) {
   const history = useGetHistoryInfiniteQuery({ setId: set._id, search: "" });
-  const latest = (history.data?.pages[0]?.logs ?? []).filter((entry) => entry._id && entry.summary).slice(0, 3);
+  const latest = (history.data?.pages[0]?.entries ?? []).slice(0, 3);
   return (
     <section aria-labelledby="notices-title">
       <div className="mb-2 flex items-baseline justify-between gap-3">
@@ -467,7 +454,7 @@ function Noticeboard({ set }: { set: StudySetContent }) {
             <li key={entry._id} className="rounded-2xl border border-ink/[0.07] bg-surface px-3 py-2.5">
               <p className="line-clamp-2 text-sm">{entry.summary.replace(/^Collaborative Edit: /, "")}</p>
               <p className="mt-0.5 text-xs text-ink/50">
-                {entry.user.name || "A deleted account"}, {daysAgo(entry.timestamp)}
+                {entry.by?.name || "A deleted account"}, {daysAgo(entry.at)}
               </p>
             </li>
           ))}
