@@ -25,6 +25,7 @@ import { ids, PASSWORD } from "./fixtures.js";
 import Users from "../src/models/users/users.mongo.js";
 import StudySetSuggestion from "#models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
+import Cards from "#models/cards/cards.mongo.js";
 
 const { ObjectId } = mongoose.Types;
 const js = String(ids.js);
@@ -327,4 +328,29 @@ test("a flashcard's recall overrides keep their keys as the answer names its par
 
   const tooLong = { mode: "auto", points: { [`main›${"x".repeat(160)}`]: { hidden: true } } };
   assert.equal((await send("POST", `/api/study-sets/${js}/changes`, ada, { version, changes: [{ kind: "editFlashcard", id, before: { recall }, after: { recall: tooLong } }] })).status, 400);
+});
+
+// Goes with the old names in studySets.model.ts, once production has none.
+test("a set still under the old field names (saved by the server before 0010's) reads as one under the new, and its next save leaves only the new names", async () => {
+  const [setId, card, question] = [new ObjectId(), new ObjectId(), new ObjectId()];
+  await Cards.collection.insertOne({
+    _id: setId,
+    "main-topic": "Old",
+    "sub-topic": "Names",
+    category: "Programming",
+    author: ids.author,
+    reviewers: [ids.author],
+    review: [{ _id: card, question: "<p>Q</p>", answer: "<p>A</p>" }],
+    quizzes: [{ _id: question, quizQuestion: "<p>Q?</p>", quizAnswer: "Yes", options: [{ _id: new ObjectId(), value: "No" }], minimumOptions: 2, flashcardId: card }],
+    updatedAt: new Date(),
+  });
+  const content = await contentOf(String(setId));
+  assert.deepEqual(
+    [content.topic, content.subtopic, content.flashcards.map(cardFields), content.questions],
+    ["Old", "Names", [{ question: "<p>Q</p>", answer: "<p>A</p>", recall: null }], [{ _id: String(question), question: "<p>Q?</p>", answer: "Yes", wrongAnswers: ["No"], flashcardId: String(card), difficulty: null, explanation: "" }]],
+  );
+  await save(ada, [{ kind: "editFlashcard", id: String(card), before: { answer: "<p>A</p>" }, after: { answer: "<p>B</p>" } }], 200, String(setId));
+  const stored = await Cards.collection.findOne({ _id: setId });
+  assert.deepEqual(["main-topic", "sub-topic", "review", "quizzes"].filter((name) => stored && name in stored), [], "the old names are gone");
+  assert.deepEqual([stored?.topic, stored?.subtopic, stored?.flashcards[0].answer, stored?.questions[0].wrongAnswers], ["Old", "Names", "<p>B</p>", ["No"]]);
 });

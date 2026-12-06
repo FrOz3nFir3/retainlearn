@@ -1,16 +1,16 @@
 import { Schema, model } from "mongoose";
 
-const optionSchema = new Schema({
-  value: { type: String, required: true },
-});
+// The fields have the API's names since migration 0010 (before it: main-topic, sub-topic, review, quizzes, and a
+// question's quizQuestion, quizAnswer, options and minimumOptions). studySets.model.ts still reads a set under the old
+// names when it has them (see "The old names" there).
 
-// difficulty: its editors' (null: Auto, estimated from its content); explanation: why the answer is right, in HTML,
-// shown first under "Why?" ("" for none). Both from the editing API (PLAN 14.14, point 7).
-const quizSchema = new Schema({
-  quizQuestion: { type: String, required: true },
-  quizAnswer: { type: String, required: true },
-  options: { type: [optionSchema], default: [] },
-  minimumOptions: { type: Number, default: 2 },
+// wrongAnswers: the other options, as HTML (1 to 7, core's EDITING). difficulty: its editors' (null: Auto, estimated
+// from its content); explanation: why the answer is right, in HTML, shown first under "Why?" ("" for none). Both from
+// the editing API (PLAN 14.14, point 7).
+const questionSchema = new Schema({
+  question: { type: String, required: true },
+  answer: { type: String, required: true },
+  wrongAnswers: { type: [String], default: [] },
   flashcardId: { type: Schema.Types.ObjectId, required: false },
   difficulty: { type: String, enum: ["easy", "medium", "hard", null], default: null },
   explanation: { type: String, default: "" },
@@ -18,7 +18,7 @@ const quizSchema = new Schema({
 
 // recall: how the answer is reviewed, when an editor changed what the app works out (core's RecallOverrides; null: as
 // worked out). From the editing API (PLAN 14.14, point 7).
-const reviewSchema = new Schema({
+const flashcardSchema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
   recall: { type: Schema.Types.Mixed, default: null },
@@ -26,11 +26,11 @@ const reviewSchema = new Schema({
 
 const cardsSchema = new Schema(
   {
-    "main-topic": {
+    topic: {
       type: String,
       required: true,
     },
-    "sub-topic": {
+    subtopic: {
       type: String,
       required: true,
     },
@@ -38,12 +38,12 @@ const cardsSchema = new Schema(
       type: String,
       required: true,
     },
-    review: {
-      type: [reviewSchema],
+    flashcards: {
+      type: [flashcardSchema],
       default: [],
     },
-    quizzes: {
-      type: [quizSchema],
+    questions: {
+      type: [questionSchema],
       default: [],
     },
     description: {
@@ -85,6 +85,10 @@ const cardsSchema = new Schema(
 // A person's sets, the last changed first: their profile's list, and how many they made in the last day (the cap on
 // making them). Made by migration 0009.
 cardsSchema.index({ author: 1, updatedAt: -1 });
+// One set to a name: in a subject, no two sets share a topic and subtopic, exactly as typed (after core's tidySpaces).
+// nameTaken (studySets.model.ts) checks first, to say so; this makes it certain when two are made or renamed at once.
+// Its subject first, so it also finds a subject's sets. Made by migration 0010.
+cardsSchema.index({ category: 1, topic: 1, subtopic: 1 }, { unique: true });
 
 // Study sets. Their model is still called "Card" (the code reads them in studySets.model.ts); the collection was renamed
 // from `cards` to `study_sets` (migrations/0002-study-set-names.js), so the database says what they are. Raw queries

@@ -14,6 +14,7 @@ import { migrationStatus, runAtStartup, runMigrations, shouldRunMigrations } fro
 import migrations from "../src/migrations/index.js";
 import * as editingMigration from "../src/migrations/0008-editing.js";
 import * as editingAgainMigration from "../src/migrations/0009-editing-again.js";
+import * as fieldNamesMigration from "../src/migrations/0010-field-names.js";
 import Users from "../src/models/users/users.mongo.js";
 import Cards from "../src/models/cards/cards.mongo.js";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
@@ -504,8 +505,8 @@ test("0005 brings over what's been studied in the old app since the first copy: 
   assert.ok(lines.includes(plan), lines.join("\n"));
   assert.deepEqual(await db.collection("progress").findOne({ userId: t.lee, setId: t.set }), first, "the dry run wrote nothing");
 
-  // 0005 runs next (later migrations after it).
-  const { ran } = await runMigrations(db, { log: quiet });
+  // 0005 runs next, as it did on production: before 0010, which renames the sets' fields it reads.
+  const { ran } = await runMigrations(db, { list: migrations.slice(0, 5), log: quiet });
   assert.equal(ran[0], "0005-copy-progress-again", ran.join(", "));
   const again = await db.collection("progress").findOne({ userId: t.lee, setId: t.set });
   const [f1, f2, f3] = t.f.map(String);
@@ -658,6 +659,82 @@ test("0009 copies what the old editor wrote since 0008, removes the legacy sugge
   const again = [];
   await editingAgainMigration.up(db, { dryRun: false, log: (text) => again.push(text), fail: assert.fail });
   assert.ok(again.every((line) => line.endsWith(": already there")), again.join("\n"));
+});
+
+test("0010 gives the sets' fields the API's names and makes the name index; a set with both keeps the old values; again, it changes nothing", async () => {
+  const sets = db.collection("study_sets");
+  const oid = () => new mongoose.Types.ObjectId();
+  const [old, both, fresh, card, q1, q2] = [oid(), oid(), oid(), oid(), oid(), oid()];
+  const updatedAt = new Date("2026-12-01T10:00:00Z");
+  const flashcard = { _id: card, question: "<p>Q</p>", answer: "<p>A</p>" };
+  await sets.insertMany([
+    {
+      _id: old,
+      "main-topic": "JavaScript",
+      "sub-topic": "Basics",
+      category: "Programming",
+      review: [flashcard],
+      quizzes: [
+        { _id: q1, quizQuestion: "<p>One?</p>", quizAnswer: "Yes", options: [{ _id: oid(), value: "No" }, { _id: oid(), value: "Maybe" }], minimumOptions: 2, flashcardId: card },
+        { _id: q2, quizQuestion: "<p>Two?</p>", quizAnswer: "No", options: [{ _id: oid(), value: "Yes" }], minimumOptions: 2, flashcardId: null, difficulty: "hard", explanation: "<p>Because.</p>" },
+      ],
+      updatedAt,
+    },
+    // Saved under the old names by the server before 0010's, after it had new ones: the old ones are the newer.
+    { _id: both, topic: "Stale", subtopic: "Stale", "main-topic": "CSS", "sub-topic": "Basics", category: "Programming", flashcards: [], review: [flashcard], questions: [], quizzes: [], updatedAt },
+    { _id: fresh, topic: "HTML", subtopic: "Basics", category: "Programming", flashcards: [], questions: [], updatedAt },
+  ]);
+  await runMigrations(db, { list: migrations.slice(0, 9), log: quiet }); // up to 0009
+  const freshBefore = await sets.findOne({ _id: fresh });
+
+  const lines = [];
+  await runMigrations(db, { dryRun: true, log: (text) => lines.push(text), problem: assert.fail });
+  for (const line of ["  study_sets: 2 set(s) will get the new field names", "  study_sets category + topic + subtopic (unique): will be made; no value is shared"]) {
+    assert.ok(lines.includes(line), `${line}\nnot in:\n${lines.join("\n")}`);
+  }
+  assert.equal(await sets.countDocuments({ "main-topic": { $exists: true } }), 2, "the dry run renamed nothing");
+
+  await runMigrations(db, { log: quiet });
+  const { _id, contentAt, ...renamed } = await sets.findOne({ _id: old });
+  assert.deepEqual(renamed, {
+    topic: "JavaScript",
+    subtopic: "Basics",
+    category: "Programming",
+    flashcards: [flashcard],
+    questions: [
+      { _id: q1, question: "<p>One?</p>", answer: "Yes", wrongAnswers: ["No", "Maybe"], flashcardId: card },
+      { _id: q2, question: "<p>Two?</p>", answer: "No", wrongAnswers: ["Yes"], flashcardId: null, difficulty: "hard", explanation: "<p>Because.</p>" },
+    ],
+    updatedAt,
+  });
+  const kept = await sets.findOne({ _id: both });
+  assert.deepEqual([kept.topic, kept.subtopic, kept.flashcards, "main-topic" in kept, "review" in kept], ["CSS", "Basics", [flashcard], false, false], "the old values win, as the code reads them");
+  assert.deepEqual(await sets.findOne({ _id: fresh }), freshBefore, "a set with only the new names is left as it is");
+  const index = (await sets.indexes()).find((i) => JSON.stringify(i.key) === JSON.stringify({ category: 1, topic: 1, subtopic: 1 }));
+  assert.equal(index?.unique, true, "one set to a name");
+  await assert.rejects(sets.insertOne({ category: "Programming", topic: "JavaScript", subtopic: "Basics" }), (error) => error.code === 11000);
+
+  const everything = await sets.find().sort({ _id: 1 }).toArray();
+  const again = [];
+  await fieldNamesMigration.up(db, { dryRun: false, log: (text) => again.push(text), fail: assert.fail });
+  assert.deepEqual(again, ["study_sets category + topic + subtopic (unique): already there"]);
+  assert.deepEqual(await sets.find().sort({ _id: 1 }).toArray(), everything);
+});
+
+test("0010 renames the fields but won't make the name index while two sets share a name: that's sorted out by hand", async () => {
+  const sets = db.collection("study_sets");
+  const twin = () => ({ "main-topic": "JavaScript", "sub-topic": "Basics", category: "Programming", review: [], quizzes: [], updatedAt: new Date() });
+  await sets.insertMany([twin(), twin()]);
+  await runMigrations(db, { list: migrations.slice(0, 9), log: quiet });
+
+  const problems = [];
+  await runMigrations(db, { dryRun: true, log: quiet, problem: (text) => problems.push(text) });
+  assert.deepEqual(problems, ["0010-field-names: study_sets category + topic + subtopic (unique): 1 name(s) belong to more than one set. Make them unique first."]);
+
+  await assert.rejects(runMigrations(db, { log: quiet }), /0010-field-names stopped: study_sets category \+ topic \+ subtopic \(unique\): 1 value\(s\) belong to more than one document/);
+  assert.equal(await sets.countDocuments({ topic: "JavaScript", "main-topic": { $exists: false } }), 2, "renamed: the code reads either name");
+  assert.ok(!(await sets.indexes()).some((i) => i.key.topic), "no name index yet");
+  assert.ok(!(await recorded()).includes("0010-field-names"), "it runs again at the next start");
 });
 
 test("every numbered file in src/migrations is in the list, in order", async () => {

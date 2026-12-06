@@ -2,8 +2,8 @@
 // from everyone else and their review change by change, history with undo, its reviewers and reports. The rules are
 // core's (studySetChanges.ts); here they meet the database:
 // - a set is written in one update, on condition that nothing else wrote it since it was read (updatedAt, which every
-//   write moves, the old editor's too); if something did, the changes are applied again to the set as it is now, up
-//   to 3 times, so changes to different items never clash;
+//   write moves); if something did, the changes are applied again to the set as it is now, up to 3 times, so changes
+//   to different items never clash. Its name is unique (an index): a rename to a name taken meanwhile is refused;
 // - history and the suggestion's status are written next, as paths do: production's MongoDB is standalone, with no
 //   transactions, and a change already made counts as done, so repeating one that stopped half way finishes it;
 // - the cached lists of sets (profiles' "Study sets", tagged "Card") are cleared before the reply.
@@ -23,7 +23,7 @@ import { TRUST, trustedFrom } from "#config/trust.config.js";
 import { cacheService } from "#services/cache.js";
 import { sanitizeHTML } from "#utils/dom.js";
 import { escapeRegex } from "#utils/textNormalization.js";
-import { EDITABLE_FIELDS, contentVersionOf, editableOf, insertStudySet, nameTaken, storedOf } from "./studySets.model.ts";
+import { EDITABLE_FIELDS, OLD_FIELDS, contentVersionOf, editableOf, insertStudySet, isNameTakenError, nameTaken, storedOf } from "./studySets.model.ts";
 import type { SetName, StoredSet } from "./studySets.model.ts";
 
 const oid = (id: string | Types.ObjectId) => new Types.ObjectId(String(id));
@@ -85,16 +85,23 @@ async function write(setId: string, changes: readonly Change[], entry: Entry): P
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const stored = await Card.findById(oid(setId), EDITABLE_FIELDS).lean<StoredSet>();
     if (!stored) return { status: "missing" };
-    const { set, results, problems } = applyChanges(editableOf(stored), changes);
+    const before = editableOf(stored);
+    const { set, results, problems } = applyChanges(before, changes);
     if (problems.length) return { status: "problems", problems };
     const made = results.flatMap((r) => (r.status === "applied" ? [r.change] : []));
     const clashes = results.filter((r): r is Clash => r.status === "clash");
-    const renamed = set.category !== stored.category || set.topic !== stored["main-topic"] || set.subtopic !== stored["sub-topic"];
+    const renamed = set.category !== before.category || set.topic !== before.topic || set.subtopic !== before.subtopic;
     if (renamed && (await nameTaken(set, stored._id))) return { status: "problems", problems: [takenMessage(set)] };
     if (!made.length) return { status: "saved", version: contentVersionOf(stored), applied: 0, clashes, made, entryId: null };
     const at = new Date();
     const condition = { _id: stored._id, updatedAt: stored.updatedAt ?? { $exists: false } };
-    const result = await Card.updateOne(condition, { $set: { ...storedOf(set, stored), contentAt: at, lastUpdatedBy: oid(entry.by) } });
+    // The old names go (studySets.model.ts, "The old names"): strict: false lets them through, as the schema has only
+    // the new ones. A rename at the same moment as another set's, to the same name: the index lets one through.
+    const result = await Card.updateOne(condition, { $set: { ...storedOf(set), contentAt: at, lastUpdatedBy: oid(entry.by) }, $unset: OLD_FIELDS }, { strict: false }).catch((error: unknown) => {
+      if (renamed && isNameTakenError(error)) return null;
+      throw error;
+    });
+    if (!result) return { status: "problems", problems: [takenMessage(set)] };
     if (!result.matchedCount) continue; // something wrote the set meanwhile: again, from the set as it is now
     const history = await StudySetHistory.create({ setId: stored._id, at, by: oid(entry.by), kind: entry.kind, summary: summarizeChanges(made), changes: made, v: 2, ...(entry.suggestion ? { suggestion: entry.suggestion } : {}), ...(entry.undoes ? { undoes: entry.undoes } : {}) });
     await cacheService.invalidateByTags(["Card"]);
@@ -122,7 +129,12 @@ export async function createStudySet(by: string, name: SetName): Promise<Made> {
   if ((await Card.countDocuments({ author, _id: { $gte: dayAgo } })) >= perDay) return { status: "cap", perDay };
   if (await nameTaken(name)) return { status: "taken" };
   const at = new Date();
-  const setId = await insertStudySet(name, author, at, isNew ? { listed: false, listAt } : null);
+  // Made at the same moment as another set of that name: the index lets one through.
+  const setId = await insertStudySet(name, author, at, isNew ? { listed: false, listAt } : null).catch((error: unknown) => {
+    if (isNameTakenError(error)) return null;
+    throw error;
+  });
+  if (!setId) return { status: "taken" };
   await StudySetHistory.create({ setId, at, by: author, kind: "created", summary: "Created the set", changes: [], v: 2 });
   await cacheService.invalidateByTags(["Card"]);
   return { status: "made", _id: String(setId) };

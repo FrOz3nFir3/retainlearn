@@ -127,8 +127,8 @@ test(`a set reported by ${TRUST.REPORTS_TO_UNLIST} people is unlisted until it's
 
   // A new account's set that's reported before its day to be listed isn't listed by itself any more.
   const waiting = await Cards.create({
-    "main-topic": "Waiting",
-    "sub-topic": "Basics",
+    topic: "Waiting",
+    subtopic: "Basics",
     category: "Chemistry",
     author: (await Users.findOne({ username: "fresh_account" }).lean())._id,
     listed: false,

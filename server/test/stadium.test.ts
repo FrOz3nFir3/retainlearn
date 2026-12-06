@@ -46,13 +46,13 @@ before(async () => {
   t = await startApi();
   await Cards.collection.insertOne({
     _id: deep,
-    "main-topic": "javascript ", // spelled another way: the same topic
-    "sub-topic": "Deep dive",
+    topic: "javascript ", // spelled another way: the same topic
+    subtopic: "Deep dive",
     category: "Programming",
     author: ids.author,
     reviewers: [ids.author],
-    review: flashcards.map((f, i) => ({ _id: f, question: `<p>Explain closures, part ${i}</p>`, answer: "<p>A</p>" })),
-    quizzes: questions.map((q, i) => ({ _id: q, quizQuestion: `<p>Question ${i}?</p>`, quizAnswer: "Yes", options: [{ value: "No" }, { value: "Maybe" }], flashcardId: flashcards[i] })),
+    flashcards: flashcards.map((f, i) => ({ _id: f, question: `<p>Explain closures, part ${i}</p>`, answer: "<p>A</p>" })),
+    questions: questions.map((q, i) => ({ _id: q, question: `<p>Question ${i}?</p>`, answer: "Yes", wrongAnswers: ["No", "Maybe"], flashcardId: flashcards[i] })),
   });
   // Lee holds the first 10 as player cards at level 2: 7 remembered yesterday, 3 long ago (fading).
   const now = Date.now();
@@ -189,7 +189,7 @@ test("a question's level and explanation, as its editors set them, come with it,
   assert.ok(auto.length > 0, "today's five include the second set's questions");
   for (const q of auto) assert.deepEqual([q.difficulty, q.explanation], [null, ""]);
 
-  await Cards.collection.updateOne({ _id: deep }, { $set: { "quizzes.$[].difficulty": "hard", "quizzes.$[].explanation": "<p>Because it is.</p>" } });
+  await Cards.collection.updateOne({ _id: deep }, { $set: { "questions.$[].difficulty": "hard", "questions.$[].explanation": "<p>Because it is.</p>" } });
   try {
     const hard = deepOnes((await read<PenaltiesView>(await t.api(`/api/stadium/penalties?${tz}&${js}`))).questions);
     for (const q of hard) {
@@ -201,7 +201,7 @@ test("a question's level and explanation, as its editors set them, come with it,
     const cards = await read<PlayerCardsPage>(await send("GET", `/api/stadium/cards?${tz}&${js}`, lee));
     assert.ok(cards.cards.every((c) => c.difficulty === "hard" && c.explanation === "<p>Because it is.</p>"), "and on your player cards");
   } finally {
-    await Cards.collection.updateOne({ _id: deep }, { $set: { "quizzes.$[].difficulty": null, "quizzes.$[].explanation": "" } });
+    await Cards.collection.updateOne({ _id: deep }, { $set: { "questions.$[].difficulty": null, "questions.$[].explanation": "" } });
   }
 });
 
