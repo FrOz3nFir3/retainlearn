@@ -2,7 +2,7 @@
 // (Quizlet's and Anki's are tab-separated), or a document typed as blocks with a blank line between them. Read into
 // items, with what can't be read named by where it is. What's pasted is text, escaped into HTML here: any markup in
 // it shows as typed.
-import { EDITING } from "@retainlearn/core";
+import { EDITING, plainText } from "@retainlearn/core";
 import type { FlashcardFields, QuestionFields } from "@retainlearn/core";
 
 export type Pasted<T> = { items: T[]; problems: string[] };
@@ -86,7 +86,8 @@ function columnsOf(text: string): string[][] | null {
 }
 
 const tooLong = (...html: string[]) => html.some((h) => h.length > EDITING.html);
-const plain = (html: string) => html.replace(/<[^>]+>/g, "").toLocaleLowerCase();
+// What two answers are compared by: their text, in any case.
+const plain = (html: string) => plainText(html).toLocaleLowerCase();
 
 // Flashcards: columns (the question, then its answer; more columns are left out), or blocks (the question on the first
 // line, its answer on the lines under it).
