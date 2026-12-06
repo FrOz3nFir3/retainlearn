@@ -31,7 +31,8 @@ export function DifficultyChip({ question }: { question: QuestionContent }) {
       <Icon name="clock" className="size-3" /> {name}, {t.seconds} s<span className="sr-only"> to answer in matches</span>
     </Chip>
   ) : (
-    <Chip className="border border-dashed border-ink/25 !bg-transparent">
+    // Dashed as an outline, not a border: every chip stays one height, as the skeleton's rows are.
+    <Chip className="!bg-transparent outline-1 -outline-offset-1 outline-ink/25 outline-dashed">
       <Icon name="clock" className="size-3" /> Auto: {name}, {t.seconds} s<span className="sr-only"> to answer in matches</span>
     </Chip>
   );

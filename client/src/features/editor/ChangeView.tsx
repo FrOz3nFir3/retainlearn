@@ -129,7 +129,7 @@ function changedBlocks(before: string, after: string) {
 }
 
 // plain: text, not HTML (a name, a link, a difficulty).
-export function BeforeAfter({ label, before, after, plain = false, labels = ["Before", "After"] }: { label: string; before: string; after: string; plain?: boolean; labels?: [string, string] }) {
+function BeforeAfter({ label, before, after, plain = false, labels = ["Before", "After"] }: { label: string; before: string; after: string; plain?: boolean; labels?: [string, string] }) {
   const [full, setFull] = useState(false);
   const diff = useMemo(() => (plain ? null : changedBlocks(before, after)), [plain, before, after]);
   const partial = !!diff && diff.same > 0 && !full;
@@ -171,7 +171,7 @@ const BOX: Record<"mint" | "rose" | "plain", string> = {
 };
 const HEAD: Record<"mint" | "rose" | "plain", [string, string]> = { mint: ["Added", "text-mint-ink"], rose: ["Deleted", "text-rose-ink"], plain: ["", ""] };
 
-export function FlashcardPreview({ flashcard, tone = "plain" }: { flashcard: Flashcard; tone?: "mint" | "rose" | "plain" }) {
+function FlashcardPreview({ flashcard, tone = "plain" }: { flashcard: Flashcard; tone?: "mint" | "rose" | "plain" }) {
   return (
     <div className={cx("space-y-2 rounded-xl border p-3", BOX[tone])}>
       {tone !== "plain" && <p className={cx("text-[11px] font-semibold", HEAD[tone][1])}>{HEAD[tone][0]}</p>}

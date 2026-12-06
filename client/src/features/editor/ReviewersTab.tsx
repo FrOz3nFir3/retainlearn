@@ -1,6 +1,7 @@
 // The set's reviewers (the prototype's ReviewersTab), for the reviewers themselves: who can change the set directly and
 // decide on suggestions, a way to add someone (found by name, username or exact email), and to take someone off. The
-// author is always one, and can't be taken off: marked Author, with no Remove (the server refuses it too).
+// author is always one, and can't be taken off: marked Author, with no Remove (the server refuses it too). What each
+// action did shows as a toast.
 import { useDeferredValue, useState } from "react";
 import { useMyUsername } from "#app/hooks.ts";
 import { problemOf } from "#api/problem.ts";
@@ -9,39 +10,39 @@ import { Button } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
+import { toast } from "#components/ui/Toast.tsx";
 import { useAddReviewerMutation, useFindPeopleQuery, useRemoveReviewerMutation } from "./editorApi.ts";
-import type { Person } from "./editorApi.ts";
-import type { Notice } from "./shared.ts";
+import type { Reviewer } from "./editorApi.ts";
 
-// author: the set's author's username: always a reviewer, so marked, with no Remove.
-type Props = { setId: string; reviewers: Person[]; author: string | null; onNotice: (notice: Notice) => void };
+type Person = { username: string; name: string };
+type Props = { setId: string; reviewers: Reviewer[] };
 
-export function ReviewersTab({ setId, reviewers, author, onNotice }: Props) {
+export function ReviewersTab({ setId, reviewers }: Props) {
   const me = useMyUsername();
   const [search, setSearch] = useState("");
   const term = useDeferredValue(search.trim());
   const found = useFindPeopleQuery({ setId, search: term }, { skip: term.length < 2 });
   const [add, adding] = useAddReviewerMutation();
   const [remove] = useRemoveReviewerMutation();
-  const [removing, setRemoving] = useState<Person | null>(null);
+  const [removing, setRemoving] = useState<Reviewer | null>(null);
   const isReviewer = (username: string) => reviewers.some((r) => r.username === username);
-  const people = (found.data?.users ?? []).filter((p) => !isReviewer(p.username));
+  const people = (found.data?.people ?? []).filter((p) => !isReviewer(p.username));
 
   const addPerson = async (p: Person) => {
     try {
       await add({ setId, username: p.username }).unwrap();
-      onNotice({ text: `${p.name || p.username} is a reviewer now: their changes apply at once, and they decide on suggestions.`, tone: "mint" });
+      toast(`${p.name || p.username} is a reviewer now: their changes save at once, and they decide on suggestions.`);
       setSearch("");
     } catch (error) {
-      onNotice({ text: problemOf(error, "That didn't go through. Check your connection and try again."), tone: "rose" });
+      toast(problemOf(error, "That didn't go through. Check your connection and try again."), "bell");
     }
   };
   const removePerson = async (p: Person) => {
     try {
       await remove({ setId, username: p.username }).unwrap();
-      onNotice({ text: p.username === me ? "You're no longer a reviewer of this set." : `${p.name || p.username} is no longer a reviewer.`, tone: "bell" });
+      toast(p.username === me ? "You're no longer a reviewer of this set." : `${p.name || p.username} is no longer a reviewer.`);
     } catch (error) {
-      onNotice({ text: problemOf(error, "That didn't go through. Check your connection and try again."), tone: "rose" });
+      toast(problemOf(error, "That didn't go through. Check your connection and try again."), "bell");
     }
   };
 
@@ -60,9 +61,9 @@ export function ReviewersTab({ setId, reviewers, author, onNotice }: Props) {
                 <p className="truncate text-sm font-semibold">{r.name || r.username}</p>
                 <p className="truncate text-xs text-ink/50">@{r.username}</p>
               </div>
-              {r.username === author && <Chip tone="mint">Author</Chip>}
+              {r.author && <Chip tone="mint">Author</Chip>}
               {r.username === me && <Chip tone="brand">You</Chip>}
-              {r.username !== author && (
+              {!r.author && (
                 <Button size="sm" onClick={() => setRemoving(r)}>
                   Remove<span className="sr-only"> {r.name || r.username}</span>
                 </Button>
@@ -109,8 +110,8 @@ export function ReviewersTab({ setId, reviewers, author, onNotice }: Props) {
           body={
             <p>
               {removing.username === me
-                ? "Your changes to this set will wait for review, like anyone's, and you won't decide on suggestions. Another reviewer can add you back."
-                : "Their changes will wait for review, like anyone's. You can add them back."}
+                ? "Your changes to this set will be suggestions, reviewed like anyone's, and you won't decide on others' suggestions. Another reviewer can add you back."
+                : "Their changes will be suggestions, reviewed like anyone's. You can add them back."}
             </p>
           }
         />

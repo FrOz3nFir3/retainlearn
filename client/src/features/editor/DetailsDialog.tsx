@@ -1,98 +1,146 @@
-// The set's details: its topic, subtopic and subject (checked by the rules a new set is checked with, NewStudySet in
-// core) and its description. Only what changed is sent, in one save. Moving it to another subject moves it to that
-// subject's building. Editors save; anyone else signed in suggests the change.
+// The set's details in your changes: its topic, subtopic and subject (checked by the rules a new set is checked with,
+// NewStudySet in core, which also tidies their spaces) and its description. Only what you change goes into your
+// changes, saved with the rest; moving the set to another subject moves it to that subject's building once it's saved.
+// Opened by the editor's Details button, or by a link to the editor with ?details=open (the classroom's "Edit details").
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { NewStudySet, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC_MAX, SUBJECT_NAME_MAX } from "@retainlearn/core";
-import type { StudySetContent } from "@retainlearn/core";
-import { problemOf } from "#api/problem.ts";
+import { DetailsFields, NewStudySet, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC_MAX, SUBJECT_NAME_MAX } from "@retainlearn/core";
+import type { Details, z } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { Field, inputClass, schemaRule, useFieldErrors } from "#components/ui/Field.tsx";
 import { RichField } from "#components/ui/RichEditor.tsx";
-import { useSaveStudySetMutation } from "./editorApi.ts";
-import { SAVE_LABEL, isBlank, savedNotice } from "./shared.ts";
-import type { Access, Notice } from "./shared.ts";
+import { isBlank } from "./shared.ts";
 
 const FORM = "study-set-details";
 
-type Props = { set: StudySetContent; access: Exclude<Access, "guest">; onClose: () => void; onSaved: (notice: Notice) => void };
+type Props = {
+  // As they are in your changes.
+  details: Details;
+  eyebrow: string;
+  onClose: () => void;
+  // The fields you changed.
+  onDone: (fields: Partial<Details>) => void;
+};
 
-export function DetailsDialog({ set, access, onClose, onSaved }: Props) {
+export function DetailsDialog({ details, eyebrow, onClose, onDone }: Props) {
   const form = useFieldErrors({
-    topic: schemaRule(NewStudySet.shape.mainTopic),
-    subtopic: schemaRule(NewStudySet.shape.subTopic),
+    topic: schemaRule(NewStudySet.shape.topic),
+    subtopic: schemaRule(NewStudySet.shape.subtopic),
     subject: schemaRule(NewStudySet.shape.category),
   });
-  const [description, setDescription] = useState({ html: set.description, changed: false });
-  const [problem, setProblem] = useState<string | null>(null);
-  const [save, saving] = useSaveStudySetMutation();
+  const [topic, setTopic] = useState(details.topic);
+  const [subtopic, setSubtopic] = useState(details.subtopic);
+  const [subject, setSubject] = useState(details.category);
+  const [description, setDescription] = useState({ html: details.description, changed: false });
+  const [leaving, setLeaving] = useState(false);
+  const descriptionHtml = description.changed ? (isBlank(description.html) ? "" : description.html) : details.description;
+  const descriptionError = DetailsFields.shape.description.safeParse(descriptionHtml).error?.issues[0]?.message;
 
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setProblem(null);
-    if (!form.check(e.currentTarget)) return;
-    const data = new FormData(e.currentTarget);
-    const parsed = NewStudySet.parse({ mainTopic: data.get("topic"), subTopic: data.get("subtopic"), category: data.get("subject") });
-    const change = {
-      ...(parsed.mainTopic !== set.topic ? { "main-topic": parsed.mainTopic } : {}),
-      ...(parsed.subTopic !== set.subtopic ? { "sub-topic": parsed.subTopic } : {}),
-      ...(parsed.category !== set.category ? { category: parsed.category } : {}),
-      ...(description.changed ? { description: isBlank(description.html) ? "" : description.html } : {}),
+  // What you changed, as it will be kept (the names tidied); a field that doesn't pass yet counts as changed.
+  const fieldsOf = (): Partial<Details> => {
+    const kept = (schema: z.ZodType<string>, value: string) => {
+      const out = schema.safeParse(value);
+      return out.success ? out.data : value;
     };
-    if (!Object.keys(change).length) return onClose();
-    try {
-      const { suggested } = await save({ setId: set._id, change }).unwrap();
-      onSaved(savedNotice(suggested, "Saved the set's details.", "Suggestion for the set's details sent."));
-      onClose();
-    } catch (error) {
-      setProblem(
-        (error as { status?: unknown }).status === 409
-          ? "Another study set has this topic, subtopic and subject. Change one of them."
-          : problemOf(error, "That didn't save. Check your connection and try again."),
-      );
-    }
+    const next = { topic: kept(NewStudySet.shape.topic, topic), subtopic: kept(NewStudySet.shape.subtopic, subtopic), category: kept(NewStudySet.shape.category, subject), description: descriptionHtml };
+    return Object.fromEntries((Object.keys(next) as (keyof Details)[]).filter((k) => next[k] !== details[k]).map((k) => [k, next[k]]));
   };
+  const changed = Object.keys(fieldsOf()).length > 0;
+
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!form.check(e.currentTarget) || descriptionError) return;
+    const fields = fieldsOf();
+    if (Object.keys(fields).length) onDone(fields);
+    onClose();
+  };
+
+  const footer = leaving ? (
+    <>
+      <span className="mr-auto self-center text-sm font-semibold text-bell-ink">Close without keeping your edits?</span>
+      <Button data-autofocus onClick={() => setLeaving(false)}>
+        Keep editing
+      </Button>
+      <Button tone="danger" onClick={onClose}>
+        Discard edits
+      </Button>
+    </>
+  ) : (
+    <>
+      {!changed && <span className="mr-auto self-center text-xs text-ink/50">No changes yet</span>}
+      <Button onClick={onClose}>Cancel</Button>
+      <Button type="submit" form={FORM} tone="primary" disabled={!changed}>
+        Update details
+      </Button>
+    </>
+  );
 
   return (
     <Dialog
       title="The set's details"
-      eyebrow={set.subtopic}
+      eyebrow={eyebrow}
       onClose={onClose}
+      onCloseRequest={() => {
+        if (!changed) return true;
+        setLeaving(true);
+        return false;
+      }}
       wide
-      footer={
-        <>
-          <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" form={FORM} tone="primary" disabled={saving.isLoading}>
-            {saving.isLoading ? "Saving…" : SAVE_LABEL[access]}
-          </Button>
-        </>
-      }
+      footer={footer}
     >
-      <form id={FORM} noValidate onSubmit={(e) => void submit(e)} className="space-y-4">
-        <div role="alert" className="empty:hidden">
-          {problem && <p className="rounded-xl bg-rose-wash px-3 py-2 text-sm text-rose-ink">{problem}</p>}
-        </div>
+      <form id={FORM} noValidate onSubmit={submit} className="space-y-4">
         <Field label="Topic" hint="What it's about. For example: JavaScript" error={form.errors.topic}>
           {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} {...form.field("topic")} defaultValue={set.topic} required maxLength={STUDY_SET_TOPIC_MAX} autoComplete="off" className={inputClass} />
+            <input
+              id={id}
+              aria-describedby={describedBy}
+              {...form.field("topic")}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              required
+              maxLength={STUDY_SET_TOPIC_MAX}
+              autoComplete="off"
+              className={inputClass}
+            />
           )}
         </Field>
         <Field label="Subtopic" hint="The part of it this set covers. For example: Closures" error={form.errors.subtopic}>
           {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} {...form.field("subtopic")} defaultValue={set.subtopic} required maxLength={STUDY_SET_SUBTOPIC_MAX} autoComplete="off" className={inputClass} />
+            <input
+              id={id}
+              aria-describedby={describedBy}
+              {...form.field("subtopic")}
+              value={subtopic}
+              onChange={(e) => setSubtopic(e.target.value)}
+              required
+              maxLength={STUDY_SET_SUBTOPIC_MAX}
+              autoComplete="off"
+              className={inputClass}
+            />
           )}
         </Field>
         <Field label="Subject" hint="The subject it belongs to, and so its building on the campus. For example: Programming" error={form.errors.subject}>
           {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} {...form.field("subject")} defaultValue={set.category} required maxLength={SUBJECT_NAME_MAX} autoComplete="off" className={inputClass} />
+            <input
+              id={id}
+              aria-describedby={describedBy}
+              {...form.field("subject")}
+              value={subject}
+              onChange={(e) => setSubject(e.target.value)}
+              required
+              maxLength={SUBJECT_NAME_MAX}
+              autoComplete="off"
+              className={inputClass}
+            />
           )}
         </Field>
         <RichField
           label="Description"
-          value={set.description}
-          onChange={(html, changed) => setDescription({ html, changed })}
+          value={details.description}
+          onChange={(html, edited) => setDescription({ html, changed: edited })}
           hint="Optional: a line or two on what the set covers, shown on its classroom."
+          error={descriptionError}
           placeholder="What the set covers"
           compact
           className="min-h-16"

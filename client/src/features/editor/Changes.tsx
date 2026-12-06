@@ -134,7 +134,8 @@ export function ChangesBar({ draft, role, suggestion, onReview, onDiscard, onSug
 
 const savedText = (outcome: Extract<Outcome, { ok: true }>) => {
   const applied = outcome.saved?.applied ?? 0;
-  const first = applied ? `Saved ${changes(applied)}.` : "Already saved: nothing more to change.";
+  // Nothing applied: every change clashed (they wait at the top), or a save that went through already left none.
+  const first = applied ? `Saved ${changes(applied)}.` : outcome.clashes ? "Nothing saved yet." : "Already saved: nothing more to change.";
   const clash = outcome.clashes ? ` ${plural(outcome.clashes, "change")} clashed with someone else's: settle ${outcome.clashes === 1 ? "it" : "them"} at the top.` : "";
   const stale = outcome.reloaded ? "" : " Reload the page to see the set as it is now.";
   return `${first}${clash}${stale}`;

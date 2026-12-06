@@ -1,17 +1,11 @@
-// What the editor's tabs and dialogs share: who's editing, the words for saving, and small text helpers.
+// What the editor's tabs and dialogs share: who's editing, and small text helpers.
 import type { PickOption } from "#components/ui/PickList.tsx";
 import { textOf } from "#utils/safeHtml.ts";
 import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 
-// guest: can look, can't save. contributor: signed in, and their changes wait in the review queue. editor: one of the
-// set's reviewers (its author is one), whose changes apply at once.
+// guest: can look, can't change anything. contributor: signed in, and their changes are sent as a suggestion. editor:
+// one of the set's reviewers (its author is one), who saves their changes.
 export type Access = "guest" | "contributor" | "editor";
-export const SAVE_LABEL = { editor: "Save", contributor: "Suggest change" } as const;
-
-// A message after an action, shown above the tab's content until it's dismissed or the next one replaces it.
-export type Notice = { text: string; tone: "mint" | "bell" | "rose" };
-export const savedNotice = (suggested: boolean, done: string, suggestedText: string): Notice =>
-  suggested ? { text: `${suggestedText} It's waiting in the review queue.`, tone: "bell" } : { text: done, tone: "mint" };
 
 export const clip = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n - 1).trimEnd()}…` : text);
 // A set's flashcards as options to pick from (PickList), each "Flashcard N: its question", after the leading ones (Not

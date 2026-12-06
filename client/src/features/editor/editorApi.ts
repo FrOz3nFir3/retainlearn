@@ -8,6 +8,7 @@
 // items (subjects, the campus, the report card, profiles, the stadium, paths) are out of date.
 import type {
   ReviewerSearchResult,
+  ReviewersAddBody,
   StudySetHistoryPage,
   StudySetReviewers,
   StudySetSaveBody,
@@ -56,7 +57,8 @@ export const editorApi = classroomApi.enhanceEndpoints({ addTagTypes: ["Suggesti
 
     saveChanges: build.mutation<StudySetSaved, StudySetSaveBody & { setId: string }>({
       query: ({ setId, ...body }) => ({ url: `/study-sets/${setId}/changes`, method: "POST", body }),
-      invalidatesTags: (saved, error, { setId }) => (error || !saved?.applied ? [] : changed(setId)),
+      // The editor reads the set again itself after a save (useDraft), so it isn't invalidated here: one read, not two.
+      invalidatesTags: (saved, error, { setId }) => (error || !saved?.applied ? [] : changed(setId).filter((tag) => typeof tag === "string" || tag.type !== "StudySet")),
     }),
     sendSuggestion: build.mutation<SuggestionSent, StudySetSuggestBody & { setId: string }>({
       query: ({ setId, ...body }) => ({ url: `/study-sets/${setId}/suggestions/mine`, method: "PUT", body }),
@@ -77,7 +79,7 @@ export const editorApi = classroomApi.enhanceEndpoints({ addTagTypes: ["Suggesti
     }),
 
     addReviewer: build.mutation<Reviewer[], { setId: string; username: string }>({
-      query: ({ setId, username }) => ({ url: `/study-sets/${setId}/reviewers`, method: "POST", body: { usernames: [username] } }),
+      query: ({ setId, username }) => ({ url: `/study-sets/${setId}/reviewers`, method: "POST", body: { usernames: [username] } satisfies ReviewersAddBody }),
       transformResponse: (body: StudySetReviewers) => body.reviewers,
       // Who reviews the set changed: its count (the set's content) and whether you do (your progress) too.
       invalidatesTags: (_list, error, { setId }) => (error ? [] : [{ type: "Reviewers", id: setId }, { type: "Progress", id: setId }, { type: "StudySet", id: setId }]),

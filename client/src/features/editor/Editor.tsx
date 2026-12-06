@@ -1,23 +1,27 @@
-// A study set's editor (/study-sets/:id/edit; P2-09, the prototype's Tools screen, on today's endpoints): its
-// flashcards, its quiz questions, the review queue, its reviewers and its history, as tabs (?view=), with the set's
-// details behind a button. What you can do depends on who you are: the set's reviewers (its author is one) save at
-// once; anyone else signed in suggests changes, which wait in the review queue; a guest can look. Each action's
-// result shows above the tabs until it's dismissed. While the set and who you are load, its skeleton.
-import { useState } from "react";
+// A study set's editor (/study-sets/:id/edit; the prototype's Tools screen, PLAN 14.14): its flashcards, its quiz
+// questions, suggestions, its reviewers and its history, as tabs (?view=), with the set's details behind a button
+// (?details=open opens them: the classroom's "Edit details" links here). What you change waits on this device, marked,
+// until the bar at the bottom saves it (the set's reviewers, its author among them) or sends it as your one suggestion
+// (anyone else signed in); a guest can look. Someone else's save meanwhile is applied under your changes, and what
+// clashes waits at the top. While the set, who you are and your suggestion load, its skeleton.
+import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import type { StudySetContent } from "@retainlearn/core";
+import type { StudySetContent, SuggestionView } from "@retainlearn/core";
+import { useMyUsername } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
+import { Confirm } from "#components/ui/Confirm.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
-import { Icon } from "#components/ui/Icon.tsx";
-import { IconButton } from "#components/ui/IconButton.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { TabPanel, Tabs, useTabsId } from "#components/ui/Tabs.tsx";
 import type { TabItem } from "#components/ui/Tabs.tsx";
 import { useGetProgressQuery, useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { setPath } from "#features/classes/modes.ts";
-import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
+import { ChangesBar, ChangesDialog, DiscardConfirm, ReturnNote, SuggestDialog, WaitingNote, WithdrawConfirm } from "./Changes.tsx";
+import { ClashList } from "./ClashList.tsx";
 import { DetailsDialog } from "./DetailsDialog.tsx";
+import { detailsOf, editDetails } from "./draft.ts";
 import { EditorSkeleton, GuestNote, RoleNote } from "./EditorSkeleton.tsx";
 import { FlashcardsTab } from "./FlashcardsTab.tsx";
 import { HistoryTab } from "./HistoryTab.tsx";
@@ -25,17 +29,21 @@ import { QuestionsTab } from "./QuestionsTab.tsx";
 import { ReviewersTab } from "./ReviewersTab.tsx";
 import { SuggestionsTab } from "./SuggestionsTab.tsx";
 import { useGetReviewersQuery, useGetSuggestionsQuery } from "./editorApi.ts";
-import type { Person } from "./editorApi.ts";
+import type { Reviewer } from "./editorApi.ts";
 import { clip } from "./shared.ts";
-import type { Access, Notice } from "./shared.ts";
+import type { Access } from "./shared.ts";
+import { useDraft } from "./useDraft.ts";
 
-type View = "flashcards" | "questions" | "review-queue" | "reviewers" | "history";
+type View = "flashcards" | "questions" | "suggestions" | "reviewers" | "history";
+type Open = "changes" | "suggest" | "discard" | "withdraw" | null;
+const waiting = (s: SuggestionView) => s.status === "open" || s.status === "legacy";
 
 export default function Editor() {
   const { id = "" } = useParams();
   const session = useSession();
   const signedIn = session === "in";
-  const set = useGetStudySetQuery(id);
+  // Read again when you come back to the tab: someone may have saved meanwhile (your changes are applied to it again).
+  const set = useGetStudySetQuery(id, { refetchOnFocus: true });
   // Whether you're one of the set's reviewers, as your progress in it says; only they fetch the list (anyone else is
   // refused it).
   const progress = useGetProgressQuery(id, { skip: !signedIn });
@@ -43,6 +51,9 @@ export default function Editor() {
   const reviewers = useGetReviewersQuery(id, { skip: reviewer !== true });
   const access: Access | null =
     session === "out" ? "guest" : !signedIn || reviewer === null ? null : !reviewer ? "contributor" : reviewers.isSuccess ? "editor" : reviewers.isError ? "contributor" : null;
+  const suggestions = useGetSuggestionsQuery(id, { skip: !access || access === "guest", refetchOnFocus: true });
+  // Your open suggestion (anyone else's editor), which your changes start from: undefined until it's known.
+  const mine = access !== "contributor" ? null : suggestions.data ? (suggestions.data.find((s) => s.mine && s.status === "open") ?? null) : suggestions.isError ? null : undefined;
 
   if (set.isError) {
     return (
@@ -51,35 +62,65 @@ export default function Editor() {
       </Page>
     );
   }
-  if (!set.data || !access) return <EditorSkeleton />;
-  return <EditorView set={set.data} access={access} reviewers={reviewers.data ?? []} />;
+  if (!set.data || !access || mine === undefined) return <EditorSkeleton />;
+  return (
+    <EditorView
+      set={set.data}
+      access={access}
+      reviewers={reviewers.data ?? []}
+      mine={mine}
+      suggestions={suggestions.data}
+      suggestionsFailed={suggestions.isError}
+      retrySuggestions={() => void suggestions.refetch()}
+      refetch={() => set.refetch().unwrap()}
+    />
+  );
 }
 
-const TONES: Record<Notice["tone"], string> = {
-  mint: "bg-mint-wash text-mint-ink",
-  bell: "bg-bell-wash text-bell-ink",
-  rose: "bg-rose-wash text-rose-ink",
+type Props = {
+  set: StudySetContent;
+  access: Access;
+  reviewers: Reviewer[];
+  mine: SuggestionView | null;
+  suggestions: SuggestionView[] | undefined;
+  suggestionsFailed: boolean;
+  retrySuggestions: () => void;
+  refetch: () => Promise<StudySetContent>;
 };
 
-function EditorView({ set, access, reviewers }: { set: StudySetContent; access: Access; reviewers: Person[] }) {
+function EditorView({ set, access, reviewers, mine, suggestions, suggestionsFailed, retrySuggestions, refetch }: Props) {
   const location = useLocation();
+  const username = useMyUsername();
   const [params, setParams] = useSearchParams();
   const tabsId = useTabsId();
-  const [notice, setNotice] = useState<Notice | null>(null);
-  const [details, setDetails] = useState(false);
-  const suggestions = useGetSuggestionsQuery(set._id, { skip: access === "guest" });
+  const [open, setOpen] = useState<Open>(null);
+  const leaving = useRef(false);
+  const draft = useDraft({ set, access, username, mine, refetch });
+  const role = access === "editor" ? "editor" : "contributor";
+  const editor = access === "editor";
+
+  // How many changes others' open suggestions make to each item, marked in the lists (the set's reviewers see them).
+  const pending = useMemo(() => {
+    const counts = new Map<string, number>();
+    if (!editor) return counts;
+    for (const s of suggestions ?? []) {
+      if (s.mine || s.status !== "open") continue;
+      for (const c of s.changes) if (c.status === "open" && "id" in c.change) counts.set(c.change.id, (counts.get(c.change.id) ?? 0) + 1);
+    }
+    return counts;
+  }, [editor, suggestions]);
+  const waitingCount = (suggestions ?? []).filter((s) => (editor ? !s.mine : s.mine) && waiting(s)).length;
 
   const tabs: TabItem<View>[] = [
-    { value: "flashcards", label: "Flashcards", count: set.flashcards.length },
-    { value: "questions", label: "Quiz questions", count: set.questions.length },
-    ...(access !== "guest" ? [{ value: "review-queue" as const, label: "Review queue", count: suggestions.data?.length ?? 0 }] : []),
-    ...(access === "editor" ? [{ value: "reviewers" as const, label: "Reviewers", count: reviewers.length }] : []),
+    { value: "flashcards", label: "Flashcards", count: draft.draft.flashcards.length },
+    { value: "questions", label: "Quiz questions", count: draft.draft.questions.length },
+    ...(access !== "guest" ? [{ value: "suggestions" as const, label: "Suggestions", count: waitingCount }] : []),
+    ...(editor ? [{ value: "reviewers" as const, label: "Reviewers", count: reviewers.length }] : []),
     { value: "history", label: "History" },
   ];
   const asked = params.get("view");
   const view = tabs.find((t) => t.value === asked)?.value ?? "flashcards";
-  const pick = (next: View) => {
-    setNotice(null);
+  const pick = (next: View) =>
     setParams(
       (p) => {
         const out = new URLSearchParams(p);
@@ -89,8 +130,18 @@ function EditorView({ set, access, reviewers }: { set: StudySetContent; access: 
       },
       { replace: true },
     );
-  };
-  const props = { set, access, suggestions: suggestions.data ?? [], onNotice: setNotice };
+  // The details' dialog is in the address, so the classroom can link to it and Back closes it.
+  const detailsOpen = access !== "guest" && params.get("details") === "open";
+  const showDetails = (show: boolean) =>
+    setParams(
+      (p) => {
+        const out = new URLSearchParams(p);
+        if (show) out.set("details", "open");
+        else out.delete("details");
+        return out;
+      },
+      { replace: !show },
+    );
 
   return (
     <Page
@@ -102,8 +153,14 @@ function EditorView({ set, access, reviewers }: { set: StudySetContent; access: 
       width="max-w-4xl"
       actions={
         access !== "guest" && (
-          <Button size="sm" icon="edit" onClick={() => setDetails(true)}>
+          <Button size="sm" icon="edit" onClick={() => showDetails(true)}>
             Details
+            {draft.marks.details.length > 0 && (
+              <>
+                <span aria-hidden="true" className="size-2 rounded-full bg-bell" />
+                <span className="sr-only">, changed</span>
+              </>
+            )}
           </Button>
         )
       }
@@ -118,28 +175,59 @@ function EditorView({ set, access, reviewers }: { set: StudySetContent; access: 
         ) : (
           <RoleNote access={access} />
         )}
+        {access !== "guest" && <ReturnNote draft={draft} role={role} onReview={() => setOpen("changes")} onDiscard={() => setOpen("discard")} />}
+        {mine && <WaitingNote suggestion={mine} onView={() => pick("suggestions")} onWithdraw={() => setOpen("withdraw")} />}
+        {access !== "guest" && <ClashList draft={draft} role={role} />}
 
         <Tabs label="Parts of the study set" tabs={tabs} value={view} onChange={pick} idBase={tabsId} />
-
-        <div role="status" className="empty:hidden">
-          {notice && (
-            <div className={cx("flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-medium", TONES[notice.tone])}>
-              <Icon name={notice.tone === "rose" ? "x" : notice.tone === "bell" ? "clock" : "check"} className="size-4 shrink-0" />
-              <span className="flex-1">{notice.text}</span>
-              <IconButton icon="x" label="Dismiss" size="sm" onClick={() => setNotice(null)} />
-            </div>
-          )}
-        </div>
-
         <TabPanel idBase={tabsId} value={view}>
-          {view === "flashcards" && <FlashcardsTab {...props} />}
-          {view === "questions" && <QuestionsTab {...props} />}
-          {view === "review-queue" && access !== "guest" && <SuggestionsTab setId={set._id} access={access} onNotice={setNotice} />}
-          {view === "reviewers" && <ReviewersTab setId={set._id} reviewers={reviewers} author={set.author?.username ?? null} onNotice={setNotice} />}
-          {view === "history" && <HistoryTab setId={set._id} />}
+          {view === "flashcards" && <FlashcardsTab draft={draft} access={access} eyebrow={set.subtopic} pending={pending} />}
+          {view === "questions" && <QuestionsTab draft={draft} access={access} eyebrow={set.subtopic} pending={pending} />}
+          {view === "suggestions" && access !== "guest" && (
+            <SuggestionsTab
+              setId={set._id}
+              access={access}
+              base={draft.base}
+              suggestions={suggestions}
+              failed={suggestionsFailed}
+              onRetry={retrySuggestions}
+              onWithdraw={() => setOpen("withdraw")}
+            />
+          )}
+          {view === "reviewers" && <ReviewersTab setId={set._id} reviewers={reviewers} />}
+          {view === "history" && <HistoryTab setId={set._id} editor={editor} base={draft.base} unsaved={draft.unsent.length} />}
         </TabPanel>
+
+        {access !== "guest" && <ChangesBar draft={draft} role={role} suggestion={mine} onReview={() => setOpen("changes")} onDiscard={() => setOpen("discard")} onSuggest={() => setOpen("suggest")} />}
       </div>
-      {details && access !== "guest" && <DetailsDialog set={set} access={access} onClose={() => setDetails(false)} onSaved={setNotice} />}
+
+      {detailsOpen && <DetailsDialog details={detailsOf(draft.draft)} eyebrow={set.subtopic} onClose={() => showDetails(false)} onDone={(fields) => draft.edit((d) => editDetails(d, fields))} />}
+      {open === "changes" && <ChangesDialog draft={draft} role={role} onClose={() => setOpen(null)} />}
+      {open === "suggest" && <SuggestDialog draft={draft} suggestion={mine} onClose={() => setOpen(null)} />}
+      {open === "discard" && <DiscardConfirm draft={draft} role={role} suggestion={mine} onClose={() => setOpen(null)} />}
+      {open === "withdraw" && mine && <WithdrawConfirm draft={draft} suggestion={mine} onClose={() => setOpen(null)} />}
+      {draft.blocker.state === "blocked" && (
+        <Confirm
+          title="Leave without your changes?"
+          tone="danger"
+          confirmLabel="Leave"
+          onConfirm={() => {
+            leaving.current = true;
+            draft.blocker.proceed?.();
+          }}
+          onClose={() => {
+            // Confirm closes after Leave too: the way out mustn't be called off then.
+            if (!leaving.current) draft.blocker.reset?.();
+            leaving.current = false;
+          }}
+          body={
+            <p>
+              This browser can't keep your {plural(draft.unsent.length, "change")}, so leaving loses {draft.unsent.length === 1 ? "it" : "them"}. Stay to {editor ? "save them" : "send them as your suggestion"}{" "}
+              first.
+            </p>
+          }
+        />
+      )}
     </Page>
   );
 }

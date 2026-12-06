@@ -4,26 +4,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyChanges, diffSets } from "@retainlearn/core";
 import type { Clash, EditableSet, Flashcard, Question } from "@retainlearn/core";
-import {
-  bigDelete,
-  canUseMine,
-  deleteItems,
-  editItem,
-  forgetOldUnsaved,
-  forgetUnsaved,
-  keptKey,
-  marksOf,
-  moveItem,
-  problemsOf,
-  readKept,
-  rebase,
-  rowsOf,
-  undoItem,
-  undoOrder,
-  applyMine,
-  writeKept,
-  addItems,
-} from "./draft.ts";
+import { addItems, applyMine, bigDelete, canUseMine, deleteItems, editItem, marksOf, moveItem, problemsOf, rebase, rowsOf, undoItem, undoOrder } from "./draft.ts";
+import { forgetOldUnsaved, forgetUnsaved, keptKey, readKept, writeKept } from "./kept.ts";
 
 const id = (n: number) => n.toString(16).padStart(24, "0");
 const flashcard = (n: number): Flashcard => ({ _id: id(n), question: `<p>Card ${n}</p>`, answer: `<p>Answer ${n}</p>`, recall: null });

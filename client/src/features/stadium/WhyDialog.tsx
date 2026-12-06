@@ -1,6 +1,7 @@
 // "Why?" in the stadium (the prototype's WhyModal), the same in a match, the daily penalties and training: the question,
-// what was picked when it was wrong, the answer, and the part of its flashcard that explains it (its set read when it
-// opens). waits and back: what the screen behind does while you read, and the way back to it.
+// what was picked when it was wrong, the answer, and why: its editors' explanation, shown at once, or the part of its
+// flashcard that explains it (its set read when it opens). waits and back: what the screen behind does while you read,
+// and the way back to it.
 import type { StadiumQuestion } from "@retainlearn/core";
 import { plainText } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
@@ -10,8 +11,10 @@ import { Why } from "#features/classes/Why.tsx";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { clip } from "./PlayerCard.tsx";
 
+const NO_FLASHCARDS: readonly never[] = [];
+
 type Props = {
-  question: Pick<StadiumQuestion, "_id" | "setId" | "question" | "answer" | "wrongAnswers" | "flashcardId">;
+  question: Pick<StadiumQuestion, "_id" | "setId" | "question" | "answer" | "wrongAnswers" | "flashcardId" | "explanation">;
   right: boolean;
   picked: string | null; // the wrong answer picked (its HTML), or null when time ran out
   who: string; // who picked it: "You", or the bot's name
@@ -54,7 +57,11 @@ export function WhyDialog({ question, right, picked, who, paused, onClose, onCon
           <span className="text-mint-ink">Answer: </span>
           <RichText html={question.answer} className="inline text-sm font-semibold [&>*]:inline" />
         </div>
-        {set ? <Why question={question} flashcards={set.flashcards} /> : <p className="text-sm text-ink/50">Finding the flashcard that explains it…</p>}
+        {set || plainText(question.explanation) ? (
+          <Why question={question} flashcards={set?.flashcards ?? NO_FLASHCARDS} />
+        ) : (
+          <p className="text-sm text-ink/50">Finding the flashcard that explains it…</p>
+        )}
       </div>
     </Dialog>
   );

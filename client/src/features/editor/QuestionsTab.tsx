@@ -1,40 +1,58 @@
-// The editor's quiz questions (the prototype's QuizzesTab): a list to search and to narrow to one flashcard's questions
-// (in the address, ?flashcard=, so a flashcard's count of questions links here), each with its correct answer, how many
-// options it has, the flashcard it's linked to and any changes to it waiting for review; and its actions: edit, move up
-// or down, delete. A guest can open each one to read it.
-import { useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import type { StudySetContent } from "@retainlearn/core";
-import { problemOf } from "#api/problem.ts";
-import { Button } from "#components/ui/Button.tsx";
+// The editor's quiz questions (the prototype's QuizzesTab) on your changes (PLAN 14.14): a list to search and to narrow
+// (in the address, ?flashcard=: one flashcard's questions, so a flashcard's count links here, the ones not linked, or
+// the ones with no "why"), each with its right answer, its options, its why (the flashcard that teaches it, or an
+// explanation) and its difficulty, marked while your changes to it aren't saved, with its Undo; and its buttons: edit,
+// move up or down, delete. The questions with no why are counted at the top, with the screen that links them. Select
+// several to delete them, or paste several to add them. A guest can open each one to read it.
+import { useMemo, useRef, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { EDITING } from "@retainlearn/core";
+import type { QuestionFields } from "@retainlearn/core";
+import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
+import { Icon } from "#components/ui/Icon.tsx";
 import { IconButton } from "#components/ui/IconButton.tsx";
 import { PickList } from "#components/ui/PickList.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
+import { ordinal, plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
+import { addItems, deleteItems, editItem, moveItem, newQuestion, roomFor, rowsOf, undoItem, undoOrder } from "./draft.ts";
+import { ItemRow, SelectAll, SelectionBar, focusSoon, useAnnouncer, useSelection } from "./ItemRow.tsx";
+import { LinkDialog } from "./LinkDialog.tsx";
+import { PasteDialog } from "./PasteDialog.tsx";
 import { QuestionDialog } from "./QuestionDialog.tsx";
-import { useSaveStudySetMutation } from "./editorApi.ts";
-import type { SetChange, Suggestion } from "./editorApi.ts";
-import { plural } from "#utils/format.ts";
-import { clip, flashcardOptions, savedNotice } from "./shared.ts";
-import type { Access, Notice } from "./shared.ts";
+import { DifficultyChip, whyOf } from "./QuestionMeta.tsx";
+import { flashcardOptions } from "./shared.ts";
+import type { Access } from "./shared.ts";
+import type { Draft } from "./useDraft.ts";
 
-type Props = { set: StudySetContent; access: Access; suggestions: Suggestion[]; onNotice: (notice: Notice) => void };
-type Question = StudySetContent["questions"][number];
-type Row = { question: Question; index: number; text: string; answer: string; search: string; linked: number; pending: number };
+type Props = {
+  draft: Draft;
+  access: Access;
+  eyebrow: string;
+  // How many changes other people's open suggestions make to each item (the set's editors see them).
+  pending: ReadonlyMap<string, number>;
+};
+type Open = { kind: "question"; id: string | null } | { kind: "paste" } | { kind: "link"; ids: string[] } | { kind: "delete"; ids: string[] } | null;
 
-export function QuestionsTab({ set, access, suggestions, onNotice }: Props) {
+const FILTERS: readonly string[] = ["all", "none", "nowhy"];
+
+export function QuestionsTab({ draft, access, eyebrow, pending }: Props) {
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<{ question: Question | null; index: number; linkTo: string | null } | null>(null);
-  const [deleting, setDeleting] = useState<Row | null>(null);
-  const [save] = useSaveStudySetMutation();
+  const [open, setOpen] = useState<Open>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const { say, region } = useAnnouncer();
+  const { base, draft: set, marks } = draft;
+  const canEdit = access !== "guest";
+  const room = roomFor(draft.changes);
 
-  // ?flashcard=: one flashcard's questions, or "none" for the ones linked to no flashcard.
+  // ?flashcard=: one flashcard's questions, "none" (linked to none) or "nowhy" (no flashcard and no explanation).
   const raw = params.get("flashcard") ?? "all";
-  const filter = raw === "none" || set.flashcards.some((f) => f._id === raw) ? raw : "all";
+  const filter = FILTERS.includes(raw) || set.flashcards.some((f) => f._id === raw) ? raw : "all";
   const setFilter = (value: string) =>
     setParams(
       (p) => {
@@ -45,78 +63,120 @@ export function QuestionsTab({ set, access, suggestions, onNotice }: Props) {
       },
       { replace: true },
     );
+  const filteredTo = FILTERS.includes(filter) ? null : filter;
 
-  const rows = useMemo<Row[]>(
+  const rows = useMemo(
     () =>
-      set.questions.map((question, index) => {
-        const text = textOf(question.question);
-        const answer = textOf(question.answer);
-        return {
-          question,
-          index,
-          text,
-          answer,
-          search: `${text} ${answer} ${question.wrongAnswers.map(textOf).join(" ")}`.toLocaleLowerCase(),
-          linked: set.flashcards.findIndex((f) => f._id === question.flashcardId),
-          pending: suggestions.filter((s) => s.targetId === question._id).length,
-        };
+      rowsOf(base.questions, set.questions).map((row) => {
+        const q = row.item;
+        const text = textOf(q.question);
+        const answer = textOf(q.answer);
+        return { ...row, id: q._id, text, answer, search: `${text} ${answer} ${q.wrongAnswers.map((w) => textOf(w)).join(" ")}`.toLocaleLowerCase(), why: whyOf(q, set.flashcards) };
       }),
-    [set, suggestions],
+    [base.questions, set.questions, set.flashcards],
   );
+  type Row = (typeof rows)[number];
+  const live = rows.filter((r) => r.index !== null);
+  const noWhy = live.filter((r) => !r.why.has);
   const needle = query.trim().toLocaleLowerCase();
-  const passes = (r: Row) => filter === "all" || (filter === "none" ? !r.question.flashcardId : r.question.flashcardId === filter);
+  const passes = (r: Row) => filter === "all" || (filter === "none" ? !r.item.flashcardId : filter === "nowhy" ? r.index !== null && !r.why.has : r.item.flashcardId === filter);
   const shown = rows.filter((r) => (!needle || r.search.includes(needle)) && passes(r));
-  const canEdit = access !== "guest";
-  const filteredTo = filter !== "all" && filter !== "none" ? filter : null;
+  const selection = useSelection(shown.filter((r) => r.index !== null).map((r) => r.id));
+  const selectable = shown.filter((r) => r.index !== null).length;
+  const numberOf = (id: string) => set.questions.findIndex((q) => q._id === id) + 1;
+  const one = noWhy.length === 1;
 
-  const run = async (change: SetChange, done: string, suggested: string) => {
-    try {
-      const result = await save({ setId: set._id, change }).unwrap();
-      onNotice(savedNotice(result.suggested, done, suggested));
-    } catch (error) {
-      onNotice({ text: problemOf(error, "That didn't save. Check your connection and try again."), tone: "rose" });
+  const move = (id: string, to: number, dir: "up" | "down") => {
+    draft.edit((d) => moveItem(d, "question", id, to));
+    say(`Moved quiz question ${numberOf(id)} to ${ordinal(to + 1)}.`);
+    focusSoon(root, `[data-item="${id}"] [data-move="${dir}"]`, `[data-item="${id}"] [data-move="${dir === "up" ? "down" : "up"}"]`);
+  };
+  const removeNow = (ids: string[]) => {
+    const what = ids.length === 1 ? `quiz question ${numberOf(ids[0] ?? "")}` : plural(ids.length, "quiz question");
+    draft.edit((d) => deleteItems(d, "question", ids));
+    selection.clear();
+    say(`Deleted ${what}.`);
+    focusSoon(root, ...(ids.length === 1 ? [`[data-item="${ids[0]}"] [data-undo]`] : []), "[data-list-start]");
+  };
+  // A new question isn't saved anywhere, so deleting it asks first: it can't be undone.
+  const remove = (ids: string[]) => (ids.some((id) => marks.questions.get(id) === "new") ? setOpen({ kind: "delete", ids }) : removeNow(ids));
+  const undo = (id: string, name: string) => {
+    draft.edit((d, b) => undoItem(b, d, "question", id));
+    say(`Undid the change to ${name}.`);
+    focusSoon(root, `[data-item="${id}"] [data-edit]`, "[data-list-start]");
+  };
+  const undoMoves = () => {
+    draft.edit((d, b) => undoOrder(b, d, "question"));
+    say("The quiz questions are back in their saved order.");
+  };
+  const saveQuestion = (id: string | null, fields: Partial<QuestionFields>) => {
+    if (!id) {
+      draft.edit((d) => addItems(d, "question", [newQuestion(fields)]));
+      say(`Added quiz question ${set.questions.length + 1}.`);
+    } else if (Object.keys(fields).length) {
+      draft.edit((d) => editItem(d, "question", id, fields));
+      say(`Changed quiz question ${numberOf(id)}.`);
     }
   };
-  const move = (r: Row, to: number) => {
-    const ids = set.questions.map((q) => q._id);
-    ids.splice(r.index, 1);
-    ids.splice(to, 0, r.question._id);
-    void run({ reorderQuizzes: ids }, `Moved quiz question ${r.index + 1} to position ${to + 1}.`, `Suggested moving quiz question ${r.index + 1} to position ${to + 1}.`);
-  };
 
-  const create = canEdit && (
-    <Button tone="primary" icon="plus" onClick={() => setEditing({ question: null, index: set.questions.length, linkTo: filteredTo })}>
-      {access === "editor" ? "New quiz question" : "Suggest a quiz question"}
-    </Button>
+  const editing = open?.kind === "question" ? (open.id ? set.questions.find((q) => q._id === open.id) : null) : undefined;
+  const signIn = (text: string) => (
+    <Link to="/sign-in" state={{ returnTo: `${location.pathname}${location.search}` }} className={buttonClass("primary")}>
+      <Icon name="lock" className="size-4" /> {text}
+    </Link>
+  );
+  const create = canEdit ? (
+    <div className="flex flex-wrap gap-2">
+      <Button icon="layers" disabled={!room} onClick={() => setOpen({ kind: "paste" })}>
+        Paste several
+      </Button>
+      <Button tone="primary" icon="plus" disabled={!room} onClick={() => setOpen({ kind: "question", id: null })} className="max-sm:flex-1">
+        New quiz question
+      </Button>
+    </div>
+  ) : (
+    signIn("Sign in to add quiz questions")
   );
 
-  const unlinked = rows.filter((r) => r.linked < 0).length;
-
   return (
-    <div className="space-y-3">
-      {unlinked > 0 && (
+    <div ref={root} className="space-y-3">
+      {region}
+      {noWhy.length > 0 && (
         <div className="flex flex-col gap-3 rounded-2xl bg-orange-wash px-4 py-3 text-sm sm:flex-row sm:items-center">
-          <p className="min-w-0 flex-1 text-orange-ink">
-            <span className="font-semibold">{unlinked === 1 ? "1 quiz question isn't" : `${unlinked} quiz questions aren't`} linked to a flashcard.</span> People who miss {unlinked === 1 ? "it" : "them"} get nothing to
-            read: link the flashcard that teaches {unlinked === 1 ? "it" : "each one"}.
-          </p>
-          {filter !== "none" && (
-            <Button size="sm" onClick={() => setFilter("none")}>
-              Show {unlinked === 1 ? "it" : "them"}
-            </Button>
-          )}
+          <div className="flex min-w-0 flex-1 items-start gap-3">
+            <Icon name="review" className="mt-0.5 size-5 shrink-0 text-orange-ink" />
+            <p className="text-ink/75">
+              <span className="font-semibold text-orange-ink">{one ? "1 quiz question has" : `${noWhy.length} quiz questions have`} no "why".</span> People who miss {one ? "it" : "them"} get nothing to read. Link
+              the flashcard that teaches {one ? "it" : "each one"}, or write an explanation.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            {filter !== "nowhy" && (
+              <Button size="sm" onClick={() => setFilter("nowhy")}>
+                Show {one ? "it" : "them"}
+              </Button>
+            )}
+            {canEdit ? (
+              <Button size="sm" tone="primary" onClick={() => setOpen({ kind: "link", ids: noWhy.map((r) => r.id) })}>
+                Link {one ? "it" : "them"}
+              </Button>
+            ) : (
+              signIn(`Sign in to fix ${one ? "it" : "them"}`)
+            )}
+          </div>
         </div>
       )}
+
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-        <SearchInput label="Search the quiz questions" value={query} onChange={setQuery} placeholder="Search questions, answers and options" className="lg:flex-1" />
+        <SearchInput data-list-start label="Search the quiz questions" value={query} onChange={setQuery} placeholder="Search questions, answers and options" className="lg:flex-1" />
         <label className="flex items-center gap-2 text-sm">
-          <span className="shrink-0 text-ink/55">Flashcard</span>
+          <span className="shrink-0 text-ink/55">Show</span>
           <PickList
-            aria-label="Flashcard"
             value={filter}
             onChange={setFilter}
             options={flashcardOptions(set.flashcards, [
               { value: "all", label: "All quiz questions" },
+              { value: "nowhy", label: `No "why": no flashcard or explanation` },
               { value: "none", label: "Not linked to a flashcard" },
             ])}
             className="lg:w-60"
@@ -124,11 +184,24 @@ export function QuestionsTab({ set, access, suggestions, onNotice }: Props) {
         </label>
         {create}
       </div>
-      {rows.length > 0 && (
+      {live.length > 0 && (
         <p className="text-xs text-ink/55">
-          {plural(rows.length, "quiz question")}, {rows.filter((r) => r.linked >= 0).length} linked to a flashcard.
+          {plural(live.length, "quiz question")}, {live.filter((r) => r.why.linked >= 0).length} linked to a flashcard, {live.filter((r) => r.why.explained).length} with an explanation.
           {(needle || filter !== "all") && ` Showing ${shown.length}.`}
           {filteredTo && canEdit && " A new question you add now is linked to this flashcard."}
+        </p>
+      )}
+      {canEdit && marks.order.questions && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-ink/60">
+          You've changed their order.
+          <Button size="sm" icon="rotateLeft" onClick={undoMoves}>
+            Undo the new order
+          </Button>
+        </p>
+      )}
+      {canEdit && !room && (
+        <p className="text-xs font-medium text-orange-ink">
+          That's {EDITING.changes} changes, the most one save takes: {access === "editor" ? "save them" : "send them as your suggestion"} before adding more.
         </p>
       )}
 
@@ -136,74 +209,104 @@ export function QuestionsTab({ set, access, suggestions, onNotice }: Props) {
         <Empty
           icon="quiz"
           title="No quiz questions yet"
-          body="Quiz questions are what learners collect as player cards. Link each one to the flashcard that teaches it."
-          action={create || undefined}
+          body="Quiz questions are what learners collect as player cards and play in matches. Link each one to the flashcard that teaches it."
+          action={create}
         />
       )}
-      {rows.length > 0 && !shown.length && <Empty icon="search" title="No quiz questions match" body="Try another search, or another flashcard." />}
+      {rows.length > 0 && !shown.length && <Empty icon="search" title="No quiz questions match" body="Try another search, or show another flashcard's questions." />}
+
+      {canEdit && selectable > 1 && <SelectAll count={selection.chosen.length} total={selectable} filtered={!!needle || filter !== "all"} onChange={selection.all} />}
+      <SelectionBar count={selection.chosen.length} word="quiz question" onDelete={() => remove(selection.chosen)} onClear={selection.clear} />
 
       <ul className="space-y-2">
-        {shown.map((r) => (
-          <li key={r.question._id} className="rounded-2xl border border-ink/[0.07] bg-surface p-3 sm:p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-              <div className="flex min-w-0 flex-1 gap-3">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-bell-wash text-sm font-bold text-bell-ink tabular-nums">{r.index + 1}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-semibold">{r.text || "No question yet"}</p>
-                  <p className="mt-0.5 line-clamp-1 text-[13px] text-mint-ink">
-                    <span className="font-semibold">Answer:</span> {r.answer}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <Chip>{plural(r.question.wrongAnswers.length + 1, "option")}</Chip>
-                    {r.linked >= 0 ? (
-                      <Chip tone="brand">Linked to flashcard {r.linked + 1}</Chip>
-                    ) : r.question.flashcardId ? (
-                      <Chip tone="rose">Its flashcard is gone</Chip>
-                    ) : (
-                      <Chip tone="cold">Not linked</Chip>
-                    )}
-                    {r.pending > 0 && <Chip tone="bell">{plural(r.pending, "change")} waiting for review</Chip>}
-                  </div>
+        {shown.map((r) => {
+          const mark = marks.questions.get(r.id) ?? null;
+          const number = r.index === null ? null : r.index + 1;
+          const name = number === null ? "the deleted quiz question" : `quiz question ${number}`;
+          const waiting = pending.get(r.id) ?? 0;
+          return (
+            <ItemRow
+              key={r.id}
+              id={r.id}
+              number={number}
+              tone="bell"
+              mark={mark}
+              name={name}
+              select={canEdit && r.index !== null ? { checked: selection.has(r.id), onChange: (on) => selection.toggle(r.id, on) } : null}
+              onUndo={canEdit && mark ? () => undo(r.id, name) : null}
+              actions={
+                <>
+                  <Button size="sm" icon={canEdit ? "edit" : "eye"} data-edit onClick={() => setOpen({ kind: "question", id: r.id })}>
+                    {canEdit ? "Edit" : "View"}
+                    <span className="sr-only"> {name}</span>
+                  </Button>
+                  {canEdit && (
+                    <>
+                      <IconButton icon="chevronUp" label={`Move ${name} up`} size="sm" data-move="up" disabled={r.index === 0} onClick={() => move(r.id, (r.index ?? 0) - 1, "up")} />
+                      <IconButton
+                        icon="chevronDown"
+                        label={`Move ${name} down`}
+                        size="sm"
+                        data-move="down"
+                        disabled={r.index === set.questions.length - 1}
+                        onClick={() => move(r.id, (r.index ?? 0) + 1, "down")}
+                      />
+                      <IconButton icon="trash" label={`Delete ${name}`} size="sm" onClick={() => remove([r.id])} className="hover:bg-rose-wash hover:text-rose-ink" />
+                    </>
+                  )}
+                </>
+              }
+            >
+              <p className="line-clamp-2 text-sm font-semibold">{r.text || "No question yet"}</p>
+              <p className="mt-0.5 line-clamp-1 text-[13px] text-mint-ink">
+                <span className="font-semibold">Answer:</span> {r.answer}
+              </p>
+              {r.index !== null && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <Chip>{plural(r.item.wrongAnswers.length + 1, "option")}</Chip>
+                  {r.why.linked >= 0 ? (
+                    <Chip tone="brand">Linked to flashcard {r.why.linked + 1}</Chip>
+                  ) : r.why.missing ? (
+                    <Chip tone="rose">Its flashcard is gone</Chip>
+                  ) : r.why.explained ? (
+                    <Chip tone="cold">Not linked</Chip>
+                  ) : (
+                    <Chip tone="orange">No "why" yet</Chip>
+                  )}
+                  {r.why.explained && <Chip tone="mint">Explanation</Chip>}
+                  <DifficultyChip question={r.item} />
+                  {waiting > 0 && <Chip tone="bell">{plural(waiting, "suggested change")}</Chip>}
                 </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1 self-end sm:self-start">
-                <Button size="sm" icon={canEdit ? "edit" : "eye"} onClick={() => setEditing({ question: r.question, index: r.index, linkTo: null })}>
-                  {canEdit ? "Edit" : "View"}
-                  <span className="sr-only"> quiz question {r.index + 1}</span>
-                </Button>
-                {canEdit && (
-                  <>
-                    <IconButton icon="chevronUp" label={`Move quiz question ${r.index + 1} up`} size="sm" disabled={r.index === 0} onClick={() => move(r, r.index - 1)} />
-                    <IconButton icon="chevronDown" label={`Move quiz question ${r.index + 1} down`} size="sm" disabled={r.index === rows.length - 1} onClick={() => move(r, r.index + 1)} />
-                    <IconButton icon="trash" label={`Delete quiz question ${r.index + 1}`} size="sm" onClick={() => setDeleting(r)} className="hover:bg-rose-wash hover:text-rose-ink" />
-                  </>
-                )}
-              </div>
-            </div>
-          </li>
-        ))}
+              )}
+            </ItemRow>
+          );
+        })}
       </ul>
 
-      {editing && (
-        <QuestionDialog set={set} question={editing.question} index={editing.index} linkTo={editing.linkTo} access={access} onClose={() => setEditing(null)} onSaved={onNotice} />
+      {open?.kind === "question" && editing !== undefined && (
+        <QuestionDialog
+          eyebrow={eyebrow}
+          question={editing}
+          index={editing ? numberOf(editing._id) - 1 : set.questions.length}
+          flashcards={set.flashcards}
+          linkTo={editing ? null : filteredTo}
+          access={access}
+          onClose={() => setOpen(null)}
+          onDone={(fields) => saveQuestion(open.id, fields)}
+        />
       )}
-      {deleting && (
+      {open?.kind === "paste" && (
+        <PasteDialog kind="question" draft={draft} eyebrow={eyebrow} linkTo={filteredTo} onClose={() => setOpen(null)} onAdded={(n) => say(`Added ${plural(n, "quiz question")} at the end.`)} />
+      )}
+      {open?.kind === "link" && <LinkDialog draft={draft} ids={open.ids} eyebrow={eyebrow} onExplain={(id) => setOpen({ kind: "question", id })} onClose={() => setOpen(null)} />}
+      {open?.kind === "delete" && (
         <Confirm
-          title={access === "editor" ? `Delete quiz question ${deleting.index + 1}?` : `Suggest deleting quiz question ${deleting.index + 1}?`}
-          tone={access === "editor" ? "danger" : "primary"}
-          confirmLabel={access === "editor" ? "Delete" : "Suggest deleting it"}
-          onConfirm={() =>
-            void run({ quizId: deleting.question._id, deleteQuiz: true }, `Deleted quiz question ${deleting.index + 1}.`, `Suggested deleting quiz question ${deleting.index + 1}.`)
-          }
-          onClose={() => setDeleting(null)}
-          body={
-            <>
-              <p className="font-semibold text-ink">"{clip(deleting.text, 140)}"</p>
-              <p className="mt-2">
-                {access === "editor" ? "It leaves the quizzes for everyone. This can't be undone." : "A reviewer decides whether to delete it."}
-              </p>
-            </>
-          }
+          title={open.ids.length === 1 ? "Delete your new quiz question?" : `Delete ${plural(open.ids.length, "quiz question")}?`}
+          tone="danger"
+          confirmLabel="Delete"
+          onConfirm={() => removeNow(open.ids)}
+          onClose={() => setOpen(null)}
+          body={<p>{open.ids.length === 1 ? "It isn't saved yet, so it can't be brought back." : "Some of them are new and not saved yet, so they can't be brought back."}</p>}
         />
       )}
     </div>

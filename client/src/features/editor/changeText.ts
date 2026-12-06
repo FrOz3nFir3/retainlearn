@@ -24,7 +24,7 @@ export const listed = (words: readonly string[]): string => (words.length > 1 ? 
 const fieldsOf = (after: object): string => listed(Object.keys(after).map((k) => FIELD_NAMES[k as keyof typeof FIELD_NAMES] ?? k));
 
 // One change's line: what (its kind and item) and about (the item's question, as text).
-export type ChangeLine = { what: string; about: string };
+type ChangeLine = { what: string; about: string };
 export function describeChange(change: Change, set: EditableSet): ChangeLine {
   const number = (list: readonly { _id: string }[], id: string) => {
     const i = list.findIndex((item) => item._id === id);
@@ -57,7 +57,7 @@ export function describeChange(change: Change, set: EditableSet): ChangeLine {
 
 // A point's name from its key (recallPoints.ts makes them): a bullet of a list, a part made a point, the opening, a
 // part's text, or a label.
-export function pointName(key: string): string {
+function pointName(key: string): string {
   const bullet = /^([^+].*)›(\d+)$/.exec(key);
   if (bullet?.[1] && bullet[2]) return `bullet ${bullet[2]} of ${pointName(bullet[1])}`;
   const [section = "", ...rest] = key.replace(/^\+/, "").split("›");
