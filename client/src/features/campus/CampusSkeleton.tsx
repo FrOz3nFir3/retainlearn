@@ -46,15 +46,16 @@ export const TIMETABLE_LOOK = {
 export type TimetableLook = keyof typeof TIMETABLE_LOOK;
 
 // Today's timetable's section: its heading, how many of the day's periods are done (or that count's placeholder), and
-// in the slim bar the period buttons beside the heading (dots).
-type SectionProps = { look?: TimetableLook; count?: ReactNode; dots?: ReactNode; children: ReactNode };
-export function TimetableSection({ look = "page", count, dots, children }: SectionProps) {
+// in the slim bar the period buttons beside the heading (dots). ringing: the last bell rings (bell.ts), and the
+// heading's bell swings (with reduced motion it stays put; the toast says it rang).
+type SectionProps = { look?: TimetableLook; count?: ReactNode; dots?: ReactNode; ringing?: boolean; children: ReactNode };
+export function TimetableSection({ look = "page", count, dots, ringing = false, children }: SectionProps) {
   const slim = look === "slim";
   return (
     <section aria-labelledby="timetable-title" className={slim ? HUD_TIMETABLE : "rounded-2xl border border-ink/7 bg-surface p-3.5"}>
       <div className={cx("flex items-center gap-2", slim ? "mb-2.5" : "mb-3")}>
         <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-bell-wash text-bell-ink">
-          <Icon name="bell" className="size-4" />
+          <Icon name="bell" className={cx("size-4", ringing && "origin-top motion-safe:animate-[kit-ring_2.6s_ease-out]")} />
         </span>
         <h2 id="timetable-title" className="text-sm font-semibold whitespace-nowrap">
           Today's timetable

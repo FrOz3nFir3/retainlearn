@@ -8,6 +8,7 @@ import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { useBellAt } from "../bell.ts";
 import { pointer } from "./Building.tsx";
 import { onSkyLight } from "./daylight.ts";
 import { KitTrees } from "./kit.tsx";
@@ -256,8 +257,8 @@ function ClockFace({ rotation }: { rotation: number }) {
 }
 
 // Today, in the middle of the campus: four clock faces with your time, its flag amber while your streak is alive, and
-// the bell (the top swings) once today's timetable is done, rung once a day when you come back to see it (onRing, as it
-// rings). A tap says where the bell stands (onTap).
+// the bell (the top swings) once today's timetable is done, rung once a day when you come back to see it, here or on the
+// 2D campus (bell.ts; onRing, as it rings). A tap says where the bell stands (onTap).
 type TowerProps = { streak: number; kept: boolean; rung: boolean; onTap: () => void; onRing?: () => void };
 export function ClockTower({ streak, kept, rung, onTap, onRing }: TowerProps) {
   const top = useRef<THREE.Group>(null);
@@ -339,23 +340,6 @@ export function ClockTower({ streak, kept, rung, onTap, onRing }: TowerProps) {
       </Label>
     </group>
   );
-}
-
-// When the bell rang: once a day, the first time you see the campus with today's timetable done.
-function useBellAt(rung: boolean): number {
-  const at = useRef(0);
-  if (rung && !at.current) {
-    const key = `retainlearn:bell:${new Date().toDateString()}`;
-    try {
-      if (!localStorage.getItem(key)) {
-        localStorage.setItem(key, "1");
-        at.current = performance.now() + 900; // after the campus has drawn
-      }
-    } catch {
-      // Storage blocked: no bell, rather than one on every visit.
-    }
-  }
-  return at.current;
 }
 
 // Your coach's office, by the quad: your report card is kept here, and the coach waits by its door between talks. The

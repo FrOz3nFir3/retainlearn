@@ -55,9 +55,10 @@ const whyOf = (p: Period) =>
   p.kind === "class" ? whyText(p.why) : p.mode === "match" ? "Your player cards against a bot" : "Five penalties, the same for everyone today";
 
 // onStart: what a period's Start does instead of opening its class at once (the 3D campus walks you to its building
-// first); busy: a Start is under way, so no other.
-type Props = { campus: Campus; look?: TimetableLook; onStart?: (period: Period, to: string) => void; busy?: boolean };
-export function Timetable({ campus, look = "page", onStart, busy = false }: Props) {
+// first); busy: a Start is under way, so no other. ringing: the last bell rings on the 2D campus (Campus.tsx), so the
+// heading's bell swings.
+type Props = { campus: Campus; look?: TimetableLook; onStart?: (period: Period, to: string) => void; busy?: boolean; ringing?: boolean };
+export function Timetable({ campus, look = "page", onStart, busy = false, ringing = false }: Props) {
   const periods = campus.timetable;
   const { count: streak, keptToday } = campus.player.streak;
   const boxId = useId();
@@ -146,7 +147,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false }: Prop
   const p = periods[shown];
   const state = p ? (p.done ? "Done" : shown === next ? "Up next" : "Later today") : null;
   return (
-    <TimetableSection look={look} count={`${done} of ${periods.length} done`} dots={look === "slim" ? toolbar : undefined}>
+    <TimetableSection look={look} count={`${done} of ${periods.length} done`} dots={look === "slim" ? toolbar : undefined} ringing={ringing}>
       {look === "page" && toolbar}
       <div id={boxId} className={shape.box}>
         {p ? (
@@ -193,7 +194,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false }: Prop
             <p className="text-xs text-pretty text-ink/55">
               {allDone
                 ? `That earned you ${XP.timetableDone} bonus XP. See you tomorrow: anything more today is extra.`
-                : `${keptToday ? "" : streak ? `That makes ${plural(streak + 1, "day")} in a row. ` : "One today starts a streak. "}Finish all ${periods.length} and the bell rings: ${XP.timetableDone} bonus XP.`}
+                : `${keptToday ? "" : streak ? `That makes ${plural(streak + 1, "day")} in a row. ` : "One today starts a streak. "}${periods.length === 1 ? "Finish today's timetable" : `Finish all ${periods.length}`} and the bell rings: ${XP.timetableDone} bonus XP.`}
             </p>
           </div>
         )}
