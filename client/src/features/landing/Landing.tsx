@@ -1,11 +1,14 @@
 // The home page for a visitor (/ signed out; the prototype's Landing, with what today's page did well, P2-13): the
 // promise beside a class happening (ClassDemo), a class to try with no account (the most-written subject's first set,
 // as a guest: kept on the device till they sign in), free and open source said up front, today's numbers from the
-// subjects, how it works (HowItWorks: the loop, step by step), and one closing call. A round is built to about 16
-// recall points, about four minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app (most
-// visitors land here), so it needs no skeleton of its own: its two live parts have a placeholder (today's numbers) and
-// a way on meanwhile (Browse subjects).
-import { Link } from "react-router-dom";
+// subjects, how it works (HowItWorks: the loop, step by step), and one closing call beside a campus a few weeks in (a
+// screenshot of the 3D campus at night, from a local test account: public/images/campus-night-*). A round is built to
+// about 16 recall points, about four minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app
+// (most visitors land here), so it needs no skeleton of its own: its two live parts have a placeholder (today's
+// numbers) and a way on meanwhile (Browse subjects).
+import { useEffect, useState } from "react";
+import type { MouseEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
@@ -24,17 +27,33 @@ const DESCRIPTION =
   "Five minutes a day, and you remember it: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source.";
 
 // The subject with the most flashcards on the first page of subjects, and its first set with some: the class to try.
+// pending: not known yet (the subjects, then that subject, still loading).
 function useTrial() {
   const subjects = useGetSubjectsQuery({ search: "", page: 1 });
   const top = subjects.data?.subjects.reduce<(typeof subjects.data.subjects)[number] | undefined>((best, s) => (!best || s.flashcards > best.flashcards ? s : best), undefined);
   const subject = useGetSubjectQuery(top?.name ?? "", { skip: !top || top.flashcards === 0 });
   const set = subject.data?.sets.find((s) => s.flashcards > 0);
-  return { top, total: subjects.data?.total ?? null, set, loading: subjects.isLoading };
+  const pending = subjects.isLoading || (!!top && top.flashcards > 0 && !subject.data && !subject.isError);
+  return { top, total: subjects.data?.total ?? null, set, loading: subjects.isLoading, pending };
 }
 
 export default function Landing() {
-  const { top, total, set, loading } = useTrial();
+  const { top, total, set, loading, pending } = useTrial();
   const trial = set ? `${setPath(set._id)}/review` : "/subjects";
+  // A click on Try before the class is known (the first second or two on a slow connection) waits for it, rather than
+  // opening the list of subjects (dimmed meanwhile, as the app's lists are while they fetch); it goes there only if
+  // there's no class to try after all. A new tab goes as the link says.
+  const navigate = useNavigate();
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (waiting && !pending) navigate(trial, { state: { returnTo: "/" } });
+  }, [waiting, pending, trial, navigate]);
+  const tryClass = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!pending || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    setWaiting(true);
+  };
+  const tryState = { onClick: tryClass, "data-waiting": waiting || undefined };
   return (
     <div className="flex-1 bg-mist text-ink">
       <Helmet>
@@ -53,7 +72,7 @@ export default function Landing() {
             to forget comes back before it's gone.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to={trial} state={{ returnTo: "/" }} className={cx(buttonClass("primary"), "px-5 py-3 text-base")}>
+            <Link to={trial} state={{ returnTo: "/" }} {...tryState} className={cx(buttonClass("primary"), "px-5 py-3 text-base data-waiting:cursor-progress data-waiting:opacity-60")}>
               Try a 5-minute class
             </Link>
             <Link to="/subjects" className={cx(buttonClass("quiet"), "px-5 py-3 text-base")}>
@@ -67,7 +86,7 @@ export default function Landing() {
         <ClassDemo className="mx-auto w-full max-w-md md:mx-0 md:justify-self-end" />
       </section>
 
-      <div className="border-y border-ink/[0.06] bg-surface">
+      <div className="border-y border-ink/6 bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-5 text-center text-[15px] text-ink/70 sm:px-6">
           {top && total != null ? (
             <p className="text-pretty">
@@ -89,16 +108,38 @@ export default function Landing() {
       <StartWithAPath />
 
       <section className="bg-night text-white">
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-5 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
           <div>
             <h2 className="font-display text-3xl font-semibold tracking-tight">Start with one class.</h2>
             <p className="mt-2 max-w-xl text-pretty text-white/70">
               Five minutes on {set ? `${set.topic}: ${set.subtopic}` : "a study set"}. If you like it, sign in and your first building stays lit.
             </p>
+            <Link
+              to={trial}
+              state={{ returnTo: "/" }}
+              {...tryState}
+              className="mt-6 inline-flex cursor-pointer items-center justify-center rounded-xl bg-bell px-5 py-3 text-base font-semibold text-night transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white data-waiting:cursor-progress data-waiting:opacity-60"
+            >
+              Try a 5-minute class
+            </Link>
           </div>
-          <Link to={trial} state={{ returnTo: "/" }} className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl bg-bell px-5 py-3 text-base font-semibold text-night transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-            Try a 5-minute class
-          </Link>
+          {/* The last thing on the page, so it loads as you get near it; its size is known, so nothing moves when it does
+              (guides: optimize-image-priority, performance). */}
+          <figure>
+            <img
+              src="/images/campus-night-1280.webp"
+              srcSet="/images/campus-night-640.webp 640w, /images/campus-night-1280.webp 1280w"
+              sizes="(min-width: 72rem) 36rem, (min-width: 48rem) 55vw, 100vw"
+              width={1280}
+              height={720}
+              loading="lazy"
+              alt="A campus at night: six subject buildings with lit windows around a clock tower, and History under a rain cloud."
+              className="h-auto w-full rounded-2xl ring-1 ring-white/10"
+            />
+            <figcaption className="mt-3 text-sm text-pretty text-white/60">
+              A campus a few weeks in: the more of a subject you know, the more of its windows are lit. History hasn't had a class in days, so it's gone cold.
+            </figcaption>
+          </figure>
         </div>
       </section>
     </div>
