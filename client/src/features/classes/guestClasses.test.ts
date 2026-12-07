@@ -3,7 +3,7 @@ import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SaveAnswersBody } from "@retainlearn/core";
 import { Refused } from "./classSaver.ts";
-import { KEEP_MS, MAX_SITTINGS, keepGuestBatch, keptClasses, sendKept } from "./guestClasses.ts";
+import { KEEP_MS, MAX_SITTINGS, guestProgress, keepGuestBatch, keptClasses, keptSnapshot, onKeptChange, sendKept } from "./guestClasses.ts";
 
 // The browser's localStorage, in memory (or refusing everything, as a blocked one does).
 function storage(blocked = false): Storage {
@@ -109,4 +109,57 @@ test("storage blocked: the class just isn't kept", async () => {
   assert.doesNotThrow(() => keepGuestBatch(SET, batch("quiz:1:a", 1, true)));
   assert.deepEqual(keptClasses(), []);
   assert.deepEqual(await sendKept(async () => {}), []);
+});
+
+// A set with a flashcard and the question linked to it, as guestProgress needs it (the links refresh player cards).
+const FLASHCARD = "a".repeat(24);
+const QUESTION = "b".repeat(24);
+const set = { _id: SET, questions: [{ _id: QUESTION, flashcardId: FLASHCARD }] };
+const answered = (classKey: string, mode: SaveAnswersBody["mode"], seq: number, answers: SaveAnswersBody["answers"], more: Partial<SaveAnswersBody> = {}): SaveAnswersBody => ({
+  timeZone: "Asia/Kolkata",
+  classKey,
+  mode,
+  seq,
+  answers,
+  finished: false,
+  ...more,
+});
+
+test("a guest's progress is what their kept classes did, so the next class follows on from them", () => {
+  const start = Date.parse("2026-12-07T06:00:00Z");
+  assert.equal(guestProgress(set, keptSnapshot(), start), null, "nothing kept: none, as before");
+  keepGuestBatch(SET, answered("review:1:a", "review", 1, [{ kind: "flashcard", itemId: FLASHCARD, knew: true, points: [{ key: "k", knew: true }], ms: 900 }], { finished: true }), start);
+  keepGuestBatch(SET, answered("quiz:1:b", "quiz", 1, [{ kind: "question", itemId: QUESTION, correct: true, ms: 900 }], { finished: true }), start + 60_000);
+  keepGuestBatch(OTHER, answered("quiz:1:c", "quiz", 1, [{ kind: "question", itemId: QUESTION, correct: false, ms: 900 }], { finished: true }), start + 90_000);
+
+  const view = guestProgress(set, keptSnapshot(), start + 120_000);
+  assert.ok(view);
+  assert.equal(view.flashcards[FLASHCARD]?.missedOn, null, "the flashcard reviewed, recalled");
+  assert.deepEqual(view.flashcards[FLASHCARD]?.points?.map((p) => p.key), ["k"]);
+  assert.equal(view.questions[QUESTION]?.level, 1, "the question answered right: a player card");
+  assert.deepEqual(view.quiz, { started: 1, finished: 1 });
+  assert.equal(view.classInProgress, null, "both finished");
+  assert.equal(view.lastAt, new Date(start + 60_000).toISOString());
+  assert.equal(guestProgress(set, keptSnapshot(), start + KEEP_MS + 60_000), null, "a day later: gone, as what's kept is");
+});
+
+test("a guest's class left halfway is carried on, as a signed-in player's is, until its last batch", () => {
+  const start = Date.parse("2026-12-07T06:00:00Z");
+  const question = { kind: "question" as const, itemId: QUESTION, correct: false, ms: 900 };
+  keepGuestBatch(SET, answered("quiz:1:a", "quiz", 1, [question], { resume: { ids: [QUESTION], index: 1 } }), start);
+  assert.deepEqual(guestProgress(set, keptSnapshot(), start)?.classInProgress, { key: "quiz:1:a", mode: "quiz", day: "2026-12-07", seq: 1, ids: [QUESTION], index: 1 });
+  assert.equal(guestProgress(set, keptSnapshot(), start)?.questions[QUESTION]?.missedOn, "2026-12-07", "missed: on the retry list");
+  keepGuestBatch(SET, answered("quiz:1:a", "quiz", 2, [question], { finished: true }), start + 1);
+  assert.equal(guestProgress(set, keptSnapshot(), start + 1)?.classInProgress, null);
+});
+
+test("a page reading what's kept is told when it changes, and given the same list until then", () => {
+  const seen: number[] = [];
+  const stop = onKeptChange(() => seen.push(keptSnapshot().length));
+  const before = keptSnapshot();
+  assert.equal(keptSnapshot(), before, "the same list while nothing changes");
+  keepGuestBatch(SET, batch("quiz:1:a", 1));
+  stop();
+  keepGuestBatch(OTHER, batch("quiz:1:b", 1));
+  assert.deepEqual(seen, [1], "told once, with the batch in the list; not after it stopped listening");
 });

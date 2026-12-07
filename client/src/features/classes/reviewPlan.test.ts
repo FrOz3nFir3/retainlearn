@@ -34,6 +34,9 @@ test("a review is the next round's flashcards you haven't seen, and the whole ro
   const first = planReview(set, null, false, when, {}, pointsOf);
   assert.deepEqual([first.title, first.round, ids(first)], ["Round 1 of 2", 1, ["f1", "f2", "f3", "f4", "f5", "f6"]]);
   assert.ok(first.flashcards.every(byPoints), "three points each: reviewed point by point");
+  // Questions linked to no flashcard make a round of their own at the end, with nothing in it to review.
+  const unlinked = { ...set, questions: [{ _id: "q1", question: "<p>Q</p>", answer: "A", wrongAnswers: ["B"], flashcardId: null, difficulty: null, explanation: "" }] };
+  assert.equal(planReview(unlinked, null, false, when, {}, pointsOf).title, "Round 1 of 2");
 
   const someSeen = progress({ f1: { seenAt: "2026-11-23T06:00:00Z", missedOn: null }, f2: { seenAt: "2026-11-23T06:00:00Z", missedOn: null } });
   assert.deepEqual(ids(planReview(set, someSeen, false, when, { round: 1 }, pointsOf)), ["f3", "f4", "f5", "f6"]);

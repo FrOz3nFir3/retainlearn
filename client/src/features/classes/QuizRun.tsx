@@ -59,12 +59,12 @@ const MISS_TEXT: Record<"slip" | "none", (r: Reward) => string> = {
 };
 
 // A right answer, as the card it won, levelled up or kept (the prototype's Reward): the card itself, so a quiz visibly
-// builds your cards for the stadium.
-function RewardCard({ reward, card }: { reward: Reward; card: PlayerCardFace & { role: string } }) {
+// builds your cards for the stadium. A guest's is theirs once they sign in (the class is kept on the device till then).
+function RewardCard({ reward, card, guest }: { reward: Reward; card: PlayerCardFace & { role: string }; guest: boolean }) {
   const title = reward.kind === "new" ? "New card!" : reward.kind === "level" ? `Level ${reward.from} → ${reward.to}` : "Correct";
   const body =
     reward.kind === "new"
-      ? `It's yours for the stadium: in a match it plays as a ${card.role} worth ${card.power}.`
+      ? `${guest ? "Sign in and it's yours" : "It's yours"} for the stadium: in a match it plays as a ${card.role} worth ${card.power}.`
       : reward.kind === "level"
         ? `Remembered after a gap, so it's stronger: worth ${card.power} in a match.`
         : "You hold this card already: come back to it after a day or more and it levels up.";
@@ -450,7 +450,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
             answered={answered}
             correct={option.correct}
             picked={picked === i}
-            xp={xpForQuestion(option.correct)}
+            xp={signedIn ? xpForQuestion(option.correct) : 0} // a guest's XP comes once they sign in (Summary)
             onPick={() => pick(i)}
           />
         ))}
@@ -462,7 +462,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
               {MISS_TEXT[reward.kind === "slip" ? "slip" : "none"](reward)}
             </p>
           ) : (
-            <RewardCard reward={reward} card={cardOf(question, cardNow)} />
+            <RewardCard reward={reward} card={cardOf(question, cardNow)} guest={!signedIn} />
           )}
           <details open={reward.kind === "none" || reward.kind === "slip"} className="panel bg-surface p-4">
             <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-brand">

@@ -23,7 +23,7 @@ import { TRUST, trustedFrom } from "#config/trust.config.js";
 import { cacheService } from "#services/cache.js";
 import { sanitizeHTML } from "#utils/dom.js";
 import { escapeRegex } from "#utils/textNormalization.js";
-import { EDITABLE_FIELDS, OLD_FIELDS, contentVersionOf, editableOf, insertStudySet, isNameTakenError, nameTaken, storedOf } from "./studySets.model.ts";
+import { EDITABLE_FIELDS, contentVersionOf, editableOf, insertStudySet, isNameTakenError, nameTaken, storedOf } from "./studySets.model.ts";
 import type { SetName, StoredSet } from "./studySets.model.ts";
 
 const oid = (id: string | Types.ObjectId) => new Types.ObjectId(String(id));
@@ -95,9 +95,8 @@ async function write(setId: string, changes: readonly Change[], entry: Entry): P
     if (!made.length) return { status: "saved", version: contentVersionOf(stored), applied: 0, clashes, made, entryId: null };
     const at = new Date();
     const condition = { _id: stored._id, updatedAt: stored.updatedAt ?? { $exists: false } };
-    // The old names go (studySets.model.ts, "The old names"): strict: false lets them through, as the schema has only
-    // the new ones. A rename at the same moment as another set's, to the same name: the index lets one through.
-    const result = await Card.updateOne(condition, { $set: { ...storedOf(set), contentAt: at, lastUpdatedBy: oid(entry.by) }, $unset: OLD_FIELDS }, { strict: false }).catch((error: unknown) => {
+    // A rename at the same moment as another set's, to the same name: the index lets one through.
+    const result = await Card.updateOne(condition, { $set: { ...storedOf(set), contentAt: at, lastUpdatedBy: oid(entry.by) } }).catch((error: unknown) => {
       if (renamed && isNameTakenError(error)) return null;
       throw error;
     });

@@ -1,6 +1,5 @@
 // The new endpoints' view of study sets (PLAN 14.3b), and the one place that reads and writes their stored fields: for
-// studying, and for editing (editableOf, storedOf). They have the API's names since migration 0010; a set still under
-// the old names is read under those (see "The old names").
+// studying, and for editing (editableOf, storedOf). They have the API's names since migration 0010.
 import { Types } from "mongoose";
 import Card from "#models/cards/cards.mongo.js";
 import { escapeRegex } from "#utils/textNormalization.js";
@@ -13,31 +12,8 @@ export const listedFilter = (now = new Date()) => ({ $or: [{ listed: { $ne: fals
 // The same as a yes/no, for a set already read.
 export const isListed = (set: { listed?: boolean | null; listAt?: Date | null }, now = new Date()) => set.listed !== false || (set.listAt instanceof Date && set.listAt <= now);
 
-// ---------- The old names ----------
-
-// Migration 0010 renamed main-topic, sub-topic, review and quizzes (and in each question quizQuestion, quizAnswer and
-// options, its wrong answers as { _id, value }) to the names below. Until it has run on a database, and for a set that
-// the server before this one saved under the old names while this one was starting, a set is read under either: the
-// old ones first, since only the old code writes them. A save writes the new names and removes the old (OLD_FIELDS),
-// so such a set is put right by its next save. Remove this section, and the old names in the types and readers below,
-// once check:data says no set on production has them (TRACKER, PR 3).
-const OLD = { topic: "main-topic", subtopic: "sub-topic", flashcards: "review", questions: "quizzes" } as const;
-type Renamed = keyof typeof OLD;
-// What a save removes.
-export const OLD_FIELDS = { "main-topic": "", "sub-topic": "", review: "", quizzes: "" } as const;
-// A projection under both names: { topic: 1, "questions._id": 1 } also takes "main-topic" and "quizzes._id".
-const bothNames = (fields: Record<string, 1>): Record<string, 1> =>
-  Object.fromEntries(
-    Object.keys(fields).flatMap((path) => {
-      const [head = "", ...rest] = path.split(".");
-      const old = OLD[head as Renamed];
-      return old ? [[path, 1], [[old, ...rest].join("."), 1]] : [[path, 1]];
-    }),
-  );
-// A field in an aggregation, under either name, the old one first; then `otherwise`, when given, if it has neither.
-const either = (field: Renamed, path = "", ...otherwise: unknown[]) => ({ $ifNull: [`$${OLD[field]}${path}`, `$${field}${path}`, ...otherwise] });
 // How many flashcards or questions a set has, in an aggregation.
-const sizeOf = (list: "flashcards" | "questions") => ({ $size: either(list, "", []) });
+const sizeOf = (list: "flashcards" | "questions") => ({ $size: { $ifNull: [`$${list}`, []] } });
 
 // ---------- A set's name ----------
 
@@ -45,11 +21,7 @@ const sizeOf = (list: "flashcards" | "questions") => ({ $size: either(list, "", 
 // set is made and when it's renamed (except: the set being renamed), to say so before the index refuses it.
 export type SetName = { category: string; topic: string; subtopic: string };
 export const nameTaken = async (name: SetName, except?: Types.ObjectId): Promise<boolean> =>
-  (await Card.exists({
-    category: name.category,
-    $or: [{ topic: name.topic, subtopic: name.subtopic }, { [OLD.topic]: name.topic, [OLD.subtopic]: name.subtopic }],
-    ...(except ? { _id: { $ne: except } } : {}),
-  })) !== null;
+  (await Card.exists({ category: name.category, topic: name.topic, subtopic: name.subtopic, ...(except ? { _id: { $ne: except } } : {}) })) !== null;
 // Whether a write was refused by the name's index: two sets made or renamed to one name at once. It's a set's only
 // unique index besides _id.
 export const isNameTakenError = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
@@ -65,8 +37,7 @@ export async function insertStudySet(name: SetName, author: Types.ObjectId, at: 
 
 // A study set as the database holds it. Written by hand: its model is today's JavaScript, which is replaced rather
 // than converted (PLAN 14.15), so there's no schema type to infer this from. contentAt, recall, difficulty and
-// explanation are missing from sets saved before the editing API (lean reads fill in no defaults), and a set saved
-// under the old names has those instead (see "The old names").
+// explanation are missing from sets saved before the editing API (lean reads fill in no defaults).
 type StoredFlashcard = { _id: Types.ObjectId; question?: string; answer?: string; recall?: RecallOverrides | null };
 type StoredQuestion = {
   _id: Types.ObjectId;
@@ -76,10 +47,6 @@ type StoredQuestion = {
   flashcardId?: Types.ObjectId | null;
   difficulty?: Difficulty | null;
   explanation?: string;
-  // The old names.
-  quizQuestion?: string;
-  quizAnswer?: string;
-  options?: { _id?: Types.ObjectId; value: string }[];
 };
 export type StoredSet = {
   _id: Types.ObjectId;
@@ -93,17 +60,7 @@ export type StoredSet = {
   contentAt?: Date;
   flashcards?: StoredFlashcard[];
   questions?: StoredQuestion[];
-  // The old names.
-  "main-topic"?: string;
-  "sub-topic"?: string;
-  review?: StoredFlashcard[];
-  quizzes?: StoredQuestion[];
 };
-// A set's name and items, under either name.
-const topicOf = (set: StoredSet) => set[OLD.topic] ?? set.topic ?? "";
-const subtopicOf = (set: StoredSet) => set[OLD.subtopic] ?? set.subtopic ?? "";
-const flashcardsOf = (set: StoredSet) => set[OLD.flashcards] ?? set.flashcards ?? [];
-const questionsOf = (set: StoredSet) => set[OLD.questions] ?? set.questions ?? [];
 
 // The content's version: contentAt, moved only by edits (PLAN 14.14, point 7); updatedAt for a set from before it.
 const versionOf = (set: { contentAt?: Date; updatedAt?: Date }) => {
@@ -115,28 +72,28 @@ export const contentVersionOf = versionOf;
 const flashcardOf = (card: StoredFlashcard) => ({ _id: String(card._id), question: card.question ?? "", answer: card.answer ?? "", recall: card.recall ?? null });
 const questionOf = (question: StoredQuestion) => ({
   _id: String(question._id),
-  question: question.quizQuestion ?? question.question ?? "",
-  answer: question.quizAnswer ?? question.answer ?? "",
-  wrongAnswers: question.options ? question.options.map((option) => option.value) : [...(question.wrongAnswers ?? [])],
+  question: question.question ?? "",
+  answer: question.answer ?? "",
+  wrongAnswers: [...(question.wrongAnswers ?? [])],
   flashcardId: question.flashcardId ? String(question.flashcardId) : null,
   difficulty: question.difficulty ?? null,
   explanation: question.explanation ?? "",
 });
 
 // What a save reads of a set: its details and items, and updatedAt, the condition its write goes on.
-export const EDITABLE_FIELDS = bothNames({ category: 1, topic: 1, subtopic: 1, description: 1, flashcards: 1, questions: 1, updatedAt: 1, contentAt: 1 });
+export const EDITABLE_FIELDS = { category: 1, topic: 1, subtopic: 1, description: 1, flashcards: 1, questions: 1, updatedAt: 1, contentAt: 1 };
 
 // The set as core's editing rules take it (studySetChanges.ts).
 export const editableOf = (set: StoredSet): EditableSet => ({
-  topic: topicOf(set),
-  subtopic: subtopicOf(set),
+  topic: set.topic ?? "",
+  subtopic: set.subtopic ?? "",
   category: set.category,
   description: set.description ?? "",
-  flashcards: flashcardsOf(set).map(flashcardOf),
-  questions: questionsOf(set).map(questionOf),
+  flashcards: (set.flashcards ?? []).map(flashcardOf),
+  questions: (set.questions ?? []).map(questionOf),
 });
 
-// What a save writes, with `$unset: OLD_FIELDS`: a set read under the old names has only the new ones after it.
+// What a save writes.
 export const storedOf = (set: EditableSet) => ({
   topic: set.topic,
   subtopic: set.subtopic,
@@ -171,21 +128,19 @@ export async function studySetContent(id: string): Promise<StudySetContent | nul
     { $match: { _id: new Types.ObjectId(id) } },
     {
       $project: {
-        ...bothNames({
-          category: 1,
-          topic: 1,
-          subtopic: 1,
-          description: 1,
-          listed: 1,
-          listAt: 1,
-          createdAt: 1,
-          updatedAt: 1,
-          contentAt: 1,
-          flashcards: 1,
-          questions: 1,
-          author: 1,
-          lastUpdatedBy: 1,
-        }),
+        category: 1,
+        topic: 1,
+        subtopic: 1,
+        description: 1,
+        listed: 1,
+        listAt: 1,
+        createdAt: 1,
+        updatedAt: 1,
+        contentAt: 1,
+        flashcards: 1,
+        questions: 1,
+        author: 1,
+        lastUpdatedBy: 1,
         reviewers: { $size: { $ifNull: ["$reviewers", []] } },
       },
     },
@@ -196,8 +151,8 @@ export async function studySetContent(id: string): Promise<StudySetContent | nul
   return {
     _id: String(set._id),
     category: set.category,
-    topic: topicOf(set),
-    subtopic: subtopicOf(set),
+    topic: set.topic ?? "",
+    subtopic: set.subtopic ?? "",
     description: set.description ?? "",
     listed: isListed(set),
     version: versionOf(set),
@@ -206,8 +161,8 @@ export async function studySetContent(id: string): Promise<StudySetContent | nul
     createdAt: iso(set.createdAt),
     updatedAt: iso(set.updatedAt),
     reviewers: set.reviewers,
-    flashcards: flashcardsOf(set).map(flashcardOf),
-    questions: questionsOf(set).map(questionOf),
+    flashcards: (set.flashcards ?? []).map(flashcardOf),
+    questions: (set.questions ?? []).map(questionOf),
   };
 }
 
@@ -223,19 +178,16 @@ export type StudySetOutline = {
 };
 
 export async function studySetOutline(id: string): Promise<StudySetOutline | null> {
-  const set = await Card.findById(
-    id,
-    bothNames({ category: 1, topic: 1, subtopic: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }),
-  ).lean<StoredSet>();
+  const set = await Card.findById(id, { category: 1, topic: 1, subtopic: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }).lean<StoredSet>();
   if (!set) return null;
   return {
     _id: String(set._id),
     category: set.category,
-    topic: topicOf(set),
-    subtopic: subtopicOf(set),
+    topic: set.topic ?? "",
+    subtopic: set.subtopic ?? "",
     version: versionOf(set),
-    flashcards: flashcardsOf(set).map((card) => ({ _id: String(card._id) })),
-    questions: questionsOf(set).map((question) => ({ _id: String(question._id), flashcardId: question.flashcardId ? String(question.flashcardId) : null })),
+    flashcards: (set.flashcards ?? []).map((card) => ({ _id: String(card._id) })),
+    questions: (set.questions ?? []).map((question) => ({ _id: String(question._id), flashcardId: question.flashcardId ? String(question.flashcardId) : null })),
   };
 }
 
@@ -250,7 +202,7 @@ export async function countedSets(categories: readonly string[], setIds: readonl
   if (!categories.length && !setIds.length) return [];
   const rows = await Card.aggregate<Omit<CountedSet, "_id"> & { _id: Types.ObjectId }>([
     { $match: { $or: [{ category: { $in: categories }, ...listedFilter() }, { _id: { $in: setIds.map((id) => new Types.ObjectId(id)) } }] } },
-    { $project: { category: 1, topic: either("topic"), subtopic: either("subtopic"), flashcards: sizeOf("flashcards"), questions: sizeOf("questions") } },
+    { $project: { category: 1, topic: 1, subtopic: 1, flashcards: sizeOf("flashcards"), questions: sizeOf("questions") } },
     { $sort: { category: 1, _id: 1 } },
   ]);
   return rows.map((row) => ({ ...row, _id: String(row._id) }));
@@ -304,7 +256,7 @@ export async function subjectsPage(search: string, page: number, perPage = SUBJE
 // updatedAt (migration 0009).
 export type AuthoredRow = { _id: Types.ObjectId; "main-topic": string; "sub-topic": string; category: string; createdAt?: Date; updatedAt?: Date; reviewLength: number; quizzesLength: number };
 export async function authoredSetsPage(author: Types.ObjectId, skip: number, limit: number): Promise<{ cards: AuthoredRow[]; total: number }> {
-  const project = { "main-topic": either("topic"), "sub-topic": either("subtopic"), category: 1, createdAt: 1, updatedAt: 1, reviewLength: sizeOf("flashcards"), quizzesLength: sizeOf("questions") };
+  const project = { "main-topic": "$topic", "sub-topic": "$subtopic", category: 1, createdAt: 1, updatedAt: 1, reviewLength: sizeOf("flashcards"), quizzesLength: sizeOf("questions") };
   const [result] = await Card.aggregate<{ page: AuthoredRow[]; total: { n: number }[] }>([
     { $match: { author } },
     { $sort: { updatedAt: -1 } },
@@ -325,7 +277,7 @@ export async function stadiumSets(userId: string | null, studied: readonly strin
   const yours = userId ? [{ author: new Types.ObjectId(userId) }, { _id: { $in: studied.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)) } }] : [];
   const rows = await Card.aggregate<StoredSet & { questionIds: Types.ObjectId[] }>([
     { $match: { $or: [listedFilter(), ...yours] } },
-    { $project: { category: 1, topic: either("topic"), subtopic: either("subtopic"), listed: 1, listAt: 1, questionIds: either("questions", "._id", []) } },
+    { $project: { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, questionIds: { $ifNull: ["$questions._id", []] } } },
     { $sort: { category: 1, _id: 1 } },
   ]);
   return rows
@@ -359,7 +311,7 @@ export async function setsWithQuestions(ids: readonly string[]): Promise<Map<str
   if (!wanted.length) return new Map();
   const sets = await Card.find(
     { _id: { $in: wanted } },
-    bothNames({ category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "flashcards.question": 1, questions: 1 }),
+    { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "flashcards.question": 1, questions: 1 },
   ).lean<StoredSet[]>();
   return new Map(
     sets.map((set) => [
@@ -367,13 +319,13 @@ export async function setsWithQuestions(ids: readonly string[]): Promise<Map<str
       {
         _id: String(set._id),
         category: set.category,
-        topic: topicOf(set),
-        subtopic: subtopicOf(set),
+        topic: set.topic ?? "",
+        subtopic: set.subtopic ?? "",
         version: versionOf(set),
         listed: isListed(set),
-        flashcards: flashcardsOf(set).map((card) => ({ _id: String(card._id), question: card.question ?? "" })),
+        flashcards: (set.flashcards ?? []).map((card) => ({ _id: String(card._id), question: card.question ?? "" })),
         // With each question's difficulty: an editor's sets its answer time and card cost (core's answerTime.ts).
-        questions: questionsOf(set).map(questionOf),
+        questions: (set.questions ?? []).map(questionOf),
       },
     ]),
   );
@@ -388,19 +340,19 @@ export async function stepSetsOf(ids: readonly string[]): Promise<Map<string, Pa
   if (!wanted.length) return new Map();
   const sets = await Card.find(
     { _id: { $in: wanted } },
-    bothNames({ category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }),
+    { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 },
   ).lean<StoredSet[]>();
   return new Map(
     sets.map((set) => [
       String(set._id),
       {
         _id: String(set._id),
-        title: subtopicOf(set),
-        topic: topicOf(set),
+        title: set.subtopic ?? "",
+        topic: set.topic ?? "",
         category: set.category,
         listed: isListed(set),
-        flashcards: flashcardsOf(set).map((f) => ({ _id: String(f._id) })),
-        questions: questionsOf(set).map((q) => ({ _id: String(q._id), flashcardId: q.flashcardId ? String(q.flashcardId) : null })),
+        flashcards: (set.flashcards ?? []).map((f) => ({ _id: String(f._id) })),
+        questions: (set.questions ?? []).map((q) => ({ _id: String(q._id), flashcardId: q.flashcardId ? String(q.flashcardId) : null })),
       },
     ]),
   );

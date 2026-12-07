@@ -5,7 +5,7 @@
 // (what it is, who made it and when, its details edited in place) and the noticeboard (the latest changes). While the
 // set, your progress and your settings load, its skeleton. Someone not signed in can study, and is told signing in
 // saves it. The description is the editor's HTML, shown as user content.
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { isClassStep, isPlayerCard, reviewLoad, roundState, setRounds, shortTopic, studyPlan, studySetStats } from "@retainlearn/core";
@@ -27,6 +27,7 @@ import { Segmented } from "#components/ui/Segmented.tsx";
 import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
 import { subjectPath } from "#features/campus/subjects.ts";
 import { useWorld } from "#features/campus/view.ts";
+import { guestProgress, keptSnapshot, onKeptChange } from "#features/classes/guestClasses.ts";
 import { setPath, stepPath } from "#features/classes/modes.ts";
 import { recallPoints } from "#features/classes/recallPoints.ts";
 import { useGetHistoryInfiniteQuery, useGetSuggestionsQuery } from "#features/editor/editorApi.ts";
@@ -54,6 +55,10 @@ export default function Classroom() {
   const signedIn = session === "in";
   const set = useGetStudySetQuery(id);
   const progress = useGetProgressQuery(id, { skip: !signedIn });
+  // A guest's progress: the classes they've tried on this device, read again as each one's answers are kept (a class
+  // left for this page keeps its last ones just after).
+  const kept = useSyncExternalStore(onKeptChange, keptSnapshot);
+  const guest = useMemo(() => (session === "out" && set.data ? guestProgress(set.data, kept) : null), [session, set.data, kept]);
   const study = useStudyView(signedIn);
   const world = useWorld();
   const when = useToday();
@@ -81,7 +86,7 @@ export default function Classroom() {
   return (
     <ClassroomView
       set={set.data}
-      progress={progress.data ?? null}
+      progress={signedIn ? (progress.data ?? null) : guest}
       when={when}
       signedIn={signedIn}
       view={study.view}
