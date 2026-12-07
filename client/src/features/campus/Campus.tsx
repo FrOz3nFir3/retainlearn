@@ -1,9 +1,10 @@
 // The campus (/), for a signed-in player: in 3D (drawn by the app's frame, WorldHost.tsx) or as the 2D page, by your pick
 // on its switch or, until you pick, what the device suits (view.ts). The 2D page (the prototype's World2D): your coach
 // (Coach.tsx), today's timetable, then each subject you study as a card (how warm it is, what you missed, what's fading,
-// your mastery), the stadium, skill paths, your report card, and a way to add a subject. While the session is checked
-// or the campus loads, its skeleton.
-import { useEffect } from "react";
+// your mastery), the stadium, skill paths, your report card, and a way to add a subject. With today's timetable done,
+// the last bell rings here as on the 3D campus (bell.ts). While the session is checked or the campus loads, its
+// skeleton.
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Campus as CampusData, CampusSubject, MatchPeriod } from "@retainlearn/core";
 import { useMyUsername } from "#app/hooks.ts";
@@ -15,7 +16,9 @@ import { Chip } from "#components/ui/Chip.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
+import { toast } from "#components/ui/Toast.tsx";
 import { dayName, pct, plural } from "#utils/format.ts";
+import { useBellAt } from "./bell.ts";
 import { useCampus, useSaveSettingsMutation } from "./campusApi.ts";
 import { CampusSkeleton, SUBJECTS_GRID, SUBJECTS_HEADING, ViewSwitch } from "./CampusSkeleton.tsx";
 import { CoachCard, CoachTalk, useCoach } from "./Coach.tsx";
@@ -59,6 +62,20 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
   const subjects = campus.subjects.toSorted((a, b) => a.plot - b.plot);
   const coach = useCoach(campus, useMyUsername());
   const todaysMatch = campus.timetable.find((p) => p.kind === "match");
+  // The last bell, once a day with today's timetable done: the timetable's bell swings and a toast says it rang, as the
+  // 3D campus's tower does. Not while the coach talks: a toast behind an open dialog would go unseen (guide:
+  // persistent-toast-notifications), so it waits for the talk to end.
+  const bellAt = useBellAt(campus.timetable.length > 0 && campus.timetable.every((p) => p.done));
+  const talking = !!coach.line;
+  const [ringing, setRinging] = useState(false);
+  useEffect(() => {
+    if (!bellAt || ringing || talking) return;
+    const timer = setTimeout(() => {
+      setRinging(true);
+      toast("Timetable done: the bell rings", "bell");
+    }, Math.max(0, bellAt - performance.now()));
+    return () => clearTimeout(timer);
+  }, [bellAt, ringing, talking]);
   return (
     <Page title="Your campus" eyebrow={dayName(campus.day)} back={false} actions={webglWorks() ? <ViewSwitch in3d={false} onPick={onPick} /> : undefined}>
       {broken && (
@@ -71,7 +88,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
       )}
       <CoachCard who={coach.who} news={coach.news} onTalk={coach.open} />
       {coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} />}
-      <Timetable campus={campus} />
+      <Timetable campus={campus} ringing={ringing} />
       <section aria-labelledby="subjects-title" className="mt-8">
         <h2 id="subjects-title" className={SUBJECTS_HEADING}>
           Your subjects

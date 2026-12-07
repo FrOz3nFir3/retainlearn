@@ -1,13 +1,14 @@
 // The home page for a visitor (/ signed out; the prototype's Landing, with what today's page did well, P2-13): the
 // promise beside a class happening (ClassDemo), a class to try with no account (the most-written subject's first set,
-// as a guest: nothing saved), free and open source said up front, today's numbers from the subjects, how it works
-// beside the campus, and one closing call. Loaded with the app (most visitors land here), so it needs no skeleton of
-// its own: its two live parts have a placeholder (today's numbers) and a way on meanwhile (Browse subjects).
+// as a guest: kept on the device till they sign in), free and open source said up front, today's numbers from the
+// subjects, how it works (HowItWorks: the loop, step by step), and one closing call. A round is built to about 16
+// recall points, about four minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app (most
+// visitors land here), so it needs no skeleton of its own: its two live parts have a placeholder (today's numbers) and
+// a way on meanwhile (Browse subjects).
 import { Link } from "react-router-dom";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
-import type { IconName } from "#components/ui/Icon.tsx";
 import { SkeletonText } from "#components/ui/Skeleton.tsx";
 import { setPath } from "#features/classes/modes.ts";
 import { useGetSubjectQuery, useGetSubjectsQuery } from "#features/subjects/subjectsApi.ts";
@@ -15,18 +16,12 @@ import { useGetPathsQuery } from "#features/paths/pathsApi.ts";
 import { pathPath } from "#features/paths/pathView.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
-import { CampusSketch } from "./CampusSketch.tsx";
 import { ClassDemo } from "./ClassDemo.tsx";
+import { HowItWorks } from "./HowItWorks.tsx";
 
 const TITLE = "RetainLearn - Master Your Learning with Smart Flashcards";
 const DESCRIPTION =
   "Five minutes a day, and you remember it: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source.";
-
-const HOW: [IconName, string, string][] = [
-  ["bell", "Your timetable", "Two short classes a day, picked from what you're learning: what you missed, what's fading, and what's next."],
-  ["review", "Classes", "Recall the key points of a flashcard and tick what you knew. Only the points you missed come back."],
-  ["cards", "Player cards", "Every quiz question you get right becomes a card. It levels up when you remember it again, and fades when you don't."],
-];
 
 // The subject with the most flashcards on the first page of subjects, and its first set with some: the class to try.
 function useTrial() {
@@ -59,7 +54,7 @@ export default function Landing() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to={trial} state={{ returnTo: "/" }} className={cx(buttonClass("primary"), "px-5 py-3 text-base")}>
-              Try a 2-minute class
+              Try a 5-minute class
             </Link>
             <Link to="/subjects" className={cx(buttonClass("quiet"), "px-5 py-3 text-base")}>
               Browse subjects
@@ -72,13 +67,12 @@ export default function Landing() {
         <ClassDemo className="mx-auto w-full max-w-md md:mx-0 md:justify-self-end" />
       </section>
 
-      <section aria-label="Today on RetainLearn" className="border-y border-ink/[0.06] bg-surface">
+      <div className="border-y border-ink/[0.06] bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-5 text-center text-[15px] text-ink/70 sm:px-6">
           {top && total != null ? (
             <p className="text-pretty">
-              Today on RetainLearn: <strong className="font-semibold text-ink">{plural(top.flashcards, "flashcard")}</strong> and{" "}
-              <strong className="font-semibold text-ink">{plural(top.questions, "quiz question")}</strong> in {top.name}, written by the people who use it, across{" "}
-              {plural(total, "subject")}.
+              Today on RetainLearn: <strong className="font-semibold text-ink">{plural(total, "subject")}</strong>, written by the people who use them. {top.name} alone has{" "}
+              <strong className="font-semibold text-ink">{plural(top.flashcards, "flashcard")}</strong> and <strong className="font-semibold text-ink">{plural(top.questions, "quiz question")}</strong>.
             </p>
           ) : loading ? (
             <p>
@@ -88,34 +82,9 @@ export default function Landing() {
             <p>Flashcards and quizzes written by the people who use them, in every subject.</p>
           )}
         </div>
-      </section>
+      </div>
 
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:px-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16" aria-labelledby="how-heading">
-        <div className="rounded-[28px] bg-[#e6e9f6] p-4 sm:p-6">
-          <CampusSketch className="mx-auto w-full max-w-md" />
-        </div>
-        <div>
-          <h2 id="how-heading" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-            How it works
-          </h2>
-          <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-pretty text-ink/65">
-            Every subject you study becomes a building on your campus. It warms up while you keep at it, and cools down while you're away.
-          </p>
-          <ul className="mt-6 space-y-5">
-            {HOW.map(([icon, title, body]) => (
-              <li key={title} className="flex gap-4">
-                <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand/10 text-brand">
-                  <Icon name={icon} className="size-6" />
-                </span>
-                <div>
-                  <h3 className="text-lg font-semibold">{title}</h3>
-                  <p className="mt-0.5 max-w-lg text-[15px] leading-relaxed text-pretty text-ink/65">{body}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <HowItWorks />
 
       <StartWithAPath />
 
@@ -124,11 +93,11 @@ export default function Landing() {
           <div>
             <h2 className="font-display text-3xl font-semibold tracking-tight">Start with one class.</h2>
             <p className="mt-2 max-w-xl text-pretty text-white/70">
-              Two minutes on {set ? set.subtopic : "a study set"}. If you like it, sign in and your first building stays lit.
+              Five minutes on {set ? `${set.topic}: ${set.subtopic}` : "a study set"}. If you like it, sign in and your first building stays lit.
             </p>
           </div>
           <Link to={trial} state={{ returnTo: "/" }} className="inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl bg-bell px-5 py-3 text-base font-semibold text-night transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-            Try a 2-minute class
+            Try a 5-minute class
           </Link>
         </div>
       </section>

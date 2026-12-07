@@ -579,6 +579,35 @@ progress.kit-bar::-moz-progress-bar {
     opacity: 0.55;
   }
 }
+/* The last bell ringing on the 2D campus (campus/CampusSkeleton.tsx's timetable heading), as the 3D clock tower's top
+   swings: a few swings from the top, dying away. Used under motion-safe, so with reduced motion the bell stays still. */
+@keyframes kit-ring {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  10% {
+    rotate: 16deg;
+  }
+  22% {
+    rotate: -13deg;
+  }
+  34% {
+    rotate: 10deg;
+  }
+  46% {
+    rotate: -7deg;
+  }
+  58% {
+    rotate: 5deg;
+  }
+  70% {
+    rotate: -3deg;
+  }
+  82% {
+    rotate: 1deg;
+  }
+}
 
 /* The app's bars (components/layout): the top bar at the top, and the tab bar at the bottom on phones. Both slide out
    of the way while you scroll down, and back as soon as you scroll up or one of them holds keyboard focus: a

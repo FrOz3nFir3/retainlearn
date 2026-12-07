@@ -63,5 +63,6 @@ export function planReview(
   const round = (choice.round ? rounds[choice.round - 1] : null) ?? nextReview(rounds, states) ?? rounds[0];
   if (!round) return { title: null, flashcards: [], round: null, again: false, picked: false };
   const unseen = round.flashcards.filter((c) => progress?.flashcards[c._id]?.seenAt == null);
-  return { title: `Round ${round.n} of ${rounds.length}`, flashcards: (unseen.length ? unseen : round.flashcards).map(withPoints), round: round.n, again: !unseen.length, picked: false };
+  // Counted as a review's strip shows them: the rounds of unlinked questions, at the end, have nothing to review.
+  return { title: `Round ${round.n} of ${rounds.filter((r) => r.flashcards.length).length}`, flashcards: (unseen.length ? unseen : round.flashcards).map(withPoints), round: round.n, again: !unseen.length, picked: false };
 }

@@ -21,7 +21,8 @@ export function getTextFromHTML(html) {
     RETURN_DOM: true,
   });
 
-  return sanitizedHtml.textContent || sanitizedHtml.innerText || "";
+  // DOMPurify 3.5 may answer null for a DOM it won't return.
+  return sanitizedHtml?.textContent || "";
 }
 
 export function sanitizeHTML(html) {

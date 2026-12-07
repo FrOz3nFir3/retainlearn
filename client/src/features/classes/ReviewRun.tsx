@@ -160,7 +160,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, start, re
                 {round && here && (
                   <div className="panel bg-surface p-4">
                     <p className="font-semibold">
-                      Round {round.n} of {rounds.length}: {here.reviewed} of {here.flashcards} flashcards reviewed
+                      Round {round.n} of {rounds.filter((r) => r.flashcards.length).length}: {here.reviewed} of {here.flashcards} flashcards reviewed
                     </p>
                     <p className="text-sm text-ink/55">{here.weak ? `${here.weak === 1 ? "1 has" : `${here.weak} have`} points you missed: they wait in “Go over what you missed”.` : "Nothing missed in this round."}</p>
                     <RoundStrip setId={set._id} rounds={rounds} states={states} current={round.n} kind="review" returnTo={returnTo} />

@@ -15,6 +15,7 @@ import { useStepScope } from "#features/paths/useStepScope.ts";
 import type { StepScope } from "#features/paths/useStepScope.ts";
 import { ClassShell } from "./ClassShell.tsx";
 import { ClassSkeleton } from "./ClassSkeleton.tsx";
+import { guestProgress, keptSnapshot } from "./guestClasses.ts";
 import { classPath } from "./modes.ts";
 import { recallPoints } from "./recallPoints.ts";
 import { carryOn, keyRound } from "./resume.ts";
@@ -40,13 +41,17 @@ export default function ReviewClass({ mode }: { mode: Mode }) {
     );
   }
   if (!set.data || session === "checking" || (signedIn && progress.isLoading) || scope === undefined) return <ClassSkeleton label="Loading the review" mode={mode} />;
-  return <ReviewStart key={`${mode}:${id}?${params}`} set={set.data} progress={progress.data ?? null} mode={mode} params={params} scope={scope} />;
+  return <ReviewStart key={`${mode}:${id}?${params}`} set={set.data} progress={progress.data ?? null} guest={!signedIn} mode={mode} params={params} scope={scope} />;
 }
 
 type Run = { plan: ReviewPlan; keyRound: string; start: number; resume: { key: string; seq: number } | null; id: number };
 
-type StartProps = { set: StudySetContent; progress: ProgressView | null; mode: Mode; params: URLSearchParams; scope: StepScope | null };
-function ReviewStart({ set, progress, mode, params, scope }: StartProps) {
+type StartProps = { set: StudySetContent; progress: ProgressView | null; guest: boolean; mode: Mode; params: URLSearchParams; scope: StepScope | null };
+function ReviewStart({ set, progress: fromServer, guest, mode, params, scope }: StartProps) {
+  // A guest's progress is the classes they've tried on this device (guestClasses.ts), read as this class starts: what
+  // the class keeps as it goes doesn't change it under the class, as a signed-in player's, read once, doesn't.
+  const [kept] = useState(() => (guest ? guestProgress(set, keptSnapshot()) : null));
+  const progress = guest ? kept : fromServer;
   const [when] = useState<When>(() => {
     const timeZone = browserTimeZone();
     return { today: dayKey(new Date(), timeZone), timeZone };

@@ -1,5 +1,5 @@
-// A small drawing of the campus (the prototype's CampusSketch): plain SVG, light on any device, for the home page and
-// the sign-in page. Buildings with lit windows around the clock tower, one of them going cold.
+// A small drawing of the campus (the prototype's CampusSketch): plain SVG, light on any device, for the sign-in page.
+// Buildings with lit windows around the clock tower, one of them going cold.
 const S = 14;
 type Point = [number, number, number?];
 const iso = (x: number, y: number, z = 0): [number, number] => [(x - y) * 0.866 * S, (x + y) * 0.5 * S - z * S];

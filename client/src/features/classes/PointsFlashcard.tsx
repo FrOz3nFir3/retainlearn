@@ -2,7 +2,7 @@
 // you knew it (Space to reveal, 1 knew it, 2 didn't, Enter for the next flashcard). The point you're on scrolls into view;
 // a point you knew glows, one you didn't shakes. At the end, how much of the flashcard you recalled, on a ring, and the
 // full answer to read.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cx } from "#utils/cx.ts";
 import { Button } from "#components/ui/Button.tsx";
@@ -49,19 +49,41 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onDone,
       points: flashcard.points.map((p) => ({ key: p.key, knew: marks[p.key] === true })),
       known,
       weight: flashcard.points.length,
-      // Named with its part when it has one ("Hoisting › var"), as the prototype said them.
-      missed: flashcard.points.filter((p) => !marks[p.key]).map((p) => (p.section ? `${p.section.split(/\s[-–—]\s/)[0]} › ${p.label}` : p.label)),
+      // Named with its part when it has one ("Hoisting › var"), as the prototype said them; a part's own text is
+      // named by the part's title, once.
+      missed: flashcard.points.filter((p) => !marks[p.key]).map((p) => (p.section && p.kind !== "section" ? `${p.section.split(/\s[-–—]\s/)[0]} › ${p.label}` : p.label)),
     });
 
+  // The bar's buttons change with each step, each with its own key, so a button never turns into another under the
+  // focus (Reveal into Didn't know, which the next Space would press). One pressed with its focus showing (from the
+  // keyboard) hands the focus to the first of those replacing it; a clicked one doesn't, as a focus no one can see
+  // would turn the next Space into a press.
+  const handOff = useRef(false);
+  const act = (action: () => void) => {
+    handOff.current = document.activeElement?.matches("[data-bar]:focus-visible") === true;
+    action();
+  };
+  const takeFocus = useCallback((el: HTMLButtonElement | null) => {
+    if (el && handOff.current) {
+      handOff.current = false;
+      el.focus();
+    }
+  }, []);
+
   useEffect(() => {
+    // 1 and 2 mark the point, and Enter goes on, wherever the focus is (after clicking a button, say); Space reveals,
+    // except on a button, which Space presses, as Enter does.
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as Element | null)?.closest?.("input, textarea, button, summary")) return;
+      const target = e.target as Element | null;
+      if (e.altKey || e.ctrlKey || e.metaKey || target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      const native = !!target?.closest?.("button, summary, a[href]");
       if (e.key === " ") {
+        if (native) return;
         e.preventDefault();
-        if (!finished) setRevealed(true);
-      } else if (e.key === "1") mark(true);
-      else if (e.key === "2") mark(false);
-      else if (e.key === "Enter" && finished) complete();
+        if (!finished) act(() => setRevealed(true));
+      } else if (e.key === "1") act(() => mark(true));
+      else if (e.key === "2") act(() => mark(false));
+      else if (e.key === "Enter" && finished && !native) complete();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -77,19 +99,19 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onDone,
       {...shell}
       bar={
         finished ? (
-          <Button tone="primary" onClick={complete}>
+          <Button key="next" ref={takeFocus} data-bar tone="primary" onClick={complete}>
             {last ? "Finish class" : "Next flashcard"}
           </Button>
         ) : !revealed ? (
-          <Button tone="primary" className="w-full sm:w-auto" onClick={() => setRevealed(true)}>
+          <Button key="reveal" ref={takeFocus} data-bar tone="primary" className="w-full sm:w-auto" onClick={() => act(() => setRevealed(true))}>
             Reveal (Space)
           </Button>
         ) : (
           <>
-            <Button icon="x" className="flex-1 sm:flex-none" onClick={() => mark(false)}>
+            <Button key="missed" ref={takeFocus} data-bar icon="x" className="flex-1 sm:flex-none" onClick={() => act(() => mark(false))}>
               Didn't know (2)
             </Button>
-            <Button tone="primary" icon="check" className="flex-1 bg-mint hover:bg-mint/90 sm:flex-none" onClick={() => mark(true)}>
+            <Button key="knew" data-bar tone="primary" icon="check" className="flex-1 bg-mint hover:bg-mint/90 sm:flex-none" onClick={() => act(() => mark(true))}>
               Knew it (1)
             </Button>
           </>
