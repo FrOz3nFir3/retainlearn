@@ -13,7 +13,6 @@ import {
   requireAuthenticationWithCSRF,
 } from "../../middleware/auth.middleware.js";
 import { authLimiter } from "../../middleware/rateLimiter.middleware.js";
-import { createInvalidationMiddleware } from "../../middleware/cacheInvalidation.middleware.js";
 
 import { Router } from "express";
 const userRouter = Router();
@@ -38,11 +37,8 @@ userRouter.post("/refresh", httpRefreshToken);
 // Dedicated CSRF token endpoint for lightweight token refresh
 userRouter.post("/csrf-refresh", requireAuthentication, httpGetCSRFToken);
 
-// Apply invalidation middleware to user update operations
-userRouter.patch("/",
-  requireAuthenticationWithCSRF,
-  createInvalidationMiddleware.users(),
-  httpUpdateUser);
+// A profile change (it clears the cached public profiles itself, before replying).
+userRouter.patch("/", requireAuthenticationWithCSRF, httpUpdateUser);
 
 // Your progress in study sets is under /api/study-sets and /api/report-card now: the old progress endpoints went with
 // the old study screens.

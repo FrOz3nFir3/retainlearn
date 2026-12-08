@@ -258,20 +258,17 @@ function extractTagsFromRequest(req, responseData, customTagExtractor) {
 
     // Extract standard tags based on URL patterns and response data. Lowercased, as routes match whatever the case.
     const fullPath = (req.originalUrl || `${req.baseUrl || ''}${req.path}`).toLowerCase();
-    const params = req.params || {};
-    const query = req.query || {};
 
     // Someone's study sets (their profile's list): cleared by any write to a set (studySetEdits.model.ts).
     if (fullPath.includes('/card')) {
         tags.push('Card');
     }
 
-    if (fullPath.includes('/user')) {
-        // For user-specific routes, ONLY use user-specific tags to prevent cross-user invalidation
-        const userId = req.token?.id || params.id || params.userId || query.userId;
-        if (userId) {
-            tags.push(`User:${userId}`);
-        }
+    // Someone's profile and their list of sets (/api/users/:username...), one copy for every viewer: cleared when anyone
+    // changes their name or username (user.controller.js), and by any write to a set, as a profile lists the subjects
+    // its sets are in. (They were tagged with the viewer's id, so the owner's change never reached them.)
+    if (req.params?.username !== undefined) {
+        tags.push('Profile', 'Card');
     }
 
     // Remove duplicates and return

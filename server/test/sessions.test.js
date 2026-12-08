@@ -65,3 +65,14 @@ test("a session from before token versions keeps working (no one is signed out b
   const renewed = await refresh(cookiesOf(res));
   assert.equal(renewed.status, 200);
 });
+
+test("an expired access token's cookie is cleared on its own path, so the browser drops it", async () => {
+  // Cleared without its path (/api), the browser kept the expired one and sent it with every request.
+  const token = jwt.sign({ id: ids.learner, v: 0, exp: Math.floor(Date.now() / 1000) - 60 }, process.env.ACCESS_TOKEN_SECRET);
+  const signature = crypto.createHmac("sha256", process.env.COOKIE_SECRET).update(token).digest("base64").replace(/=+$/, "");
+  const res = await t.api("/api/subjects?page=1", { headers: { Cookie: `jwt_access=${encodeURIComponent(`s:${token}.${signature}`)}` } });
+  assert.equal(res.status, 200, "the page still loads, signed out");
+  const cleared = res.headers.getSetCookie().find((cookie) => cookie.startsWith("jwt_access=;"));
+  assert.ok(cleared, "the cookie is cleared");
+  assert.match(cleared, /; Path=\/api(;|$)/);
+});

@@ -22,6 +22,7 @@ const emailValidator = new EmailValidator({ timeout: 10000 });
 import { userDetailsProjection } from "../../utils/constants.js";
 import { normalizeEmail } from "../../utils/textNormalization.js";
 import { googleAuth } from "../../services/googleAuth.js";
+import { cacheService } from "../../services/cache.js";
 
 import env from "../../config/env.js";
 
@@ -307,6 +308,8 @@ export async function httpUpdateUser(req, res) {
     }
 
     await updateUser(id, updateFields);
+    // The public profiles show names and usernames: cleared before replying, so the next read is fresh.
+    if (updateFields.name !== undefined || updateFields.username !== undefined) await cacheService.invalidateByTags(["Profile"]);
     res.status(200).json(updateFields.googleId ? { ok: true, googleId: updateFields.googleId } : { ok: true });
   } catch (error) {
     console.error(error);

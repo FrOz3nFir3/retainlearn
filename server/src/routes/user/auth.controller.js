@@ -156,10 +156,17 @@ export function setTokens(res, user) {
   return csrfToken;
 }
 
+// A cookie is only cleared on the path it was set on (the browser keeps it otherwise), so these name it.
+const clearOptions = () => (env.NODE_ENV === "production" ? { secure: true, sameSite: "none" } : {});
+
+// Removes the access token's cookie alone: an expired or unreadable one (the refresh token may still be good).
+export function clearAccessCookie(res) {
+  res.clearCookie("jwt_access", { path: "/api", ...clearOptions() });
+}
+
 // Removes the session cookies from this browser (logging out, or a session that has ended).
 export function clearSessionCookies(res) {
-  const options = env.NODE_ENV === "production" ? { secure: true, sameSite: "none" } : {};
-  res.clearCookie("jwt_access", { path: "/api", ...options });
-  res.clearCookie("jwt_refresh", { path: "/api/user", ...options });
-  res.clearCookie("csrf_token", { path: "/api", ...options });
+  clearAccessCookie(res);
+  res.clearCookie("jwt_refresh", { path: "/api/user", ...clearOptions() });
+  res.clearCookie("csrf_token", { path: "/api", ...clearOptions() });
 }

@@ -6,6 +6,7 @@ import {
   ScrollRestoration,
   useLocation,
 } from "react-router-dom";
+import { Helmet, HelmetProvider } from "@dr.pogodin/react-helmet";
 
 import { SiteFooter } from "#components/layout/SiteFooter.tsx";
 import { CrashScreen } from "#components/layout/CrashScreen.tsx";
@@ -77,6 +78,11 @@ const HomeRoute = () =>
     </Suspense>
   );
 
+// Each page's one address, for search engines (the site the server's sitemap names): its path without a trailing slash
+// and without anything after it (a search, a filter), so every variant of a page counts as that page (P2-10).
+const SITE = "https://retainlearn.com";
+const canonicalOf = (pathname) => `${SITE}${pathname.replace(/\/+$/, "") || "/"}`;
+
 // The root layout: the top bar, the page, the footer, and on phones the tab bar; a class, and signing in or up, take
 // the whole screen instead. The page area is at least the screen's height under the top bar, so the footer always
 // starts below the fold: a page that grows as it loads never moves it into view and out again. The session is checked
@@ -88,6 +94,9 @@ const RootLayout = () => {
   const inClass = isClassPath(pathname) || pathname.startsWith("/stadium/") || pathname === "/sign-in" || pathname === "/sign-up";
   return (
   <CrashScreen>
+    <Helmet>
+      <link rel="canonical" href={canonicalOf(pathname)} />
+    </Helmet>
     <div className={`bg-chalk min-h-dvh flex flex-col ${inClass ? "" : "max-md:pb-[calc(3.75rem+max(0.25rem,env(safe-area-inset-bottom,0px)))]"}`}>
       {!inClass && <TopBar />}
       <main className={`flex grow flex-col ${inClass ? "" : "min-h-[calc(100dvh-3.5rem)] sm:min-h-[calc(100dvh-4rem)]"}`}>
@@ -294,8 +303,6 @@ const router = createBrowserRouter([
     ],
   },
 ]);
-
-import { HelmetProvider } from "@dr.pogodin/react-helmet";
 
 function App() {
   return (
