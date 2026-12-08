@@ -30,17 +30,25 @@ export async function getCampus(req: Request, res: Response) {
   const left = shown.classLeft?.day === when.today ? shown.classLeft : null;
   // The path you follow: where you are along it, and its current step, today's first period when the day is planned.
   const followed = await followedPath(userId, player.paths, when);
+  // Back after days away: the player cards that started fading since your last class are counted as the day is planned
+  // (from the progress read for it), and kept with it.
+  const since = shown.away ? (player.streak?.lastDay ?? null) : null;
   const [day, detail, sets] = await Promise.all([
     activityOf(userId, when.today, async () => {
       const categories = subjects.map((s) => s.category);
-      return planToday(userId, categories, when, followed?.period ?? null, await stadiumPeriod(userId, categories, when));
+      return planToday(userId, categories, when, followed?.period ?? null, await stadiumPeriod(userId, categories, when), since);
     }),
     left ? classLeftDetail(userId, left.setId, left.key) : null,
     setCounts(subjects.map((s) => s.category)),
   ]);
   res.json({
     day: when.today,
-    player: { ...shown, classLeft: left && detail ? { ...left, ...detail } : shown.classLeft, path: followed?.summary ?? null },
+    player: {
+      ...shown,
+      classLeft: left && detail ? { ...left, ...detail } : shown.classLeft,
+      away: shown.away && { ...shown.away, faded: day.faded },
+      path: followed?.summary ?? null,
+    },
     subjects: subjects.map((s) => ({
       category: s.category,
       plot: s.plot,

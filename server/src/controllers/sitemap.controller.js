@@ -1,4 +1,4 @@
-import Card from "../models/cards/cards.mongo.js";
+import StudySet from "../models/studySets/studySets.mongo.ts";
 import { listedFilter } from "../models/studySets/studySets.model.ts";
 import Path from "../models/paths/paths.mongo.ts";
 
@@ -55,11 +55,11 @@ export const generateSitemap = async (req, res) => {
         },
       },
     ];
-    const uniqueCategories = await Card.aggregate(categoriesPipeline);
+    const uniqueCategories = await StudySet.aggregate(categoriesPipeline);
 
     // Fetch all cards for individual URLs
     // Only fetching necessary fields to keep memory usage low
-    const allCards = await Card.find(listed, "_id updatedAt").lean();
+    const allCards = await StudySet.find(listed, "_id updatedAt").lean();
     // Skill paths (P2-07, decision 10): the public ones, listed (as sets: a new account's join once it's trusted, and
     // reported ones leave), not deleted.
     const paths = await Path.find({ visibility: "public", deletedAt: null, ...listed }, "_id contentAt").lean();

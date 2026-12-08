@@ -16,6 +16,8 @@ import { useWorld } from "#features/campus/view.ts";
 import { useCampus } from "#features/campus/campusApi.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
+import { UpNextSkeleton } from "./UpNext.tsx";
+import { useStudyView } from "./useStudyView.ts";
 
 export const STUDY_VIEWS_ITEMS = [
   { value: "both", label: "Both" },
@@ -46,6 +48,8 @@ export const STEP_BANNER = "flex flex-wrap items-center gap-3 rounded-2xl border
 export function ClassroomSkeleton() {
   const signedIn = useSession() !== "out";
   const { id = "" } = useParams();
+  // What each round shows, as you last picked it: the page shows the same.
+  const { view } = useStudyView(useSession() === "in");
   // In the path you follow (your campus says): its banner comes first.
   const inPath = !!useCampus(useSession() !== "in").data?.player.path?.setIds.includes(id); // asked once signed in, with its token
   // In 3D, over its room (a panel), when the world can tell its building: from the set, or from the room it was opened in.
@@ -107,21 +111,10 @@ export function ClassroomSkeleton() {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <p className="font-display text-xl font-semibold">Study</p>
             <div className="pointer-events-none ml-auto w-full max-w-[17rem]" inert>
-              <Segmented label="What each round shows" items={STUDY_VIEWS_ITEMS} value="both" onChange={() => {}} />
+              <Segmented label="What each round shows" items={STUDY_VIEWS_ITEMS} value={view} onChange={() => {}} />
             </div>
           </div>
-          <div className={cx(buttonClass("primary"), "w-full justify-start! gap-3 px-4! py-3!")}>
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/15" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-semibold text-white/70">Up next</span>
-              <span className="block text-[15px] leading-tight">
-                <SkeletonText className="w-48" />
-              </span>
-              <span className="block text-xs">
-                <SkeletonText className="w-56" />
-              </span>
-            </span>
-          </div>
+          <UpNextSkeleton />
           <div className="pt-2">
             <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
               <p className="font-semibold">Rounds</p>

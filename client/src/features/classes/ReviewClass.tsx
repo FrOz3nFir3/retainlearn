@@ -1,7 +1,8 @@
 // A review class: /study-sets/:id/review (?round=n or ?ids=…) and /study-sets/:id/review-missed (go over what
 // you missed), either on a path's step of picked flashcards (?step=, its flashcards). While the set and your progress load, the class's skeleton. The same review left halfway today is
-// carried on (resume.ts), with the way to start afresh. The flashcards are chosen once, as the class starts, so saving (which
-// updates your progress) never changes them under you.
+// carried on (resume.ts, keptReview), with the flashcards done before you left and the points marked on the one you
+// were on, and the way to start afresh. The flashcards are chosen once, as the class starts, so saving (which
+// updates your progress) never changes them under you. A set with no flashcards says where to add them.
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { dayKey } from "@retainlearn/core";
@@ -16,11 +17,11 @@ import type { StepScope } from "#features/paths/useStepScope.ts";
 import { ClassShell } from "./ClassShell.tsx";
 import { ClassSkeleton } from "./ClassSkeleton.tsx";
 import { guestProgress, keptSnapshot } from "./guestClasses.ts";
-import { classPath } from "./modes.ts";
+import { classPath, setPath } from "./modes.ts";
 import { recallPoints } from "./recallPoints.ts";
 import { carryOn, keyRound } from "./resume.ts";
-import { planReview } from "./reviewPlan.ts";
-import type { ReviewPlan } from "./reviewPlan.ts";
+import { keptReview, planReview } from "./reviewPlan.ts";
+import type { FlashcardResult, ReviewPlan } from "./reviewPlan.ts";
 import { ReviewRun } from "./ReviewRun.tsx";
 
 type Mode = "review" | "reviewMissed";
@@ -44,7 +45,9 @@ export default function ReviewClass({ mode }: { mode: Mode }) {
   return <ReviewStart key={`${mode}:${id}?${params}`} set={set.data} progress={progress.data ?? null} guest={!signedIn} mode={mode} params={params} scope={scope} />;
 }
 
-type Run = { plan: ReviewPlan; keyRound: string; start: number; resume: { key: string; seq: number } | null; id: number };
+// done and marks: in a class carried on, how the flashcards done before you left went, and the points marked on the
+// one you were on.
+type Run = { plan: ReviewPlan; keyRound: string; done: (FlashcardResult | null)[]; marks: Record<string, boolean>; resume: { key: string; seq: number } | null; id: number };
 
 type StartProps = { set: StudySetContent; progress: ProgressView | null; guest: boolean; mode: Mode; params: URLSearchParams; scope: StepScope | null };
 function ReviewStart({ set, progress: fromServer, guest, mode, params, scope }: StartProps) {
@@ -60,16 +63,16 @@ function ReviewStart({ set, progress: fromServer, guest, mode, params, scope }: 
   const choice = { round: Number(params.get("round")) || null, picked: ids ? new Set(ids.split(",")) : null, step: scope?.flashcards ?? null };
   const fresh = (): Run => {
     const plan = planReview(set, progress, mode === "reviewMissed", when, choice, recallPoints);
-    return { plan, keyRound: scope ? "step" : keyRound(plan.round), start: 0, resume: null, id: Date.now() };
+    return { plan, keyRound: scope ? "step" : keyRound(plan.round), done: [], marks: {}, resume: null, id: Date.now() };
   };
   const [run, setRun] = useState<Run>(() => {
     const asked = fresh();
     const left = carryOn(progress?.classInProgress, mode, when.today, { round: asked.keyRound, ids: choice.step ?? choice.picked });
     if (!left) return asked;
     // Its flashcards as they were, in the asked class's round and title.
-    const kept = planReview({ ...set, flashcards: left.ids.flatMap((fid) => set.flashcards.find((f) => f._id === fid) ?? []) }, progress, mode === "reviewMissed", when, { picked: new Set(left.ids) }, recallPoints);
-    if (kept.flashcards.length !== left.ids.length) return asked;
-    return { ...asked, plan: { ...asked.plan, flashcards: kept.flashcards }, start: left.index, resume: { key: left.key, seq: left.seq }, id: 0 };
+    const kept = keptReview(set, progress, mode === "reviewMissed", when, left, recallPoints);
+    if (!kept) return asked;
+    return { ...asked, plan: { ...asked.plan, flashcards: kept.flashcards }, done: kept.done, marks: kept.marks, resume: { key: left.key, seq: left.seq }, id: 0 };
   });
 
   if (!run.plan.flashcards.length) {
@@ -78,13 +81,17 @@ function ReviewStart({ set, progress: fromServer, guest, mode, params, scope }: 
         <Empty
           icon="review"
           title={mode === "reviewMissed" ? "Nothing you missed right now" : "No flashcards in this set yet"}
-          body={mode === "reviewMissed" ? "Nice. Carry on with a regular review instead." : "This set has no flashcards yet."}
+          body={mode === "reviewMissed" ? "Nice. Carry on with a regular review instead." : "Add the first flashcard from the teacher's desk."}
           action={
             mode === "reviewMissed" ? (
               <Link to={`${classPath(set._id, "review")}${scope ? `?step=${scope.pathId}.${scope.stepId}` : ""}`} className={buttonClass("primary")}>
                 Start a regular review
               </Link>
-            ) : undefined
+            ) : (
+              <Link to={`${setPath(set._id)}/edit`} className={buttonClass("primary")}>
+                Add flashcards
+              </Link>
+            )
           }
         />
       </ClassShell>
@@ -99,7 +106,8 @@ function ReviewStart({ set, progress: fromServer, guest, mode, params, scope }: 
       when={when}
       plan={run.plan}
       keyRound={run.keyRound}
-      start={run.start}
+      done={run.done}
+      marks={run.marks}
       resume={run.resume}
       onRestart={run.resume ? () => setRun(fresh()) : undefined}
     />

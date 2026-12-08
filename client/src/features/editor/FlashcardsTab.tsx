@@ -58,6 +58,10 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
         question: textOf(row.item.question),
         answer: textOf(row.item.answer),
         points: recallPoints(row.item).length,
+        // Reviewed as one card by an editor's choice (rather than for having too few points), and whether an editor
+        // changed how it's reviewed at all (that, or a point named, hidden, split or added).
+        whole: row.item.recall?.mode === "whole",
+        edited: row.item.recall?.mode === "whole" || Object.keys(row.item.recall?.points ?? {}).length > 0,
       })),
     [base.flashcards, set.flashcards],
   );
@@ -232,8 +236,8 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
                 ) : (
                   <>
                     <Chip tone={r.points >= MIN_POINTS ? "brand" : "neutral"}>
-                      {r.points >= MIN_POINTS ? plural(r.points, "recall point") : "Reviewed as one card"}
-                      {r.item.recall && ", adjusted"}
+                      {r.points >= MIN_POINTS ? plural(r.points, "recall point") : r.whole ? "Reviewed as one card" : "Whole card"}
+                      {r.edited && " · edited"}
                     </Chip>
                     {count > 0 ? (
                       <button type="button" onClick={() => showQuestions(r.id)} className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-brand">
@@ -242,7 +246,10 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
                         </Chip>
                       </button>
                     ) : (
-                      <Chip tone="cold">No quiz questions yet</Chip>
+                      // The hint on hover; the list's summary says the same to everyone.
+                      <span title="Flashcards without quiz questions can't become player cards" className="inline-flex">
+                        <Chip tone="cold">No quiz questions yet</Chip>
+                      </span>
                     )}
                     {waiting > 0 && <Chip tone="bell">{plural(waiting, "suggested change")}</Chip>}
                   </>

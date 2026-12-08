@@ -12,7 +12,7 @@ import Activity from "#models/activity/activity.mongo.ts";
 import Player from "#models/players/players.mongo.ts";
 import type { PlayerDoc } from "#models/players/players.mongo.ts";
 import Progress from "#models/progress/progress.mongo.ts";
-import Cards from "#models/cards/cards.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
 
 const IST = "Asia/Kolkata";
 const js = String(ids.js);
@@ -69,11 +69,11 @@ test("a set says who made it, when, and how many review it: people by their publ
 
 test("a new account's set reads as listed once its day to be listed has come, as the category pages show it", async () => {
   const listed = async () => ((await (await t.api(`/api/study-sets/${ids.bio}`)).json()) as StudySetContent).listed;
-  await Cards.updateOne({ _id: ids.bio }, { $set: { listed: false, listAt: new Date(Date.now() - 60_000) } });
+  await StudySet.updateOne({ _id: ids.bio }, { $set: { listed: false, listAt: new Date(Date.now() - 60_000) } });
   assert.equal(await listed(), true);
-  await Cards.updateOne({ _id: ids.bio }, { $set: { listAt: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
+  await StudySet.updateOne({ _id: ids.bio }, { $set: { listAt: new Date(Date.now() + 24 * 60 * 60 * 1000) } });
   assert.equal(await listed(), false);
-  await Cards.updateOne({ _id: ids.bio }, { $unset: { listed: 1, listAt: 1 } });
+  await StudySet.updateOne({ _id: ids.bio }, { $unset: { listed: 1, listAt: 1 } });
 });
 
 test("an unknown set is a 404, and an id that isn't one is a 400 saying so", async () => {

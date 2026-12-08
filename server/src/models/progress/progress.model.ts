@@ -1,7 +1,7 @@
 // Your progress in study sets (PLAN 14.3b): read when a classroom opens, and saved a few answers at a time while you
 // study (PLAN 14.10).
 import { Types } from "mongoose";
-import Card from "#models/cards/cards.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
 import Progress from "#models/progress/progress.mongo.ts";
 import type { ProgressDoc } from "#models/progress/progress.mongo.ts";
 import { applyAnswers, dayKey } from "@retainlearn/core";
@@ -20,7 +20,7 @@ export async function progressView(userId: string, setId: string): Promise<Progr
   const [p, reviewer] = await Promise.all([Progress.findOne({ userId: oid(userId), setId: oid(setId) }).lean<ProgressDoc>(), reviews(userId, setId)]);
   return { ...viewOf(setId, p), reviewer };
 }
-const reviews = async (userId: string, setId: string): Promise<boolean> => (await Card.exists({ _id: oid(setId), reviewers: oid(userId) })) !== null;
+const reviews = async (userId: string, setId: string): Promise<boolean> => (await StudySet.exists({ _id: oid(setId), reviewers: oid(userId) })) !== null;
 
 function viewOf(setId: string, p: ProgressDoc | null): ProgressView {
   return {

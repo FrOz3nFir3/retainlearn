@@ -7,7 +7,7 @@
 import mongoose from "mongoose";
 import env from "../src/config/env.js";
 import Users from "../src/models/users/users.mongo.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo.ts";
 import StudySetSuggestion from "../src/models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import { cards, history, suggestions, users } from "../test/fixtures.js";
@@ -18,11 +18,11 @@ async function seed() {
   await mongoose.connect(env.MONGO_URI);
   try {
     if (process.argv.includes("--reset")) await mongoose.connection.db.dropDatabase();
-    else if ((await Users.estimatedDocumentCount()) || (await Cards.estimatedDocumentCount())) {
+    else if ((await Users.estimatedDocumentCount()) || (await StudySet.estimatedDocumentCount())) {
       throw new Error(`"${db}" isn't empty. Use --reset to drop it first, or npm run db:copy to refill it from a copy.`);
     }
     await Users.create(users());
-    await Cards.insertMany(cards());
+    await StudySet.insertMany(cards());
     await StudySetHistory.insertMany(history());
     await StudySetSuggestion.insertMany(suggestions());
     console.log(`Seeded "${db}": ${users().length} users, ${cards().length} study sets.`);

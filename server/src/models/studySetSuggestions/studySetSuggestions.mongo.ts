@@ -19,7 +19,7 @@ const suggestedChangeSchema = new Schema({
 
 const studySetSuggestionSchema = new Schema(
   {
-    setId: { type: Schema.Types.ObjectId, ref: "Card", required: true },
+    setId: { type: Schema.Types.ObjectId, ref: "StudySet", required: true },
     by: { type: Schema.Types.ObjectId, ref: "User", required: true },
     at: { type: Date, required: true },
     sentAt: { type: Date, required: true },

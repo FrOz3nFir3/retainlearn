@@ -8,7 +8,7 @@ import { Empty } from "#components/ui/Empty.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { Pager } from "#components/ui/Pager.tsx";
 import { SkeletonText } from "#components/ui/Skeleton.tsx";
-import { selectCurrentUser } from "#features/authentication/state/authSlice.js";
+import { selectCurrentUser } from "#app/authSlice.ts";
 import { subjectPath } from "#features/campus/subjects.ts";
 import { plural } from "#utils/format.ts";
 import { useGetAuthoredSetsQuery, useGetPublicProfileQuery } from "./profileApi.ts";
@@ -22,7 +22,7 @@ export default function PublicProfile() {
   const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
   const profile = useGetPublicProfileQuery(username);
   const sets = useGetAuthoredSetsQuery({ username, page }, { skip: !profile.data });
-  const me = useAppSelector(selectCurrentUser) as { username?: string } | null;
+  const me = useAppSelector(selectCurrentUser);
   if (profile.isError) {
     const missing = (profile.error as { status?: unknown }).status === 404;
     return (

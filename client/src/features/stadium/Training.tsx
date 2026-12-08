@@ -4,9 +4,10 @@
 // from"), up to 10, the longest-forgotten first, fixed when it starts, in an empty stadium where each card's player
 // takes on a drill. Right, and the card is back to full strength (and up a level); a miss leaves it fading, on your list
 // to go over. No clock and no score: that's a match and the daily penalties. Each answer is saved as it's given,
-// numbered within the session, so one sent twice counts once; the next card comes by itself (4 s after a right answer,
-// 8 after a miss, to read the answer; Why? holds it). On the 3D pitch where the stadium is played in 3D (the squad in
-// training bibs on the touchline, each card's player on its drill), else on a flat one.
+// numbered within the session, so one sent twice counts once; the next card comes by itself once the drill has played
+// out (4 s after a right answer, 8 after a miss, to read the answer; Why? holds it). On the 3D pitch where the stadium
+// is played in 3D (the squad in training bibs on the touchline, each card's player on its drill, its role over it),
+// else on a flat one.
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { playerCardStats } from "@retainlearn/core";
@@ -21,7 +22,7 @@ import { stadiumHref, trainingHref } from "./addresses.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { YOUR_COLOR } from "./Board.tsx";
 import { FrameMessage, MatchFrame } from "./MatchSkeleton.tsx";
-import { FlatPitch } from "./PenaltiesSkeleton.tsx";
+import { FlatPitch, NextButton } from "./PenaltiesSkeleton.tsx";
 import { TurnPitch } from "./Pitch3d.tsx";
 import { PlayerCard } from "./PlayerCard.tsx";
 import type { SceneStage } from "./scene/PitchScene.tsx";
@@ -114,8 +115,11 @@ function Session() {
     }
     note({ problem: "This answer wasn't saved: check your connection." });
   };
-  // The card on its drill, for the 3D pitch: from when it showed, and how it went.
+  // The card on its drill, for the 3D pitch: from when it showed, and how it went. landed: the last one the pitch has
+  // shown the end of (counting from 1), so the call waits for the drill in 3D.
   const [stage, setStage] = useState<SceneStage | null>(null);
+  const [landed, setLanded] = useState(0);
+  const called = Boolean(mine) && landed > index;
   const show = (i: number, item: Item | undefined) => {
     const at = performance.now();
     shownAt.current = at;
@@ -127,8 +131,15 @@ function Session() {
     const ms = Math.round(performance.now() - shownAt.current);
     setAnswers((all) => (all.length > index ? all : [...all, { pick: o.pick, correct, after: null, problem: null }]));
     setStage((st) => (st && st.id === index + 1 && !st.resolvedAt ? { ...st, result: correct ? "goal" : "stop", resolvedAt: performance.now() } : st));
-    setNext(correct ? WAIT.right : WAIT.miss);
     void send(index, current.card, correct, ms);
+  };
+  // A card's drill played out on the pitch (the flat one at once; in 3D once it's come off or not): the call, and the
+  // next card comes by itself a few seconds later.
+  const land = (id: number) => {
+    const answer = answers[id - 1];
+    if (!answer) return;
+    setLanded(id);
+    setNext(answer.correct ? WAIT.right : WAIT.miss);
   };
   const goOn = () => {
     setNext(null);
@@ -144,7 +155,7 @@ function Session() {
   // The squad on the touchline, for the 3D pitch: each card's player, in a training bib until it's back to full strength.
   const squad = useMemo(() => items.map((it, i) => ({ id: it.card._id, cost: it.card.cost, number: 2 + ((i * 7) % 23), restored: answers[i]?.correct === true })), [items, answers]);
 
-  // Answered: the next card (or the end) a few seconds later, held while Why? is open.
+  // Drill done: the next card (or the end) a few seconds later, held while Why? is open.
   const goOnNow = useEffectEvent(goOn);
   useEffect(() => {
     if (next == null || why) return;
@@ -152,7 +163,7 @@ function Session() {
     const t = setTimeout(() => setNext((n) => (n == null ? n : n - 1)), 1000);
     return () => clearTimeout(t);
   }, [next, why]);
-  // Keys: 1 to 4 (or A to D) pick an answer; Enter, once it's answered, for the next (a focused button takes its own).
+  // Keys: 1 to 4 (or A to D) pick an answer; Enter, after the drill, for the next (a focused button takes its own).
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     const target = e.target as Element | null;
     if (why || e.metaKey || e.ctrlKey || e.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
@@ -160,7 +171,7 @@ function Session() {
       const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : LETTERS.indexOf(e.key.toUpperCase());
       const option = n >= 0 ? current?.options[n] : undefined;
       if (option) pick(option);
-    } else if (e.key === "Enter" && !target?.closest("button, a")) goOn();
+    } else if (e.key === "Enter" && called && !target?.closest("button, a")) goOn();
   });
   useEffect(() => {
     if (!playing) return;
@@ -212,7 +223,7 @@ function Session() {
             {restored === items.length ? "Your whole squad plays at full strength again." : `${items.length - restored} still fading: they're on your list to go over, and you can train them again.`}
           </p>
         </div>
-        <ul className="mt-4 grid grid-cols-3 justify-items-center gap-2 sm:grid-cols-4" aria-label="Your cards now">
+        <ul className="kit-deal mt-4 grid grid-cols-3 justify-items-center gap-2 sm:grid-cols-4" aria-label="Your cards now">
           {items.map((it, i) => (
             <li key={it.card._id}>
               <PlayerCard card={answers[i]?.after ?? it.card} size="mini" dim={!answers[i]?.correct} />
@@ -318,13 +329,14 @@ function Session() {
           </div>
         )}
         <div className="flex items-center gap-2.5">
-          <span role="status" className={cx("truncate rounded-full px-3 py-1 text-sm font-bold", mine.correct ? "bg-mint" : "bg-rose-500")}>
-            {mine.correct ? "Card back to full strength" : `${DRILLS[current.drill].miss} Still fading`}
+          {/* There from the answer on, out of sight until the drill's done, so the call is read out as it comes. */}
+          <span role="status" className={called ? cx("truncate rounded-full px-3 py-1 text-sm font-bold", mine.correct ? "bg-mint" : "bg-rose-500") : "sr-only"}>
+            {called && (mine.correct ? "Card back to full strength" : `${DRILLS[current.drill].miss} Still fading`)}
           </span>
           <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" onClick={() => setWhy(true)}>
             Why?
           </button>
-          <NextButton last={index + 1 >= items.length} onNext={goOn} />
+          <NextButton onNext={called ? goOn : null}>{index + 1 < items.length ? "Next card" : "Finish"}</NextButton>
         </div>
       </div>
     );
@@ -340,7 +352,7 @@ function Session() {
           <TurnPitch
             mode="training"
             stage={playing ? stage : null}
-            label={`Card ${index + 1}`}
+            label={current?.card.role ?? ""}
             flat={<FlatPitch call={playing && mine ? (mine.correct ? "goal" : "save") : null} />}
             banner={
               playing &&
@@ -359,6 +371,7 @@ function Session() {
             keeper="Coach"
             winner={done && items.length > 0 && restored === items.length ? "me" : null}
             squad={squad}
+            onLand={land}
           />
         }
         body={body}
@@ -375,7 +388,7 @@ function Session() {
           waits="Training waits while you read"
           back="Back to training"
           onClose={() => setWhy(false)}
-          onContinue={goOn}
+          onContinue={called ? goOn : null}
         />
       )}
     </MatchFrame>
@@ -394,13 +407,3 @@ function StartButton({ onStart }: { onStart: () => void }) {
   );
 }
 
-// After each card: on to the next (or the end), focused so Enter or Space takes you there.
-function NextButton({ last, onNext }: { last: boolean; onNext: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <button ref={ref} type="button" className="ml-auto shrink-0 rounded-xl bg-surface px-4 py-2 text-sm font-semibold text-ink" onClick={onNext}>
-      {last ? "Finish" : "Next card"}
-    </button>
-  );
-}

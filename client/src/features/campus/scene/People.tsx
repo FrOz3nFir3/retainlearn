@@ -16,7 +16,7 @@ import { findPath, free, pathLength } from "./nav.ts";
 import type { Nav } from "./nav.ts";
 import { OFFICE } from "./places.ts";
 import { COLORS, doorPoint, prefersReducedMotion } from "./util.ts";
-import { you } from "./you.ts";
+import { setAt, setHeaded, you } from "./you.ts";
 
 const turnTo = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
 
@@ -111,7 +111,7 @@ type Plan = { pts: THREE.Vector3[]; i: number; top: number; v: number; left: num
 // - Start on the timetable walks you to its building first (a walk nothing else cuts short).
 // Coming back to the campus, you come out of the door of the place you went into.
 // active: on the campus itself; behind another page (inside a building, the subjects list) you wait out of sight, where
-// you were, and the keys and doors are left alone.
+// you were: no walk, and the keys and doors are left alone.
 export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors: readonly Door[]; steerable: () => boolean; active?: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const person = useRef<PersonApi>(null);
@@ -131,6 +131,8 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
     you.inside = null;
     you.intent = null;
     you.locked = false;
+    setHeaded(null);
+    setAt(null);
     const at = inside ? live.current.doors.find((d) => d.id === inside)?.at : null;
     if (!at) return;
     you.pos.copy(at);
@@ -169,6 +171,17 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
     const dt = Math.min(delta, 0.1); // a slow phone still arrives on time; a tab coming back doesn't teleport you
     const { nav: grid, doors: places } = live.current;
 
+    // 0. Behind a page you wait, out of sight: no walk is planned (a tap on the ground behind the page) and none goes on
+    // (one under way as the page opened: a building tapped twice, say), so nothing opens later on its own and the camera
+    // stays put; keys held as the page opened are let go.
+    if (!live.current.active && (you.intent || plan.current || keys.current.size)) {
+      you.intent = null;
+      plan.current = null;
+      keys.current.clear();
+      you.locked = false;
+      setHeaded(null);
+    }
+
     // 1. A walk asked for since the last frame: its route, at a walk, or a run if it's far; with reduced motion you're
     // simply there.
     const intent = you.intent;
@@ -179,6 +192,7 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
       you.locked = !!intent.locked;
       if (!target) {
         you.locked = false;
+        setHeaded(null);
         intent.then?.();
       } else {
         const pts = findPath(grid, you.pos, target);
@@ -187,12 +201,14 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
           you.pos.copy(end);
           plan.current = null;
           you.locked = false;
+          setHeaded(null);
           intent.then?.();
         } else {
           const length = pathLength(pts);
           plan.current = { pts, i: 1, top: length > RUN_FROM ? RUN : WALK, v: WALK, left: length, then: intent.then, mark: !!intent.mark };
           marker.current?.position.set(end.x, 0.06, end.z);
           you.follow = true;
+          setHeaded(intent.door ?? null);
         }
       }
     }
@@ -212,6 +228,7 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
         v.fwd.setY(0).normalize();
         v.dir.set(-v.fwd.z, 0, v.fwd.x).multiplyScalar(ix).addScaledVector(v.fwd, iz).normalize();
         plan.current = null;
+        setHeaded(null);
         you.follow = true;
         const d = WALK * dt;
         const x = you.pos.x + v.dir.x * d;
@@ -257,6 +274,7 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
       if (p.i >= p.pts.length) {
         plan.current = null;
         you.locked = false;
+        setHeaded(null);
         p.then?.();
       }
     }
@@ -288,6 +306,7 @@ export function You({ nav, doors, steerable, active = true }: { nav: Nav; doors:
     if (at?.id !== nearRef.current?.id) {
       nearRef.current = at;
       setNear(at);
+      setAt(at?.id ?? null);
     }
 
     // 6. Where you tapped: a ring that pulses until you get there.

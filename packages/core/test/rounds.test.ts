@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ROUND_POINTS, mixedQuestions, nextRound, orderedFlashcards, reviewLoad, roundState, setRounds, shortTopic, topicName, upNext } from "@retainlearn/core";
+import { ROUND_POINTS, mixedQuestions, nextRound, orderedFlashcards, placeQuestions, reviewLoad, roundState, setRounds, shortTopic, topicName, upNext } from "@retainlearn/core";
 import { IST, cardsFirst, makeSet, noon, reviewedFirst } from "./helpers.ts";
 
 const today = { today: "2026-11-24", timeZone: IST };
@@ -35,10 +35,32 @@ test("a round closes at about five questions or sixteen recall points, and a sho
   assert.ok(bigRounds.every((r) => r.load < ROUND_POINTS));
 });
 
-test("each question goes in its flashcard's round; ones linked to no flashcard of the set make rounds at the end", () => {
-  const set = { flashcards: [{ _id: "f1" }, { _id: "f2" }], questions: [{ _id: "q1", flashcardId: "f2" }, { _id: "q2", flashcardId: null }, { _id: "q3", flashcardId: "elsewhere" }] };
+test("each question goes in its flashcard's round; one linked to none goes with the closest flashcard, as a guess; the rest make rounds at the end", () => {
+  const flashcards = [
+    { _id: "f1", question: "<p>What does <code>const</code> declare?</p>", answer: "<p>A block-scoped binding that can't be reassigned.</p>" },
+    { _id: "f2", question: "<p>What does the event loop do?</p>", answer: "<p>It runs queued callbacks once the call stack is empty.</p>" },
+  ];
+  const asked = (question: string, answer: string) => ({ question: `<p>${question}</p>`, answer: `<p>${answer}</p>`, wrongAnswers: [] });
+  const set = {
+    flashcards,
+    questions: [
+      { _id: "q1", flashcardId: "f2" },
+      { _id: "q2", flashcardId: null, ...asked("When does the event loop run queued callbacks?", "When the call stack is empty") }, // close to f2
+      { _id: "q3", flashcardId: "elsewhere", ...asked("Which planet has rings?", "Saturn") }, // close to neither
+      { _id: "q4", flashcardId: null }, // nothing to go by
+    ],
+  };
   const rounds = setRounds(set, null, whole);
-  assert.deepEqual(rounds.map((r) => [r.flashcardIds, r.questions.map((q) => q._id)]), [[["f1", "f2"], ["q1"]], [[], ["q2", "q3"]]]);
+  assert.deepEqual(
+    rounds.map((r) => [r.flashcardIds, r.questions.map((q) => q._id), r.guessed]),
+    [
+      [["f1", "f2"], ["q1", "q2"], 1],
+      [[], ["q3", "q4"], 0],
+    ],
+  );
+  // The same in any order, and the flashcard each question went with.
+  assert.deepEqual(setRounds(set, ["f2", "f1"], whole)[0]?.questions.map((q) => q._id), ["q1", "q2"]);
+  assert.deepEqual([...placeQuestions(set).flashcardOf], [["q1", "f2"], ["q2", "f2"]]);
 });
 
 test("where a round stands: reviewed, right, missed to retry, untried, stars and fading", () => {

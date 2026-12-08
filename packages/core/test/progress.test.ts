@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MASTERED,
-  fadingBySubject,
+  fadingByTopic,
   fadingCount,
   studySetStats,
   studySetStatus,
@@ -143,7 +143,7 @@ test("a study set shows one status, the most useful first", () => {
   assert.deepEqual(studySetStatus(with_({})), { key: "inProgress", label: "In progress" });
 });
 
-test("fading player cards are counted per set, and per subject as today's activity keeps them", () => {
+test("fading player cards are counted per set, and per topic as today's activity keeps them", () => {
   // js-q2 is at level 1 and was last remembered 3 days ago; the others are fresh, or not cards.
   assert.equal(fadingCount(js, jsProgress, when), 1);
   const phy = makeSet("phy", "Physics", 2, 2);
@@ -153,9 +153,21 @@ test("fading player cards are counted per set, and per subject as today's activi
       "phy-q2": { level: 4, refreshedAt: noon("2026-11-10") }, // 11 days at level 4 (16): fresh
     },
   };
-  assert.deepEqual(fadingBySubject([js, phy], { js: jsProgress, phy: phyProgress }, when), [
-    { category: "Programming", count: 1 },
-    { category: "Physics", count: 1 },
+  // Two sets in one topic count together; another topic of the same subject counts apart.
+  const more = makeSet("js2", "Programming", 1, 1);
+  const moreProgress = { questions: { "js2-q1": { level: 1, refreshedAt: noon("2026-11-10") } } };
+  const css = makeSet("css", "Programming", 1, 1);
+  const cssProgress = { questions: { "css-q1": { level: 1, refreshedAt: noon("2026-11-10") } } };
+  const sets = [
+    { ...js, topic: "JavaScript" },
+    { ...phy, topic: "Optics" },
+    { ...more, topic: "JavaScript" },
+    { ...css, topic: "CSS" },
+  ];
+  assert.deepEqual(fadingByTopic(sets, { js: jsProgress, phy: phyProgress, js2: moreProgress, css: cssProgress }, when), [
+    { category: "Programming", topic: "JavaScript", count: 2 },
+    { category: "Physics", topic: "Optics", count: 1 },
+    { category: "Programming", topic: "CSS", count: 1 },
   ]);
   // A question deleted from the set stops counting when the set's content is known.
   const withDeleted = { ...jsProgress, questions: { ...jsQuestions, "js-q99": { level: 1, refreshedAt: noon("2026-11-01") } } };

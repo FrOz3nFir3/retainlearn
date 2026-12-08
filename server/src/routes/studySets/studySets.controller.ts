@@ -83,11 +83,12 @@ export async function postAnswers(req: Request, res: Response) {
   if (!saved.saved) return res.json({ saved: false, flashcards: {}, questions: {}, earned: 0, xp: 0 } satisfies SavedAnswers);
 
   // What follows the save. The answers are saved by now, so a failure here is logged rather than refused: sending the
-  // batch again would change nothing, since its number is saved.
+  // batch again would change nothing, since its number is saved. A batch with no answers (where the class stands, as
+  // you leave a flashcard halfway) has nothing to log or count.
   let bonus = 0;
   let finished: SavedAnswers["finished"];
   try {
-    await Promise.all([logAnswers(userId, set._id, body.answers, at), countAnswers(userId, when.today, body.answers.length, saved.xp), addXp(userId, saved.xp)]);
+    if (body.answers.length) await Promise.all([logAnswers(userId, set._id, body.answers, at), countAnswers(userId, when.today, body.answers.length, saved.xp), addXp(userId, saved.xp)]);
     if (body.finished) {
       bonus = await finishPeriod(userId, when.today, set._id, body.mode, at);
       await addBellBonus(userId, bonus);

@@ -4,8 +4,9 @@
 // - your pick (?ids=…): the questions you chose in the classroom;
 // - a retry (the retryMissed class): up to 8 of the questions you've missed, or those of them you picked;
 // - a path's step of picked flashcards (?step=, the prototype's): a round's worth of its questions, the ones you don't
-//   hold yet first, then the ones held longest ago; or, testing out of a step (?testout=1), up to 10 of its questions,
-//   one from each of its rounds first (core's testOutPick). A retry keeps to the step's questions.
+//   hold yet first (leaving out the ones you missed, which wait for a retry), then the ones held longest ago; or,
+//   testing out of a step (?testout=1), up to 10 of its questions, one from each of its rounds first (core's
+//   testOutPick). A retry keeps to the step's questions.
 // Plain functions with the shuffle passed in, so they're tested without a browser (quizPlan.test.ts).
 import { ROUND, isPlayerCard, mixedQuestions, nextRound, roundState, setRounds, testOutPick } from "@retainlearn/core";
 import type { ProgressView, StudySetContent, When } from "@retainlearn/core";
@@ -17,7 +18,7 @@ export type StepChoice = { flashcards: ReadonlySet<string>; questions: ReadonlyS
 export type QuizChoice = { round?: number | null; mix?: boolean; picked?: ReadonlySet<string> | null; step?: StepChoice | null };
 export type AnswerOption = { html: string; correct: boolean };
 
-const RETRY_MAX = 8;
+export const RETRY_MAX = 8;
 export const MAX_OPTIONS = 4;
 
 export function shuffled<T>(list: readonly T[], random: () => number = Math.random): T[] {
@@ -52,7 +53,9 @@ export function planQuiz(
     }
     const held = (q: QuizQuestion) => isPlayerCard(progress?.questions[q._id]);
     const refreshed = (q: QuizQuestion) => Date.parse(String(progress?.questions[q._id]?.refreshedAt ?? "")) || 0;
-    const ahead = [...shuffled(questions.filter((q) => !held(q)), random), ...questions.filter(held).sort((a, b) => refreshed(a) - refreshed(b))];
+    // One you missed and don't hold waits for a retry, not the step's quiz.
+    const fresh = questions.filter((q) => !held(q) && progress?.questions[q._id]?.missedOn == null);
+    const ahead = [...shuffled(fresh, random), ...questions.filter(held).sort((a, b) => refreshed(a) - refreshed(b))];
     return { title: "Quiz", questions: shuffled(ahead.slice(0, ROUND), random), round: null };
   }
   if (choice.picked) return { title: "Your pick", questions: shuffled(set.questions.filter((q) => choice.picked?.has(q._id)), random), round: null };

@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 import { textOf } from "#utils/safeHtml.ts";
 import { Button } from "#components/ui/Button.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { ClassShell } from "./ClassShell.tsx";
+import { ClassShell, Kbd } from "./ClassShell.tsx";
 import { Note } from "./Note.tsx";
-import type { FlashcardResult } from "./PointsFlashcard.tsx";
-import type { ReviewFlashcard } from "./reviewPlan.ts";
+import { wholeResult } from "./reviewPlan.ts";
+import type { FlashcardResult, ReviewFlashcard } from "./reviewPlan.ts";
 
 const RATINGS = [
   ["Perfect", "bg-mint hover:bg-mint/90"],
@@ -30,7 +30,7 @@ type Props = {
 export function WholeFlashcard({ shell, flashcard, onDone, notice }: Props) {
   const [revealed, setRevealed] = useState(false);
   const long = isLong(flashcard.answer) || isLong(flashcard.question);
-  const rate = (i: number) => onDone({ id: flashcard._id, knew: i === 0, points: [], known: i === 0 ? 1 : 0, weight: 1, missed: i === 0 ? [] : ["The whole flashcard"] });
+  const rate = (i: number) => onDone(wholeResult(flashcard._id, i === 0));
 
   useEffect(() => {
     // 1, 2 and 3 rate it wherever the focus is (after clicking the card, say); Space turns it, except on a button,
@@ -55,12 +55,12 @@ export function WholeFlashcard({ shell, flashcard, onDone, notice }: Props) {
         revealed ? (
           RATINGS.map(([label, tone], i) => (
             <Button key={label} tone="primary" className={`flex-1 sm:flex-none ${tone}`} onClick={() => rate(i)}>
-              {label} ({i + 1})
+              {label} <Kbd>{i + 1}</Kbd>
             </Button>
           ))
         ) : (
           <Button tone="primary" className="w-full sm:w-auto" onClick={() => setRevealed(true)}>
-            Show answer (Space)
+            Show answer <Kbd>Space</Kbd>
           </Button>
         )
       }

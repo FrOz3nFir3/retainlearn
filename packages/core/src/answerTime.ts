@@ -46,8 +46,9 @@ function cut(html: string, open: string, close: string): { rest: string; parts: 
     at = end + close.length;
   }
 }
-// The editor's "JavaScript" bar over a code block isn't content.
-const withoutHeaders = (html: string): string => cut(html, '<div class="code-block-header"', "</div>").rest;
+// The editor's "JavaScript" bar over a code block isn't content. Its class list goes on after code-block-header (the
+// editor writes its styling classes there too), so the class is matched as the list's start.
+const withoutHeaders = (html: string): string => cut(html, '<div class="code-block-header', "</div>").rest;
 
 // Every tag dropped, each leaving a space (so "demonstrate:</p><p>The effect" doesn't run together).
 function withoutTags(html: string): string {

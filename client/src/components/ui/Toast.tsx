@@ -8,10 +8,15 @@ import type { CSSProperties } from "react";
 import { cx } from "#utils/cx.ts";
 import { Icon } from "./Icon.tsx";
 
-export type ToastTone = "night" | "bell";
+// night for most; bell for the bell, XP and streaks; brand for player cards; mint for warmth (a subject warm again).
+export type ToastTone = "night" | "bell" | "brand" | "mint";
 type Item = { id: number; text: string; tone: ToastTone };
 
+// Three show at once at most, so the stack fits the smallest screens (guide: reflow at 320 by 256); more wait their
+// turn (a class's four rewards, going back), each shown as one goes.
+const SHOWN_AT_ONCE = 3;
 let items: Item[] = [];
+let waiting: Item[] = [];
 let lastId = 0;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
@@ -21,16 +26,26 @@ const subscribe = (listener: () => void) => {
 };
 const remove = (id: number) => {
   items = items.filter((t) => t.id !== id);
+  const next = items.length < SHOWN_AT_ONCE ? waiting[0] : undefined;
+  if (next) {
+    items = [...items, next];
+    waiting = waiting.slice(1);
+  }
   notify();
 };
 
-// Shows a toast; the same text again replaces the one showing. At most three at once.
+// Shows a toast, or queues it behind the ones showing; the same text again replaces the one showing or waiting.
 export function toast(text: string, tone: ToastTone = "night"): void {
-  items = [...items.filter((t) => t.text !== text).slice(-2), { id: ++lastId, text, tone }];
+  const item = { id: ++lastId, text, tone };
+  items = items.filter((t) => t.text !== text);
+  waiting = waiting.filter((t) => t.text !== text);
+  if (items.length < SHOWN_AT_ONCE) items = [...items, item];
+  else waiting = [...waiting, item];
   notify();
 }
 
-const TONE: Record<ToastTone, string> = { night: "bg-night text-white", bell: "bg-bell text-night" };
+// Each pair keeps its text readable in both themes (brand-deep, not brand: white on dark mode's brand is too faint).
+const TONE: Record<ToastTone, string> = { night: "bg-night text-white", bell: "bg-bell text-night", brand: "bg-brand-deep text-white", mint: "bg-mint text-night" };
 const SHOWN_MS = 4500;
 
 export function Toasts() {

@@ -109,6 +109,12 @@ export function ClassFrame({ leave, eyebrow, title, progressText, below, notice,
   );
 }
 
+// The key that does the same as the button it's on (Enter, Space, 1), or that a hint names: for a keyboard, so not on
+// a touch screen (guide: form-factor-adaptation).
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded border border-current/25 px-1 font-sans text-[10px] font-semibold opacity-70 pointer-coarse:hidden">{children}</kbd>;
+}
+
 // A class left halfway, picked up again: how far you'd got, and the way to start it afresh instead.
 export function Resumed({ text, onRestart }: { text: string; onRestart: () => void }) {
   return (

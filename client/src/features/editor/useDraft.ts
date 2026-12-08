@@ -161,9 +161,9 @@ export function useDraft({ set, access, username, mine, refetch }: Args): Draft 
 
   // Leaving: the changes stay on this device, and it says so. Where storage is blocked they can't, so leaving asks first
   // (a reload or a closed tab: the browser asks; a way out in the app: asked on screen, by the editor).
-  const leaving = useRef({ unsent: 0, kept: true });
+  const leaving = useRef<{ unsent: number; kept: boolean; username: string | null; setId: string | null }>({ unsent: 0, kept: true, username: null, setId: null });
   useLayoutEffect(() => {
-    leaving.current = { unsent: unsent.length, kept };
+    leaving.current = { unsent: unsent.length, kept, username, setId: state?.setId ?? null };
   });
   useEffect(() => {
     // Not on the check React's development mode makes by unmounting at once.
@@ -171,8 +171,10 @@ export function useDraft({ set, access, username, mine, refetch }: Args): Draft 
     const timer = setTimeout(() => (shown = true));
     return () => {
       clearTimeout(timer);
-      const { unsent: n, kept: stays } = leaving.current;
-      if (shown && n > 0 && stays) toast(`Your ${plural(n, "change")} ${n === 1 ? "is" : "are"} kept on this device.`);
+      const { unsent: n, kept: stays, username: who, setId } = leaving.current;
+      // Nor when signing out just forgot them (it leaves for the home page).
+      const there = !!who && !!setId && readKept(who, setId) !== null;
+      if (shown && n > 0 && stays && there) toast(`Your ${plural(n, "change")} ${n === 1 ? "is" : "are"} kept on this device.`);
     };
   }, []);
   const unprotected = unsent.length > 0 && !kept;

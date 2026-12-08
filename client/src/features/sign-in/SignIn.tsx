@@ -9,18 +9,20 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AccountName, Email, NewPassword, PASSWORD_HINT, SignInBody, Username } from "@retainlearn/core";
+import type { SessionAnswer } from "@retainlearn/core";
 import { useAppDispatch, useSignedIn } from "#app/hooks.ts";
 import { usePostGoogleLoginMutation, usePostLoginUserMutation, usePostRegisterUserMutation } from "#api/apiSlice.js";
 import { problemOf } from "#api/problem.ts";
 import { Button } from "#components/ui/Button.tsx";
 import { Field, inputClass, schemaRule, useFieldErrors } from "#components/ui/Field.tsx";
 import { PasswordInput } from "#components/ui/PasswordInput.tsx";
-import { initialUser, setCsrfToken } from "#features/authentication/state/authSlice.js";
+import { toast } from "#components/ui/Toast.tsx";
+import { initialUser, setCsrfToken } from "#app/authSlice.ts";
 import { keptClasses } from "#features/classes/guestClasses.ts";
 import { sendKeptClasses } from "#features/classes/useClassSaver.ts";
 import { setSessionStatus } from "#utils/session.js";
 import { GoogleSignIn } from "./GoogleSignIn.tsx";
-import { SignInFrame } from "./SignInSkeleton.tsx";
+import { SignInFrame, keptInWords } from "./SignInSkeleton.tsx";
 import type { SignInMode } from "./SignInSkeleton.tsx";
 
 // Where to go once signed in: the page that sent you here, if it's a page of this site, else the campus.
@@ -44,17 +46,20 @@ export default function SignIn({ mode }: { mode: SignInMode }) {
   }, [signedIn, navigate, goTo]);
 
   // The server's answer to a sign-in or sign-up: the account, and the session in its cookies. A class tried as a guest
-  // (kept on this device) goes to the account first, so the page you go back to shows it.
+  // (kept on this device) goes to the account first, so the page you go back to shows it. Then a toast says you're in,
+  // and that the class is in your account now, when it went (what couldn't go yet stays kept, for next time).
   const [keeping, setKeeping] = useState(false);
-  const enter = async (user: unknown) => {
+  const enter = async (answer: SessionAnswer) => {
+    let went = 0;
     if (keptClasses().length) {
       setKeeping(true);
-      const csrfToken = (user as { csrfToken?: unknown } | null)?.csrfToken;
-      if (typeof csrfToken === "string") dispatch(setCsrfToken(csrfToken));
-      await sendKeptClasses(dispatch);
+      if (answer.csrfToken) dispatch(setCsrfToken(answer.csrfToken));
+      went = await sendKeptClasses(dispatch);
     }
-    dispatch(initialUser(user));
+    const sent = keptInWords(went);
+    dispatch(initialUser(answer));
     setSessionStatus(true);
+    toast(sent ? `Signed in. ${sent.charAt(0).toUpperCase()}${sent.slice(1)} is in your account now.` : "Signed in. Your progress is saved.");
   };
   const refused = () => setRefusals((n) => n + 1);
   const google = async (credential: string) => {
@@ -105,7 +110,7 @@ export default function SignIn({ mode }: { mode: SignInMode }) {
   );
 }
 
-type FormProps = { onEnter: (user: unknown) => Promise<void>; onRefused: () => void };
+type FormProps = { onEnter: (answer: SessionAnswer) => Promise<void>; onRefused: () => void };
 
 // A form's way of saying the server refused it: one message, read out as it appears.
 function Refusal({ text }: { text: string | null }) {

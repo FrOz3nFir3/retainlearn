@@ -24,7 +24,7 @@ import type {
 } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import Progress from "#models/progress/progress.mongo.ts";
 import Match from "#models/matches/matches.mongo.ts";
 
@@ -44,7 +44,7 @@ let ada: Record<string, string>;
 let lee: Record<string, string>;
 before(async () => {
   t = await startApi();
-  await Cards.collection.insertOne({
+  await StudySet.collection.insertOne({
     _id: deep,
     topic: "javascript ", // spelled another way: the same topic
     subtopic: "Deep dive",
@@ -189,7 +189,7 @@ test("a question's level and explanation, as its editors set them, come with it,
   assert.ok(auto.length > 0, "today's five include the second set's questions");
   for (const q of auto) assert.deepEqual([q.difficulty, q.explanation], [null, ""]);
 
-  await Cards.collection.updateOne({ _id: deep }, { $set: { "questions.$[].difficulty": "hard", "questions.$[].explanation": "<p>Because it is.</p>" } });
+  await StudySet.collection.updateOne({ _id: deep }, { $set: { "questions.$[].difficulty": "hard", "questions.$[].explanation": "<p>Because it is.</p>" } });
   try {
     const hard = deepOnes((await read<PenaltiesView>(await t.api(`/api/stadium/penalties?${tz}&${js}`))).questions);
     for (const q of hard) {
@@ -201,7 +201,7 @@ test("a question's level and explanation, as its editors set them, come with it,
     const cards = await read<PlayerCardsPage>(await send("GET", `/api/stadium/cards?${tz}&${js}`, lee));
     assert.ok(cards.cards.every((c) => c.difficulty === "hard" && c.explanation === "<p>Because it is.</p>"), "and on your player cards");
   } finally {
-    await Cards.collection.updateOne({ _id: deep }, { $set: { "questions.$[].difficulty": null, "questions.$[].explanation": "" } });
+    await StudySet.collection.updateOne({ _id: deep }, { $set: { "questions.$[].difficulty": null, "questions.$[].explanation": "" } });
   }
 });
 

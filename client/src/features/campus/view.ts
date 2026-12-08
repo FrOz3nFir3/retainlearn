@@ -8,7 +8,7 @@
 // app's frame load it with the app.
 import { Component, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useMatches } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
 import type { Campus } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
@@ -92,9 +92,21 @@ const onBroken = (listener: () => void) => {
 };
 export const useBroken = (): boolean => useSyncExternalStore(onBroken, () => broken, () => broken);
 
+// Picking 3D or the 2D map (the campus's switch, the profile's Display): saved to your account, kept in this browser
+// for the next visit's first look, and 3D tried again where it broke.
+export function usePickView(): (in3d: boolean) => void {
+  const [save] = useSaveSettingsMutation();
+  return (in3d) => {
+    setBroken(false);
+    keepView(in3d);
+    void save({ view3d: in3d });
+  };
+}
+
 // The pages the 3D world stays behind (D-20), by their address: the campus itself, the subjects list over it, a
 // subject's page as the inside of its building, a study set's page (its classroom, not its classes) over its room, and
-// skill paths, their list and a path's page, over the campus (the prototype's; their editor is a page of its own).
+// skill paths, their list and a path's page, over the campus (the prototype's; their editor is a page of its own). And
+// an address the app doesn't know: its card over the campus (notFound: NoSuchPage, which useWorld knows by its route).
 export type WorldView =
   | { kind: "campus" }
   | { kind: "directory" }
@@ -102,7 +114,8 @@ export type WorldView =
   | { kind: "room"; setId: string }
   | { kind: "paths" }
   | { kind: "path"; id: string }
-  | { kind: "stadium" }; // the stadium's own page (a match, the penalties and training are full screens)
+  | { kind: "stadium" } // the stadium's own page (a match, the penalties and training are full screens)
+  | { kind: "notFound" };
 export function worldViewOf(pathname: string): WorldView | null {
   if (pathname === "/") return { kind: "campus" };
   if (pathname === "/subjects") return { kind: "directory" };
@@ -121,6 +134,7 @@ export function worldViewOf(pathname: string): WorldView | null {
   const room = /^\/study-sets\/([0-9a-f]{24})$/.exec(pathname)?.[1];
   return room ? { kind: "room", setId: room } : null;
 }
+const NOT_FOUND: WorldView = { kind: "notFound" };
 
 // This browser's copy of the subjects on your campus (with the last view, above), so a subject's page opened straight
 // from its address (a reload inside a building) shows the right frame before the campus's data arrives: the lobby's for
@@ -158,7 +172,10 @@ export function useWorld(): World {
   const session = useSession();
   const campus = useCampus(session !== "in");
   const isBroken = useBroken();
-  const view = worldViewOf(pathname);
+  // An address no page of the app has: one of the router's catch-alls ("*", at the top and under a study set, both
+  // NoSuchPage), its only routes that take any path.
+  const unknown = useMatches().at(-1)?.params["*"] !== undefined;
+  const view = worldViewOf(pathname) ?? (unknown ? NOT_FOUND : null);
   const set = useGetStudySetQuery(view?.kind === "room" && session === "in" ? view.setId : skipToken);
   if (!view || (view.kind === "room" && set.isError)) return { shown: false };
   if (view.kind !== "campus" && session !== "out" && !campus.data && !campus.isError && !isBroken && webglWorks() && lastView() === true) return { shown: true, view, campus: null, category: null };

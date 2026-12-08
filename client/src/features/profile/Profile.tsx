@@ -1,12 +1,14 @@
 // Your profile (/profile; the prototype's Profile): who you are and a link to how others see you, your details to
-// change (checked like signing up: the shared rules), the theme, your Google account (linked from a token Google gives
-// this app, which the server checks with Google), the study sets you made, and your data and privacy. Your details
-// come with the session; only the sets you made are fetched. Signed out, the way to sign in, and back here after.
+// change (checked like signing up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky),
+// your Google account (linked from a token Google gives this app, which the server checks with Google), the study sets
+// you made, and your data and privacy. Your details come with the session; only the sets you made are fetched (and
+// your campus, which the top bar reads anyway). Signed out, the way to sign in, and back here after.
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GoogleOAuthProvider, useGoogleLogin } from "@react-oauth/google";
 import { AccountName, Email, Username } from "@retainlearn/core";
+import type { SessionUser } from "@retainlearn/core";
 import { setColorScheme, useColorScheme } from "#app/colorScheme.ts";
 import type { SchemeChoice } from "#app/colorScheme.ts";
 import { useAppDispatch, useAppSelector } from "#app/hooks.ts";
@@ -19,15 +21,31 @@ import { Field, inputClass, schemaRule, useFieldErrors } from "#components/ui/Fi
 import { Page } from "#components/ui/Page.tsx";
 import { Pager } from "#components/ui/Pager.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
-import { selectCurrentUser, updateUserProfile } from "#features/authentication/state/authSlice.js";
+import { selectCurrentUser, updateUserProfile } from "#app/authSlice.ts";
+import { useCampus, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
+import { ViewSwitch } from "#features/campus/CampusSkeleton.tsx";
+import { PHASES } from "#features/campus/daytime.ts";
+import type { Phase } from "#features/campus/daytime.ts";
+import { shows3d, useBroken, usePickView } from "#features/campus/view.ts";
 import { GOOGLE_CLIENT_ID } from "#features/sign-in/GoogleSignIn.tsx";
 import useLogout from "#hooks/useLogout.js";
-import { AuthoredSetCard, AuthoredSetsSkeleton, IdentityCard, ProfileSkeleton, SECTION, SECTION_TITLE, SETS_GRID } from "./ProfileSkeleton.tsx";
+import {
+  AuthoredSetCard,
+  AuthoredSetsSkeleton,
+  DisplayChoiceSkeleton,
+  DisplayRows,
+  IdentityCard,
+  ProfileSkeleton,
+  SECTION,
+  SECTION_TITLE,
+  SETS_GRID,
+  SKY_CHOICES,
+  SkyChoicesSkeleton,
+} from "./ProfileSkeleton.tsx";
 import { useGetAuthoredSetsQuery, useUpdateProfileMutation } from "./profileApi.ts";
 import { ProfileSkills } from "#features/paths/Skills.tsx";
 import { ProfileTrophies } from "#features/stadium/ProfileTrophies.tsx";
 
-type Me = { name: string; username: string; email: string; googleId?: string | null; joinedAt?: string };
 // "joined November 2026", from when the account was made.
 const joined = (at: string | undefined) => (at && !Number.isNaN(Date.parse(at)) ? `, joined ${new Date(at).toLocaleDateString("en-GB", { month: "long", year: "numeric" })}` : "");
 type Notice = { tone: "done" | "failed"; text: string };
@@ -39,7 +57,7 @@ const THEMES: { value: SchemeChoice; label: string }[] = [
 
 export default function Profile() {
   const session = useSession();
-  const user = useAppSelector(selectCurrentUser) as Me | null;
+  const user = useAppSelector(selectCurrentUser);
   if (session === "out") {
     return (
       <Page title="Your profile" back={false}>
@@ -60,7 +78,7 @@ export default function Profile() {
   return <ProfileView user={user} />;
 }
 
-function ProfileView({ user }: { user: Me }) {
+function ProfileView({ user }: { user: SessionUser }) {
   const signOut = useLogout();
   return (
     <Page
@@ -103,7 +121,7 @@ function ProfileView({ user }: { user: Me }) {
 }
 
 // Your name, username and email: only what changed is sent. A new username changes your public profile's address.
-function EditDetails({ user }: { user: Me }) {
+function EditDetails({ user }: { user: SessionUser }) {
   const dispatch = useAppDispatch();
   const [update, { isLoading }] = useUpdateProfileMutation();
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -177,16 +195,46 @@ function EditDetails({ user }: { user: Me }) {
   );
 }
 
-// The theme, the same choice as the account menu's.
+// How the app looks, each a setting on your account: the campus in 3D or as the 2D map (as its switch on the campus:
+// picking 3D tries it again where it broke), the theme (as the account menu's), and the 3D campus's sky (as the top
+// bar's clock there). The campus's two wait for your campus's settings, in their shape.
 function Display() {
   const { choice } = useColorScheme();
+  const campus = useCampus();
+  const [save] = useSaveSettingsMutation();
+  const broken = useBroken();
+  const settings = campus.data?.player.settings;
+  const pickView = usePickView();
+  const pickTheme = (pick: SchemeChoice) => {
+    setColorScheme(pick);
+    void save({ theme: pick });
+  };
+  // Your campus's settings that didn't load: said in place of their choices, rather than shapes that never fill.
+  const unloaded = campus.isError && <p className="text-xs text-ink/55">It didn't load. Check your connection, then reload the page.</p>;
   return (
     <section aria-labelledby="display-title" className={SECTION}>
       <h2 id="display-title" className={SECTION_TITLE}>
         Display
       </h2>
-      <p className="mt-1 text-sm text-ink/55">System follows your device. Also in the menu under your initials.</p>
-      <Segmented label="Theme" items={THEMES} value={choice} onChange={setColorScheme} className="mt-3 max-w-xs" />
+      <DisplayRows
+        campus={
+          settings ? (
+            <div className="max-w-xs">
+              <ViewSwitch in3d={shows3d(settings.view3d) && !broken} onPick={pickView} />
+            </div>
+          ) : (
+            unloaded || <DisplayChoiceSkeleton />
+          )
+        }
+        theme={<Segmented label="Theme" items={THEMES} value={choice} onChange={pickTheme} className="max-w-xs" />}
+        sky={
+          settings ? (
+            <Segmented label="Sky" items={SKY_CHOICES} value={settings.sky in PHASES ? (settings.sky as Phase) : "auto"} onChange={(sky) => void save({ sky })} wrap />
+          ) : (
+            unloaded || <SkyChoicesSkeleton />
+          )
+        }
+      />
     </section>
   );
 }

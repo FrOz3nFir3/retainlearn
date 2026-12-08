@@ -16,6 +16,7 @@ import { Label, PlaceLink } from "./Label.tsx";
 import { FOUNTAIN, LAMPS, NOTICEBOARD, OFFICE, beltSpots, busStop, treeSpots } from "./places.ts";
 import type { XZ } from "./places.ts";
 import { COLORS, prefersReducedMotion, useLabelTexture } from "./util.ts";
+import { useHeadedTo, useStandingAt } from "./you.ts";
 
 export function Trees({ avoid, half }: { avoid: readonly XZ[]; half: number }) {
   const spots = useMemo(() => [...treeSpots(avoid, half), ...beltSpots(half)], [avoid, half]);
@@ -344,9 +345,11 @@ export function ClockTower({ streak, kept, rung, onTap, onRing }: TowerProps) {
 
 // Your coach's office, by the quad: your report card is kept here, and the coach waits by its door between talks. The
 // sign over the door has their name, and the roof is their training top's colour, so it's theirs. A tap opens it.
-// onOpen: straight in (its label, a link); onTap: a tap on the office itself (you walk over first).
+// Standing at its door, your "See your report card" says it (People.tsx), so its label steps aside (still there for the
+// keyboard). onOpen: straight in (its label, a link); onTap: a tap on the office itself (you walk over first).
 type OfficeProps = { who: { name: string; top: string }; onOpen: () => void; onTap?: () => void; onFocus?: (at: readonly [number, number]) => void };
 export function CoachOffice({ who, onOpen, onTap = onOpen, onFocus }: OfficeProps) {
+  const here = useStandingAt("office");
   const sign = useLabelTexture(`COACH ${who.name.toUpperCase()}`, { bg: who.top, fg: COLORS.ink, width: 768, height: 150 });
   const roof = useMemo(() => {
     const s = new THREE.Shape();
@@ -406,7 +409,7 @@ export function CoachOffice({ who, onOpen, onTap = onOpen, onFocus }: OfficeProp
         ))}
       </group>
       <Label position={[0, 6.3, 0]}>
-        <PlaceLink href="/report-card" go={onOpen} onFocus={() => onFocus?.(OFFICE.pos)}>
+        <PlaceLink href="/report-card" go={onOpen} onFocus={() => onFocus?.(OFFICE.pos)} rank={here ? null : 1} className={here ? "scene-chip-rest" : undefined}>
           <span className="font-semibold">Report card</span>
         </PlaceLink>
       </Label>
@@ -447,7 +450,8 @@ export function Hills({ half }: { half: number }) {
 // The noticeboard of skill paths (the prototype's), where the quad's west path meets the ring: notices pinned to a board
 // say "pick one here", as a school's noticeboard does, and a game's quest board. A path's own home is its subject's
 // building; this is where you browse them across every subject. A tap (onTap) walks you over on your campus, and opens
-// the paths there; its label is the link straight to them. A ring round it while it's pointed at.
+// the paths there; its label is the link straight to them. A ring round it while it's pointed at or you're walking to
+// it; standing at it, your "See the paths" says it (People.tsx), so its label steps aside (still there for the keyboard).
 const NOTICES: readonly (readonly [number, number, number, number, number, string])[] = [
   // x, y, width, height, tilt and colour, on the board's face
   [-0.86, 1.84, 0.66, 0.78, 0.05, "#FFFFFF"],
@@ -458,6 +462,8 @@ type NoticeboardProps = { onOpen: () => void; onTap?: () => void; onFocus?: (at:
 export function Noticeboard({ onOpen, onTap = onOpen, onFocus }: NoticeboardProps) {
   const word = useLabelTexture("PATHS", { bg: COLORS.indigo, width: 512, height: 128 });
   const [lit, setLit] = useState(false);
+  const headed = useHeadedTo("paths");
+  const here = useStandingAt("paths");
   return (
     <group position={[NOTICEBOARD.pos[0], 0, NOTICEBOARD.pos[1]]}>
       <group
@@ -520,14 +526,21 @@ export function Noticeboard({ onOpen, onTap = onOpen, onFocus }: NoticeboardProp
           </group>
         ))}
       </group>
-      {lit && (
+      {(lit || headed) && (
         <mesh rotation-x={-Math.PI / 2} position-y={0.05}>
           <ringGeometry args={[2.2, 2.45, 48]} />
           <meshBasicMaterial color={COLORS.indigo} />
         </mesh>
       )}
       <Label position={[0, 4.7, 0]}>
-        <PlaceLink href="/paths" label="Paths: step-by-step routes through a subject" go={onOpen} onFocus={() => onFocus?.(NOTICEBOARD.pos)}>
+        <PlaceLink
+          href="/paths"
+          label="Paths: step-by-step routes through a subject"
+          go={onOpen}
+          onFocus={() => onFocus?.(NOTICEBOARD.pos)}
+          rank={here ? null : 1}
+          className={here ? "scene-chip-rest" : undefined}
+        >
           <span className="font-semibold">Paths</span>
         </PlaceLink>
       </Label>

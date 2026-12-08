@@ -1,7 +1,7 @@
 // The new endpoints' view of study sets (PLAN 14.3b), and the one place that reads and writes their stored fields: for
 // studying, and for editing (editableOf, storedOf). They have the API's names since migration 0010.
 import { Types } from "mongoose";
-import Card from "#models/cards/cards.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { SUBJECTS_PER_PAGE } from "@retainlearn/core";
 import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSet } from "@retainlearn/core";
@@ -21,7 +21,7 @@ const sizeOf = (list: "flashcards" | "questions") => ({ $size: { $ifNull: [`$${l
 // set is made and when it's renamed (except: the set being renamed), to say so before the index refuses it.
 export type SetName = { category: string; topic: string; subtopic: string };
 export const nameTaken = async (name: SetName, except?: Types.ObjectId): Promise<boolean> =>
-  (await Card.exists({ category: name.category, topic: name.topic, subtopic: name.subtopic, ...(except ? { _id: { $ne: except } } : {}) })) !== null;
+  (await StudySet.exists({ category: name.category, topic: name.topic, subtopic: name.subtopic, ...(except ? { _id: { $ne: except } } : {}) })) !== null;
 // Whether a write was refused by the name's index: two sets made or renamed to one name at once. It's a set's only
 // unique index besides _id.
 export const isNameTakenError = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
@@ -29,7 +29,7 @@ export const isNameTakenError = (error: unknown) => (error as { code?: number } 
 // A new set: empty, its author its first reviewer (the schema's default), its content version from now. `listing`: a
 // new account's set starts unlisted until the account is trusted (P0-14).
 export async function insertStudySet(name: SetName, author: Types.ObjectId, at: Date, listing: { listed: false; listAt: Date } | null): Promise<Types.ObjectId> {
-  const set = await Card.create({ category: name.category, topic: name.topic, subtopic: name.subtopic, author, contentAt: at, ...listing });
+  const set = await StudySet.create({ category: name.category, topic: name.topic, subtopic: name.subtopic, author, contentAt: at, ...listing });
   return set._id;
 }
 
@@ -124,7 +124,7 @@ const person = (field: string) => [
 // A study set's content, for studying it, with who made it and changed it last, when, and how many review its
 // changes (a count: who they are is for its reviewers only). Null when there's no such set.
 export async function studySetContent(id: string): Promise<StudySetContent | null> {
-  const [set] = await Card.aggregate<Omit<StoredSet, "author"> & { createdAt?: Date; author?: Shown; lastUpdatedBy?: Shown; reviewers: number }>([
+  const [set] = await StudySet.aggregate<Omit<StoredSet, "author"> & { createdAt?: Date; author?: Shown; lastUpdatedBy?: Shown; reviewers: number }>([
     { $match: { _id: new Types.ObjectId(id) } },
     {
       $project: {
@@ -178,7 +178,7 @@ export type StudySetOutline = {
 };
 
 export async function studySetOutline(id: string): Promise<StudySetOutline | null> {
-  const set = await Card.findById(id, { category: 1, topic: 1, subtopic: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }).lean<StoredSet>();
+  const set = await StudySet.findById(id, { category: 1, topic: 1, subtopic: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }).lean<StoredSet>();
   if (!set) return null;
   return {
     _id: String(set._id),
@@ -191,7 +191,7 @@ export async function studySetOutline(id: string): Promise<StudySetOutline | nul
   };
 }
 
-export const studySetExists = async (id: string): Promise<boolean> => (await Card.exists({ _id: id })) !== null;
+export const studySetExists = async (id: string): Promise<boolean> => (await StudySet.exists({ _id: id })) !== null;
 
 // Study sets with their counts, as the timetable and the campus's subjects take them: the listed ones in some
 // categories (as the category pages show them), plus any given by id (the sets you've studied, listed or not). In a
@@ -200,7 +200,7 @@ export type CountedSet = { _id: string; category: string; topic: string; subtopi
 
 export async function countedSets(categories: readonly string[], setIds: readonly string[]): Promise<CountedSet[]> {
   if (!categories.length && !setIds.length) return [];
-  const rows = await Card.aggregate<Omit<CountedSet, "_id"> & { _id: Types.ObjectId }>([
+  const rows = await StudySet.aggregate<Omit<CountedSet, "_id"> & { _id: Types.ObjectId }>([
     { $match: { $or: [{ category: { $in: categories }, ...listedFilter() }, { _id: { $in: setIds.map((id) => new Types.ObjectId(id)) } }] } },
     { $project: { category: 1, topic: 1, subtopic: 1, flashcards: sizeOf("flashcards"), questions: sizeOf("questions") } },
     { $sort: { category: 1, _id: 1 } },
@@ -214,7 +214,7 @@ export async function countedSets(categories: readonly string[], setIds: readonl
 // category, once there are thousands (P1-12).
 export async function setCounts(categories: readonly string[]): Promise<Map<string, number>> {
   if (!categories.length) return new Map();
-  const rows = await Card.aggregate<{ _id: string; n: number }>([{ $match: { category: { $in: categories }, ...listedFilter() } }, { $group: { _id: "$category", n: { $sum: 1 } } }]);
+  const rows = await StudySet.aggregate<{ _id: string; n: number }>([{ $match: { category: { $in: categories }, ...listedFilter() } }, { $group: { _id: "$category", n: { $sum: 1 } } }]);
   return new Map(rows.map((r) => [r._id, r.n]));
 }
 
@@ -231,7 +231,7 @@ export async function subjectSets(name: string): Promise<SubjectSet[]> {
 export async function subjectsPage(search: string, page: number, perPage = SUBJECTS_PER_PAGE): Promise<{ subjects: SubjectListing[]; total: number }> {
   const named = search ? { category: new RegExp(`(?:^|\\s)${escapeRegex(search)}`, "i") } : {};
   type Row = { _id: string; sets: number; flashcards: number; questions: number; updatedAt?: Date | null };
-  const [result] = await Card.aggregate<{ page: Row[]; total: { n: number }[] }>([
+  const [result] = await StudySet.aggregate<{ page: Row[]; total: { n: number }[] }>([
     { $match: { ...named, ...listedFilter() } },
     { $group: { _id: "$category", sets: { $sum: 1 }, flashcards: { $sum: sizeOf("flashcards") }, questions: { $sum: sizeOf("questions") }, updatedAt: { $max: "$updatedAt" } } },
     { $facet: { page: [{ $sort: { updatedAt: -1, _id: 1 } }, { $skip: (page - 1) * perPage }, { $limit: perPage }], total: [{ $count: "n" }] } },
@@ -257,7 +257,7 @@ export async function subjectsPage(search: string, page: number, perPage = SUBJE
 export type AuthoredRow = { _id: Types.ObjectId; "main-topic": string; "sub-topic": string; category: string; createdAt?: Date; updatedAt?: Date; reviewLength: number; quizzesLength: number };
 export async function authoredSetsPage(author: Types.ObjectId, skip: number, limit: number): Promise<{ cards: AuthoredRow[]; total: number }> {
   const project = { "main-topic": "$topic", "sub-topic": "$subtopic", category: 1, createdAt: 1, updatedAt: 1, reviewLength: sizeOf("flashcards"), quizzesLength: sizeOf("questions") };
-  const [result] = await Card.aggregate<{ page: AuthoredRow[]; total: { n: number }[] }>([
+  const [result] = await StudySet.aggregate<{ page: AuthoredRow[]; total: { n: number }[] }>([
     { $match: { author } },
     { $sort: { updatedAt: -1 } },
     { $facet: { page: [{ $skip: skip }, { $limit: limit }, { $project: project }], total: [{ $count: "n" }] } },
@@ -275,7 +275,7 @@ export async function authoredSetsPage(author: Types.ObjectId, skip: number, lim
 export type StadiumSetRow = { _id: string; category: string; topic: string; subtopic: string; listed: boolean; questions: number; questionIds: string[] };
 export async function stadiumSets(userId: string | null, studied: readonly string[]): Promise<StadiumSetRow[]> {
   const yours = userId ? [{ author: new Types.ObjectId(userId) }, { _id: { $in: studied.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)) } }] : [];
-  const rows = await Card.aggregate<StoredSet & { questionIds: Types.ObjectId[] }>([
+  const rows = await StudySet.aggregate<StoredSet & { questionIds: Types.ObjectId[] }>([
     { $match: { $or: [listedFilter(), ...yours] } },
     { $project: { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, questionIds: { $ifNull: ["$questions._id", []] } } },
     { $sort: { category: 1, _id: 1 } },
@@ -309,7 +309,7 @@ export type SetQuestions = {
 export async function setsWithQuestions(ids: readonly string[]): Promise<Map<string, SetQuestions>> {
   const wanted = [...new Set(ids)].filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
   if (!wanted.length) return new Map();
-  const sets = await Card.find(
+  const sets = await StudySet.find(
     { _id: { $in: wanted } },
     { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "flashcards.question": 1, questions: 1 },
   ).lean<StoredSet[]>();
@@ -338,7 +338,7 @@ export type PathStepSet = StepSet & { listed: boolean };
 export async function stepSetsOf(ids: readonly string[]): Promise<Map<string, PathStepSet>> {
   const wanted = [...new Set(ids)].filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id));
   if (!wanted.length) return new Map();
-  const sets = await Card.find(
+  const sets = await StudySet.find(
     { _id: { $in: wanted } },
     { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 },
   ).lean<StoredSet[]>();

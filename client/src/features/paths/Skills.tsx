@@ -42,7 +42,7 @@ export function SkillsSection({ skills, path }: { skills: readonly Skill[]; path
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-sm text-pretty text-ink/60">None yet. Finish every step of a path to earn one.</p>
+            <p className="mt-1 text-sm text-pretty text-ink/60">None yet. Finish every step of a path, and win its final exam if it has one, to earn its skill.</p>
           )}
         </div>
       </div>

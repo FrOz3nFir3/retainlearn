@@ -5,7 +5,7 @@
 // as; the referee calls each outcome. In 3D (scene/PitchScene.tsx) the badges, the label and the call are kept over the
 // scene, and the board counts each outcome when the scene shows it (the ball in the net, the attack stopped), not when
 // the answer is checked a moment before. Flat: your goal at the bottom, the bot's at the top, a dot crossing, the call
-// in the middle, and the rim amber when goals count double and rose in a golden goal.
+// in the middle, the rim amber when goals count double and rose in a golden goal, and the loser's player grey.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { MATCH, STAR_LEVEL, roleOf } from "@retainlearn/core";
@@ -156,9 +156,11 @@ function Board3d({ turn, phase, active, doubled, goldenGoal, points, energy, ans
   );
 }
 
-function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answering, bot, stage, pop, say, streak }: Props) {
+function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answering, bot, stage, pop, say, streak, winner }: Props) {
   const rim = goldenGoal ? "ring-rose-500" : doubled ? "ring-amber-500" : "ring-brand-deep";
   const team: Record<Side, string> = { me: YOUR_COLOR, bot: bot.color };
+  // A side has lost once the other has its 20 points, or when the final whistle gives the other the match.
+  const lost = (side: Side) => points[other(side)] >= MATCH.points || winner === other(side);
   const names: Record<Side, string> = { me: "You", bot: bot.name };
   const dot = useRef<HTMLDivElement>(null);
   // The dot crosses on the card's clock (halfway, waiting, without one), and rests in the goal a moment after a goal.
@@ -221,8 +223,8 @@ function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answeri
           <div key={side} className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2" style={{ top }}>
             <div className="absolute top-1/2 left-full ml-1">{badge(side)}</div>
             <div
-              className={cx("grid size-11 place-items-center rounded-2xl text-white shadow-lg ring-4 ring-white/70 sm:size-14", active === side && phase !== "over" && "outline-4 outline-offset-4 outline-amber-300")}
-              style={{ background: team[side] }}
+              className={cx("grid size-11 place-items-center rounded-2xl text-white shadow-lg ring-4 ring-white/70 transition-colors sm:size-14", active === side && phase !== "over" && "outline-4 outline-offset-4 outline-amber-300")}
+              style={{ background: lost(side) ? "var(--color-cold)" : team[side] }}
             >
               <Icon name={side === "me" ? "user" : "bot"} className="size-6" />
             </div>

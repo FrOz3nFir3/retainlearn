@@ -1,17 +1,23 @@
 // Your profile's skeleton (PLAN 14.15), and the parts of a profile's frame both profiles use: the card with who you
-// are, a section's box, and a study set someone made. Loaded with the app, so /profile shows it the moment it's
-// opened; your details come with the session, so the page itself only waits for the sets you made (their list's
-// placeholder is here too).
+// are, a section's box, and a study set someone made; and your Display section's rows. Loaded with the app, so /profile
+// shows it the moment it's opened; your details come with the session, so the page itself only waits for the sets you
+// made (their list's placeholder is here too) and your campus's settings (Display's campus and sky).
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import type { Sky } from "@retainlearn/core";
 import { useAppSelector } from "#app/hooks.ts";
 import { Avatar } from "#components/ui/Avatar.tsx";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { cardClass, cardLinkClass } from "#components/ui/Card.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
+import { Icon } from "#components/ui/Icon.tsx";
+import type { IconName } from "#components/ui/Icon.tsx";
 import { Page, PageSkeleton } from "#components/ui/Page.tsx";
 import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
-import { selectCurrentUser } from "#features/authentication/state/authSlice.js";
+import { selectCurrentUser } from "#app/authSlice.ts";
+import { PHASES } from "#features/campus/daytime.ts";
+import type { Phase } from "#features/campus/daytime.ts";
+import { webglWorks } from "#features/campus/view.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
@@ -20,6 +26,49 @@ import type { AuthoredSet } from "./profileApi.ts";
 export const SECTION = "rounded-2xl border border-ink/[0.07] bg-surface p-4";
 export const SECTION_TITLE = "font-semibold";
 export const SETS_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
+
+// Display's rows (the prototype's): the campus in 3D or as the 2D map, the theme, and the 3D campus's sky, each with
+// what it does and where else it's found, then its choice. Where WebGL doesn't run, the campus is the 2D map, with no
+// switch on it and no sky, so only the theme's row shows.
+export function DisplayRows({ campus, theme, sky }: { campus: ReactNode; theme: ReactNode; sky: ReactNode }) {
+  const row = (title: string, hint: string, choice: ReactNode) => (
+    <div className="space-y-2 border-t border-ink/6 py-3 last:pb-0">
+      <div>
+        <p className="text-sm font-semibold">{title}</p>
+        <p className="text-xs text-ink/55">{hint}</p>
+      </div>
+      {choice}
+    </div>
+  );
+  const in3d = webglWorks();
+  return (
+    <div className="mt-3">
+      {in3d && row("Campus", "The 2D map is lighter on older phones, and calmer. Also on the campus itself.", campus)}
+      {row("Theme", "System follows your device. Also in the menu under your initials.", theme)}
+      {in3d && row("Sky", "The 3D campus follows your time of day, or stays as you choose. Also in the top bar: tap the clock.", sky)}
+    </div>
+  );
+}
+// The sky's choices: your time, or always one part of the day.
+export const SKY_CHOICES: { value: Sky; label: string; icon: IconName }[] = [
+  { value: "auto", label: "My time", icon: "clock" },
+  ...(Object.keys(PHASES) as Phase[]).map((phase) => ({ value: phase, label: PHASES[phase].label, icon: PHASES[phase].icon })),
+];
+// The campus's switch (or the theme's choice) while it isn't known: its shape.
+export const DisplayChoiceSkeleton = () => <SkeletonBlock className="h-8 max-w-xs rounded-xl" />;
+// The sky's choices while your campus loads: each pill's shape (Segmented's, wrapping), as wide as its words.
+export function SkyChoicesSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-wrap gap-1.5">
+      {SKY_CHOICES.map((choice) => (
+        <span key={choice.value} className="kit-skeleton flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-transparent">
+          <Icon name={choice.icon} className="size-3.5" />
+          {choice.label}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 // Who someone is: their initials, name, username, a line under them, and what to do here.
 export function IdentityCard({ name, username, detail, action }: { name: ReactNode; username: ReactNode; detail?: ReactNode; action?: ReactNode }) {
@@ -60,7 +109,7 @@ export function AuthoredSetsSkeleton({ count = 3 }: { count?: number }) {
 }
 
 export function ProfileSkeleton() {
-  const user = useAppSelector(selectCurrentUser) as { name?: string; username?: string; email?: string } | null;
+  const user = useAppSelector(selectCurrentUser);
   const field = (label: string, hint?: string) => (
     <div className="space-y-1.5">
       <p className="text-sm font-semibold">{label}</p>
@@ -89,8 +138,7 @@ export function ProfileSkeleton() {
         </div>
         <div className={SECTION}>
           <p className={SECTION_TITLE}>Display</p>
-          <p className="mt-1 text-sm text-ink/55">System follows your device. Also in the menu under your initials.</p>
-          <SkeletonBlock className="mt-3 h-8 max-w-xs rounded-xl" />
+          <DisplayRows campus={<DisplayChoiceSkeleton />} theme={<DisplayChoiceSkeleton />} sky={<SkyChoicesSkeleton />} />
         </div>
         {/* Skills earned (paths/Skills.tsx): a chip's placeholder, as the section shows while your report card loads. */}
         <div className={SECTION}>

@@ -16,7 +16,7 @@ import * as editingMigration from "../src/migrations/0008-editing.js";
 import * as editingAgainMigration from "../src/migrations/0009-editing-again.js";
 import * as fieldNamesMigration from "../src/migrations/0010-field-names.js";
 import Users from "../src/models/users/users.mongo.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
 
 let db;
@@ -305,7 +305,7 @@ test("0002 renames cards and card_reports with their documents and indexes, and 
 
   assert.deepEqual((await runMigrations(db, { log: quiet })).ran, everyId);
   assert.ok(!(await names()).some((name) => name === "cards" || name === "card_reports"));
-  assert.equal(await Cards.countDocuments(), 2, "the study set model reads study_sets");
+  assert.equal(await StudySet.countDocuments(), 2, "the study set model reads study_sets");
   const reports = await db.collection("study_set_reports").find({}, { projection: { _id: 0 } }).sort({ at: 1 }).toArray();
   assert.deepEqual(reports, [
     { setId: setA, by: lee, reason: "spam", note: "", at: new Date("2026-11-01") },

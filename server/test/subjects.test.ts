@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 import type { AddedSubject, Campus, StudySetContent, StudySetHistoryPage, StudySetMade, Subject, SubjectsPage } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import Player from "#models/players/players.mongo.ts";
 
 const IST = "Asia/Kolkata";
@@ -19,10 +19,10 @@ before(async () => {
   lee = await t.signIn("lee_learner");
   // Biology was updated last, so it comes first. Two sets nobody sees yet (a new account's): one in Biology, which
   // its counts leave out, and one in a subject of its own, which isn't listed at all.
-  await Cards.collection.updateOne({ _id: ids.js }, { $set: { updatedAt: new Date("2026-02-01") } });
-  await Cards.collection.updateOne({ _id: ids.bio }, { $set: { updatedAt: new Date("2026-03-01") } });
+  await StudySet.collection.updateOne({ _id: ids.js }, { $set: { updatedAt: new Date("2026-02-01") } });
+  await StudySet.collection.updateOne({ _id: ids.bio }, { $set: { updatedAt: new Date("2026-03-01") } });
   const unlisted = { author: ids.author, flashcards: [{ _id: new mongoose.Types.ObjectId(), question: "q", answer: "a" }], questions: [], listed: false, listAt: new Date("2099-01-01") };
-  await Cards.collection.insertMany([
+  await StudySet.collection.insertMany([
     { ...unlisted, topic: "Genes", subtopic: "Not yet", category: "Biology", updatedAt: new Date("2026-04-01") },
     { ...unlisted, topic: "Spam", subtopic: "Not yet", category: "Secret Stuff", updatedAt: new Date("2026-04-01") },
   ]);
@@ -127,7 +127,7 @@ test("a new study set's names are checked and tidied, one set to a name in a sub
     [["created", "ada_author", "Created the set", 2, []]],
   );
   const profile = await json<{ cards: { _id: string; "main-topic": string; reviewLength: number }[]; total: number; hasMore: boolean }>("/api/users/ada_author/cards?page=1");
-  const total = await Cards.countDocuments({ author: ids.author });
+  const total = await StudySet.countDocuments({ author: ids.author });
   assert.deepEqual([profile.cards[0]?._id, profile.cards[0]?.["main-topic"], profile.cards[0]?.reviewLength, profile.total, profile.hasMore], [_id, "Verbs", 0, total, total > 9], "the last changed first, on their profile");
   assert.equal((await t.api("/api/users/ada_author/cards?page=0")).status, 400);
   assert.deepEqual(await json("/api/users/nobody_here/cards?page=1"), { cards: [], total: 0, hasMore: false });
@@ -139,7 +139,7 @@ test("one set to a name, even when sets are made or renamed to it at the same mo
   const make = (topic: string) => t.api("/api/study-sets", { method: "POST", headers: ada, body: JSON.stringify({ topic, subtopic: "Plurals", category: "Spanish" }) });
   const statuses = (responses: Response[]) => responses.map((res) => res.status).sort((a, b) => a - b);
   assert.deepEqual(statuses(await Promise.all([make("Nouns"), make("Nouns"), make("Nouns")])), [201, 409, 409]);
-  assert.equal(await Cards.countDocuments({ category: "Spanish", topic: "Nouns", subtopic: "Plurals" }), 1);
+  assert.equal(await StudySet.countDocuments({ category: "Spanish", topic: "Nouns", subtopic: "Plurals" }), 1);
 
   const [a, b] = await Promise.all(["Articles", "Pronouns"].map(async (topic) => ((await (await make(topic)).json()) as StudySetMade)._id));
   const rename = async (setId: string, from: string) => {
@@ -151,7 +151,7 @@ test("one set to a name, even when sets are made or renamed to it at the same mo
   assert.deepEqual(statuses(renamed), [200, 400]);
   const refused = (await renamed.find((res) => res.status === 400)?.json()) as { error: string } | undefined;
   assert.equal(refused?.error, "Spanish already has a set called Adjectives: Plurals. Give this one another name.");
-  assert.equal(await Cards.countDocuments({ category: "Spanish", topic: "Adjectives" }), 1);
+  assert.equal(await StudySet.countDocuments({ category: "Spanish", topic: "Adjectives" }), 1);
 });
 
 test("each subject on the campus says how many listed sets it has: the size of its building in 3D", async () => {

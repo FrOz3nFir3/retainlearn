@@ -12,7 +12,10 @@ const shortTitle = (title: string) => title.split(/\s[-–—]\s/)[0] ?? title;
 
 function markParts(root: HTMLElement, prefix: string): Part[] {
   const parts: Part[] = [];
-  root.querySelectorAll<HTMLParagraphElement>(":scope > p").forEach((p) => {
+  // Any paragraph of the answer, however deep (in a blockquote, say), but a list's or a code block's own isn't a part.
+  root.querySelectorAll<HTMLParagraphElement>("p").forEach((p) => {
+    const within = p.closest("li, pre");
+    if (within && root.contains(within)) return;
     const text = (p.textContent ?? "").replace(/\s+/g, " ").trim();
     const bold = [...p.querySelectorAll("strong, b")].map((b) => b.textContent ?? "").join("").replace(/\s+/g, " ").trim();
     if (text.length < 3 || text.length > 90 || bold.length < text.length * 0.8) return;

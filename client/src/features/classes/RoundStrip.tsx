@@ -1,7 +1,8 @@
 // Every round of the set at the end of a class, to jump straight to another, the one just done ringed (the prototype's
-// RoundStrip; review and quiz ends alike). For a quiz: each round's stars, and a red count of the questions missed.
-// For a review: how far each round's review is ("2/4"), a tick once it's reviewed with nothing missed, or a red count
-// of its flashcards with points missed. A tap starts that round's class. Its link names say the same in words.
+// RoundStrip; review and quiz ends alike). For a quiz: each round's stars, gold once it's all right, and a red count of
+// the questions missed. For a review: how far each round's review is ("2/4"), then, once all of it is reviewed, a tick
+// when nothing was missed, else a red count of its flashcards with points missed. A tap starts that round's class. Its
+// link names say the same in words.
 import { Link } from "react-router-dom";
 import { reviewDone } from "@retainlearn/core";
 import type { Round, RoundState } from "@retainlearn/core";
@@ -19,11 +20,12 @@ export function RoundStrip({ setId, rounds, states, current, kind, returnTo }: P
       {rounds.map((r, i) => {
         const st = states[i];
         if (!st || (review ? !r.flashcards.length : !r.questions.length)) return null;
-        const clean = review ? reviewDone(st) && !st.weak : st.total > 0 && st.right === st.total;
-        const missed = review ? st.weak : st.retry;
+        const reviewed = review && reviewDone(st);
+        const clean = reviewed && !st.weak;
+        const missed = review ? (reviewed ? st.weak : 0) : st.retry;
         const label = review
-          ? `Review round ${r.n}: ${st.reviewed} of ${st.flashcards} flashcards reviewed${st.weak ? `, ${st.weak} with points missed` : ""}`
-          : `Quiz round ${r.n}: ${st.stars} of 3 stars${st.retry ? `, ${st.retry} missed` : ""}`;
+          ? `Review round ${r.n}: ${reviewed ? `reviewed${st.weak ? `, ${st.weak} with points missed` : ""}` : `${st.reviewed} of ${st.flashcards} flashcards reviewed`}`
+          : `Quiz round ${r.n}: ${st.tried ? `${st.stars} of 3 stars` : "not tried yet"}${st.retry ? `, ${st.retry} missed` : ""}`;
         return (
           <li key={r.n}>
             <Link

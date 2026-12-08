@@ -3,10 +3,10 @@
 // it, trees, lamps, the bus and hills, under the sky of your time of day; students about the quad, you, and your coach
 // (People.tsx). The map: drag to move, pinch or scroll to zoom, right-drag or two fingers to turn; the HUD's map
 // buttons send zoom, turn and home (command). A tap on the ground walks you there; a tap on a building walks you over
-// and in. Labels are DOM, in a layer over the canvas, and the less important of two that land on each other fades
-// until they're apart; each place's label is its link for the keyboard and screen readers. It pauses while the tab is
-// hidden; phones get a lower resolution and smaller shadows. The models start loading as this chunk arrives (the
-// campus's skeleton asks for it early).
+// and in, a double click goes straight in. Labels are DOM, in a layer over the canvas, and the less important of two
+// that land on each other fades until they're apart; each place's label is its link for the keyboard and screen
+// readers. It pauses while the tab is hidden; phones get a lower resolution and smaller shadows. The models start
+// loading as this chunk arrives (the campus's skeleton asks for it early).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -26,11 +26,13 @@ import { navFor } from "./nav.ts";
 import { Coach, Students, You } from "./People.tsx";
 import type { Door } from "./People.tsx";
 import { NOTICEBOARD, OFFICE, STADIUM } from "./places.ts";
+import type { XZ } from "./places.ts";
 import { Trail } from "./Trail.tsx";
 import { Bus, BusStop, ClockTower, CoachOffice, Fountain, Hills, Lamps, Noticeboard, Trees } from "./Props.tsx";
 import { Stadium } from "./Stadium.tsx";
 import { Sky } from "./Sky.tsx";
 import { COLORS, doorPoint, facingCenter, prefersReducedMotion, roundedRectShape } from "./util.ts";
+import type { Place } from "./util.ts";
 import { you, walkTo } from "./you.ts";
 
 // The coach, as the HUD has them (Coach.tsx's useCoach): who they are, whether they have news and are coming over
@@ -76,7 +78,7 @@ const grow = (half: number) => half / 42;
 // Phones are tall and narrow: pull back so the whole campus fits the width.
 const homeOffset = (half: number) => new THREE.Vector3(66, 64, 66).multiplyScalar((isNarrow() ? 1.75 : 1) * grow(half));
 
-// A tap on the ground (not a drag): you walk there.
+// A tap on the ground (not a drag): you walk there, on the campus itself (behind a page, your character lets it go).
 const onGround = (e: ThreeEvent<MouseEvent>) => {
   if (e.delta >= 6) return;
   e.stopPropagation();
@@ -140,18 +142,19 @@ function Grounds({ half, curve }: { half: number; curve: THREE.CatmullRomCurve3 
   );
 }
 
-// The quad: a lawn in the middle with a path round it and across it, and a path out to each building's door (the first
-// two rings; further out a short front path, since a long one would run under the buildings between).
-function Quad({ buildings }: { buildings: readonly CampusBuilding[] }) {
+// The quad: a lawn in the middle with a path round it and across it, and a path out to the door of each building, the
+// stadium and the free plot (the first two rings; further out a short front path, since a long one would run under the
+// buildings between).
+function Quad({ places }: { places: readonly (Place & { ring?: number })[] }) {
   const spokes = useMemo(
     () =>
-      buildings.map((b) => {
+      places.map((b) => {
         const door = doorPoint(b, 0.7);
         const dir = door.clone().normalize();
-        const start = b.ring >= 2 ? door.clone().addScaledVector(dir, -5) : dir.clone().multiplyScalar(12);
+        const start = (b.ring ?? 0) >= 2 ? door.clone().addScaledVector(dir, -5) : dir.clone().multiplyScalar(12);
         return { mid: start.clone().add(door).multiplyScalar(0.5), len: Math.max(0.1, door.distanceTo(start)), rot: Math.atan2(dir.x, dir.z) };
       }),
-    [buildings],
+    [places],
   );
   return (
     <group onClick={onGround}>
@@ -200,8 +203,9 @@ function keepInView(camera: THREE.Camera, target: THREE.Vector3, dt: number) {
 // does a look: a place whose label takes keyboard focus, or the coach's talk (the camera comes to it, from where it is,
 // at most that far away). While you walk it keeps you on screen. A drag of your own cancels all that. The point it
 // looks at stays on the lot.
-// exact: at that distance (the coach's close-up, and your view back after it), else at most that far (a focused label).
-// Inside a building (shot), the camera frames its cutaway, and back out on the campus it steps back from that building.
+// exact: at that distance (the coach's close-up, your view back after it, the clock tower as the bell rings), else at
+// most that far (a focused label). Inside a building (shot), the camera frames its cutaway; while the stadium's page is
+// open (stadium), the stadium; and back out on the campus it steps back from the one you were in.
 export type Look = { at: readonly [number, number]; distance: number; exact?: boolean; n: number };
 type Shot = { b: CampusBuilding; floors: number; roomOpen: boolean };
 // Framing for the cutaway: in front of the building, low and nearly level (so each floor's slab doesn't hide the boards
@@ -219,20 +223,38 @@ function interiorGoal({ b, floors, roomOpen }: Shot) {
   const dist = 20 + b.size[0] * 1.15 + floors * 2.4 + (narrow ? 30 : 0);
   return { target, position: target.clone().add(n.multiplyScalar(dist)).add(new THREE.Vector3(0, 2.5 + floors * 0.7, 0)) };
 }
-function CameraRig({ half, command, look, shot }: { half: number; command: MapCommand | null; look: Look | null; shot: Shot | null }) {
+// Framing for the stadium while its page is open (the prototype's): from the quad side, high enough to see the whole
+// bowl. Wide screens: shifted so the panel on the right doesn't cover it (the stadium left of centre). Phones: further
+// back, and its sheet comes up from the bottom, so the aim is below the stadium (it lands in the band between the top
+// bar and the sheet at its tallest).
+function stadiumGoal() {
+  const rot = facingCenter(STADIUM.pos);
+  const n = new THREE.Vector3(Math.sin(rot), 0, Math.cos(rot));
+  const right = new THREE.Vector3(n.z, 0, -n.x);
+  const narrow = isNarrow();
+  const target = new THREE.Vector3(STADIUM.pos[0], narrow ? -13 : 0, STADIUM.pos[1]).add(right.multiplyScalar(narrow ? 0 : 8));
+  return { target, position: target.clone().add(n.multiplyScalar(narrow ? 62 : 48)).add(new THREE.Vector3(0, narrow ? 58 : 42, 0)) };
+}
+type CameraProps = { half: number; command: MapCommand | null; look: Look | null; shot: Shot | null; stadium: boolean };
+function CameraRig({ half, command, look, shot, stadium }: CameraProps) {
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void; addEventListener: (t: string, f: () => void) => void; removeEventListener: (t: string, f: () => void) => void } | null;
   const camera = useThree((s) => s.camera);
   const goal = useRef<{ target: THREE.Vector3; position: THREE.Vector3 } | null>(null);
   const instant = useMemo(prefersReducedMotion, []);
 
-  // Into a building (or a room in it, or another page of its floors), and back out of it.
-  const lastInside = useRef<CampusBuilding | null>(null);
-  const shotKey = shot ? `${shot.b.id}:${shot.floors}:${shot.roomOpen}` : null;
+  // Into a building (or a room in it, or another page of its floors) or the stadium, and back out of it.
+  const lastInside = useRef<{ pos: XZ } | null>(null);
+  const shotKey = shot ? `${shot.b.id}:${shot.floors}:${shot.roomOpen}` : stadium ? "stadium" : null;
   useEffect(() => {
     if (!controls) return;
     if (shot) {
       goal.current = interiorGoal(shot);
       lastInside.current = shot.b;
+      return;
+    }
+    if (stadium) {
+      goal.current = stadiumGoal();
+      lastInside.current = STADIUM;
       return;
     }
     const was = lastInside.current;
@@ -373,8 +395,29 @@ export default function World({ campus, view, category, inside, coach, hour, com
   const [look, setLook] = useState<Look | null>(null);
   const lookAt = (at: readonly [number, number], distance = 64, exact = false) => setLook({ at, distance, exact, n: performance.now() });
   const road = useMemo(() => roadLine(layout.half), [layout.half]);
+  const places = useMemo(() => [...layout.buildings, STADIUM, ...(layout.freePlot ? [layout.freePlot] : [])], [layout]);
   const rung = campus.timetable.length > 0 && campus.timetable.every((p) => p.done);
   const mastery = campus.subjects.length ? campus.subjects.reduce((sum, s) => sum + s.mastery, 0) / campus.subjects.length : 0;
+
+  // The last bell rings (once a day, today's timetable done): on the campus itself, the camera turns to the clock tower
+  // from about 72 m (the prototype's), once any talk with the coach is over, as the toast waits for it (Campus3D.tsx).
+  // With reduced motion it stays where it is.
+  const live = useRef({ onCampus, talking: coach.talking });
+  live.current = { onCampus, talking: coach.talking };
+  const bellDue = useRef(false);
+  const toTower = () => {
+    bellDue.current = false;
+    if (live.current.onCampus && !prefersReducedMotion()) lookAt([0, 0], 72, true);
+  };
+  const ring = () => {
+    onRing();
+    if (live.current.talking) bellDue.current = true;
+    else toTower();
+  };
+  useEffect(() => {
+    if (!coach.talking && bellDue.current) toTower();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- as a talk ends
+  }, [coach.talking]);
 
   // Going in: you come back out of this door.
   const enter = (b: CampusBuilding) => {
@@ -451,7 +494,7 @@ export default function World({ campus, view, category, inside, coach, hour, com
       >
         <Sky hour={hour} g={g} narrow={narrow} shadows />
         <Grounds half={layout.half} curve={road} />
-        <Quad buildings={layout.buildings} />
+        <Quad places={places} />
         {layout.buildings.map((b) => (
           <Building
             key={b.id}
@@ -467,7 +510,7 @@ export default function World({ campus, view, category, inside, coach, hour, com
         {/* Inside a building, the campus's own things step aside: the tower would stand between the camera and the
             cutaway (and catch its taps), and their labels would crowd the rooms'. */}
         {!insideId && layout.freePlot && <FreePlot plot={layout.freePlot} onAdd={onAddSubject} onFocus={lookAt} />}
-        {!insideId && <ClockTower streak={campus.player.streak.count} kept={campus.player.streak.keptToday} rung={rung} onTap={onTower} onRing={onRing} />}
+        {!insideId && <ClockTower streak={campus.player.streak.count} kept={campus.player.streak.keptToday} rung={rung} onTap={onTower} onRing={ring} />}
         {fountain && <Fountain />}
         {!insideId && <CoachOffice who={coach.who} onOpen={openOffice} onTap={onCampus ? () => walkTo({ door: "office", then: openOffice }) : openOffice} onFocus={lookAt} />}
         {!insideId && <Noticeboard onOpen={openPaths} onTap={onCampus ? () => walkTo({ door: "paths", then: openPaths }) : openPaths} onFocus={lookAt} />}
@@ -490,7 +533,7 @@ export default function World({ campus, view, category, inside, coach, hour, com
         {onCampus && <Coach who={coach.who} nav={nav} comes={coach.comes} news={coach.news} talking={coach.talking} onTalk={coach.onTalk} onFrame={(at, distance) => lookAt(at, distance, true)} />}
         <Declutter />
         <MapControls makeDefault enableDamping dampingFactor={0.08} minDistance={18} maxDistance={(narrow ? 230 : 140) * g} minPolarAngle={0.5} maxPolarAngle={insideId ? 1.42 : 1.1} />
-        <CameraRig half={layout.half} command={command} look={look} shot={shot} />
+        <CameraRig half={layout.half} command={command} look={look} shot={shot} stadium={view.kind === "stadium"} />
       </Canvas>
       {/* The places' labels, and their links (overflow: clip, so focusing one never scrolls the layer). */}
       <div ref={labelLayer} role="group" aria-label="Places on your campus" className="pointer-events-none absolute inset-0 overflow-clip" />

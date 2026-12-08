@@ -2,7 +2,7 @@ import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import {
   initialUser,
   setCsrfToken,
-} from "../features/authentication/state/authSlice";
+} from "../app/authSlice.ts";
 import { setSessionStatus, isSessionPotentiallyActive } from "../utils/session";
 import { shareInFlight } from "./shareInFlight";
 

@@ -6,7 +6,7 @@
 // sign in.
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { DIFFICULTIES, DIFFICULTY, EDITING, costOf, difficultyOf, timeParts } from "@retainlearn/core";
+import { DIFFICULTIES, DIFFICULTY, EDITING, closestFlashcards, costOf, difficultyOf, timeParts } from "@retainlearn/core";
 import type { Difficulty, Flashcard, Question, QuestionFields } from "@retainlearn/core";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
@@ -17,7 +17,6 @@ import { IconButton } from "#components/ui/IconButton.tsx";
 import { PickList } from "#components/ui/PickList.tsx";
 import { RichEditor, RichField } from "#components/ui/RichEditor.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { closestFlashcards } from "#features/classes/why.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
@@ -44,6 +43,7 @@ type Props = {
 type Option = { key: string; html: string; changed: boolean; original: string | null };
 let made = 0;
 const blankOption = (): Option => ({ key: `new-${made++}`, html: "", changed: false, original: null });
+const LAST_OPTION = "A quiz question needs at least one wrong option.";
 const wordsIn = (html: string) => textOf(html).split(" ").filter(Boolean).length;
 
 export function QuestionDialog(props: Props) {
@@ -196,11 +196,27 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
                     className="min-h-10"
                   />
                 </div>
-                <IconButton icon="x" label={`Remove wrong option ${i + 1}`} size="sm" className="mt-10" disabled={options.length <= 1} onClick={() => setOptions((list) => list.filter((x) => x.key !== o.key))} />
+                <IconButton
+                  icon="x"
+                  label={`Remove wrong option ${i + 1}`}
+                  size="sm"
+                  className="mt-10"
+                  disabled={options.length <= 1}
+                  title={options.length <= 1 ? LAST_OPTION : `Remove wrong option ${i + 1}`}
+                  aria-describedby={options.length <= 1 ? `${radioName}-last-option` : undefined}
+                  onClick={() => setOptions((list) => list.filter((x) => x.key !== o.key))}
+                />
               </div>
               {tried && optionErrors[i] && <p className="mt-1 ml-8 text-xs font-medium text-rose-ink">{optionErrors[i]}</p>}
             </div>
           ))}
+          {/* Why the last one can't be removed, for everyone: a disabled button's hover hint reaches neither the
+              keyboard nor every screen reader (guide: tooltip). */}
+          {options.length <= 1 && (
+            <p id={`${radioName}-last-option`} className="ml-8 text-xs text-ink/55">
+              {LAST_OPTION}
+            </p>
+          )}
           <Button size="sm" icon="plus" disabled={options.length >= EDITING.wrongAnswers.max} onClick={() => setOptions((list) => [...list, blankOption()])}>
             Add a wrong option
           </Button>

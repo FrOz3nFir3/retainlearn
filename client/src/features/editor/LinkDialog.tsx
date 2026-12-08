@@ -1,12 +1,12 @@
 // The quiz questions with no "why", on one screen (PLAN 14.14, point 3; the prototype's WhySuggestions): each with the
-// flashcards most likely to teach it (why.ts's closestFlashcards, from the words they share), linked with one tap, or
+// flashcards most likely to teach it (core's closestFlashcards, from the words they share), linked with one tap, or
 // every one still unlinked to its best match at once, to check after. The list stays as it opened, so a question you
 // just linked keeps its place, with its link. Links go into your changes like any other edit.
 import { useMemo, useState } from "react";
+import { WEAK_MATCH, closestFlashcards } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
-import { WEAK_MATCH, closestFlashcards } from "#features/classes/why.ts";
 import { plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
 import { editItem } from "./draft.ts";

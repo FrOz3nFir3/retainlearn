@@ -3,7 +3,8 @@
 // long side faces the quad. The LED boards and its label say what today's match period is (the timetable's third:
 // a match, or the daily penalties, in its own topic); the label tags it while it's still to play. A tap walks you over
 // on your campus and opens the stadium; its label is the link straight to it, for the keyboard and screen readers. A
-// ring round it while it's pointed at, and while the stadium is open over the world.
+// ring round it, and its label in full, while it's pointed at, you're walking to it, or the stadium is open over the
+// world.
 import { Suspense, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import type { MatchPeriod } from "@retainlearn/core";
@@ -12,6 +13,7 @@ import { pointer } from "./Building.tsx";
 import { Label, PlaceLink } from "./Label.tsx";
 import { STADIUM } from "./places.ts";
 import { COLORS, facingCenter } from "./util.ts";
+import { useHeadedTo } from "./you.ts";
 
 // The venue at this size fills the plot: the bowl's length (its z) along the quad.
 const SCALE = STADIUM.size[0] / (2 * BOWL_EDGE.rz);
@@ -30,6 +32,8 @@ type Props = {
 };
 export function Stadium({ match, open, labels, onOpen, onTap = onOpen, onFocus }: Props) {
   const [lit, setLit] = useState(false);
+  const headed = useHeadedTo("stadium");
+  const picked = lit || open || headed;
   const today = todayOf(match);
   const board = useLedTexture(`Stadium   ★   ${today}   ★   RetainLearn`);
   const due = match && !match.done ? (match.mode === "match" ? "A match today" : "Daily penalties ready") : null;
@@ -66,7 +70,7 @@ export function Stadium({ match, open, labels, onOpen, onTap = onOpen, onFocus }
           ))}
         </group>
       </group>
-      {(lit || open) && (
+      {picked && (
         <mesh rotation-x={-Math.PI / 2} position-y={0.06}>
           <ringGeometry args={[9.2, 9.6, 64]} />
           <meshBasicMaterial color={COLORS.indigo} />
@@ -75,7 +79,7 @@ export function Stadium({ match, open, labels, onOpen, onTap = onOpen, onFocus }
       {labels && (
         <Label position={[0, 6.4, 0]}>
           {/* Named as it reads, with a comma (the chip's parts are flex items, which would be read with odd spaces). */}
-          <PlaceLink href="/stadium" label={due ? `Stadium, ${due}` : `Stadium: ${today}`} go={onOpen} onFocus={() => onFocus?.(STADIUM.pos)} className="opacity-90">
+          <PlaceLink href="/stadium" label={due ? `Stadium, ${due}` : `Stadium: ${today}`} go={onOpen} onFocus={() => onFocus?.(STADIUM.pos)} className={picked ? undefined : "opacity-90"}>
             <span className="font-semibold">Stadium</span>
             {due && <span className="scene-chip-tag bg-bell-wash text-bell-ink">{due}</span>}
           </PlaceLink>

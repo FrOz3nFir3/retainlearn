@@ -1,6 +1,7 @@
-// Every subject (/subjects, the prototype's Directory): search, 12 a page, each subject's counts, and a new subject.
-// A signed-in player also sees which are on their campus, and can put one there. The search and the page are in the
-// address, so a search can be shared and the back button comes back to it.
+// Every subject (/subjects, the prototype's Directory): search, 12 a page, each subject's counts, and a new subject
+// (opened at once from the campus's "Add a subject": ?add=1). A signed-in player also sees which are on their campus,
+// and can put one there. The search and the page are in the address, so a search can be shared and the back button
+// comes back to it.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -25,7 +26,7 @@ import { problemOf } from "#api/problem.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { useAddSubjectMutation, useGetSubjectsQuery } from "./subjectsApi.ts";
 import { DirectoryTabs } from "./DirectoryTabs.tsx";
-import { DIRECTORY_DESCRIPTION, DIRECTORY_TITLE, DirectorySkeleton, LIST_HEADING, SEARCH_BOX, SUBJECTS_GRID, TOOLBAR } from "./SubjectsSkeleton.tsx";
+import { DIRECTORY_DESCRIPTION, DIRECTORY_TITLE, DirectorySkeleton, LIST_HEADING, NEW_SUBJECT_FORM, SEARCH_BOX, SUBJECTS_GRID, TOOLBAR } from "./SubjectsSkeleton.tsx";
 
 const NEW_SUBJECT = "new-subject";
 
@@ -58,8 +59,23 @@ export default function Subjects() {
   const [addSubject] = useAddSubjectMutation();
   const [adding, setAdding] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const [newOpen, setNewOpen] = useState(false);
+  // The campus's "Add a subject" (?add=1) opens the page with the New subject form open, its name to type; the flag
+  // then leaves the address, so going back to the page, or reloading it, doesn't open the form again.
+  const addAsked = params.get("add") === "1";
+  const [newOpen, setNewOpen] = useState(addAsked);
   const [newName, setNewName] = useState("");
+  useEffect(() => {
+    if (!addAsked) return;
+    setNewOpen(true);
+    setParams(
+      (now) => {
+        const next = new URLSearchParams(now);
+        next.delete("add");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [addAsked, setParams]);
   const heading = usePageHeading(page);
 
   // The box leads while you type; it follows the address when that changes from elsewhere (the back button, a link),
@@ -213,8 +229,8 @@ function NewSubject({ id, initial, signedIn }: { id: string; initial: string; si
   const form = useFieldErrors({ name: schemaRule(SubjectName) });
   if (!signedIn) {
     return (
-      <div id={id} className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-brand/20 bg-brand/5 p-4 text-sm">
-        <p className="min-w-0 flex-1 basis-56">Sign in to start a subject. It becomes a building on your campus, and you add study sets to it.</p>
+      <div id={id} className={NEW_SUBJECT_FORM.signInBox}>
+        <p className={NEW_SUBJECT_FORM.signInText}>{NEW_SUBJECT_FORM.signIn}</p>
         <Link to="/sign-in" state={{ returnTo: "/subjects" }} className={buttonClass("primary", "sm")}>
           Sign in
         </Link>
@@ -235,10 +251,10 @@ function NewSubject({ id, initial, signedIn }: { id: string; initial: string; si
     }
   };
   return (
-    <form id={id} noValidate onSubmit={(e) => void submit(e)} className="mt-3 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4">
-      <Field label="Subject name" hint="It becomes a building on your campus. You add study sets to it next." error={form.errors.name}>
+    <form id={id} noValidate onSubmit={(e) => void submit(e)} className={NEW_SUBJECT_FORM.box}>
+      <Field label={NEW_SUBJECT_FORM.label} hint={NEW_SUBJECT_FORM.hint} error={form.errors.name}>
         {({ id: inputId, describedBy }) => (
-          <div className="flex flex-wrap gap-2">
+          <div className={NEW_SUBJECT_FORM.row}>
             <input
               id={inputId}
               aria-describedby={describedBy}
@@ -248,10 +264,10 @@ function NewSubject({ id, initial, signedIn }: { id: string; initial: string; si
               maxLength={SUBJECT_NAME_MAX}
               autoComplete="off"
               enterKeyHint="go"
-              placeholder="For example: Spanish"
-              // Opened by "New subject", to type its name straight away.
+              placeholder={NEW_SUBJECT_FORM.example}
+              // Opened by "New subject" (or the campus's "Add a subject"), to type its name straight away.
               autoFocus
-              className={cx(inputClass, "h-10 min-w-0 flex-1 basis-56")}
+              className={cx(inputClass, NEW_SUBJECT_FORM.input)}
             />
             <Button type="submit" tone="primary" disabled={isLoading}>
               {isLoading ? "Creating…" : "Create subject"}

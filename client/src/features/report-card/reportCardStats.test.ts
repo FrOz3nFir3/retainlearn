@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReportCard, ReportCardSet } from "@retainlearn/core";
-import { hasQuizRecord, daysAgoInWords, matchesSearch, overview, studiedSets } from "./reportCardStats.ts";
+import { hasQuizRecord, daysAgoInWords, matchesSearch, overview, quizStanding, quizTotals, studiedSets } from "./reportCardStats.ts";
 
 const when = { today: "2026-11-24", timeZone: "UTC" };
 const set = (over: Partial<ReportCardSet>): ReportCardSet => ({
@@ -74,6 +74,22 @@ test("a set's quizzes have something to reset once an answer, a miss or a quiz i
   assert.ok(!hasQuizRecord(css));
   const afterReset = set({ questions: { q1: { level: 2, refreshedAt: "2026-11-23T10:00:00Z" } } });
   assert.ok(!hasQuizRecord(afterReset), "player cards alone aren't a record");
+});
+
+test("a quiz report's questions: a player card you missed is one to retry too, and counts in both totals", () => {
+  const standings = [
+    { level: 2, refreshedAt: "2026-11-23T10:00:00Z", right: 2, wrong: 0 },
+    { level: 1, refreshedAt: "2026-11-20T10:00:00Z", right: 1, wrong: 1, missedOn: "2026-11-23" },
+    { level: 0, right: 0, wrong: 1, missedOn: "2026-11-23" },
+    undefined,
+  ].map(quizStanding);
+  assert.deepEqual(standings, [
+    { card: true, retry: false },
+    { card: true, retry: true },
+    { card: false, retry: true },
+    { card: false, retry: false },
+  ]);
+  assert.deepEqual(quizTotals(standings), { cards: 2, retry: 2, open: 1 });
 });
 
 test("when you last studied, in words", () => {

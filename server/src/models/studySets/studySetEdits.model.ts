@@ -12,7 +12,7 @@
 import { Types } from "mongoose";
 import { EDITING, HISTORY_PER_PAGE, applyChanges, changeNeeds, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
 import type { Change, Clash, HistoryEntryView, PersonShown, StudySetReportBody, SuggestionStatus, SuggestionView } from "@retainlearn/core";
-import Card from "#models/cards/cards.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
 import StudySetHistory from "#models/studySetHistory/studySetHistory.mongo.ts";
 import type { StudySetHistoryDoc } from "#models/studySetHistory/studySetHistory.mongo.ts";
 import StudySetReport from "#models/studySetReports/studySetReports.mongo.js";
@@ -33,8 +33,8 @@ const TRIES = 3;
 // ---------- who ----------
 
 // Whether someone edits the set: one of its reviewers (its author is one). False for a set that isn't there.
-export const isEditorOf = async (setId: string, userId: string): Promise<boolean> => (await Card.exists({ _id: oid(setId), reviewers: oid(userId) })) !== null;
-export const setExists = async (setId: string): Promise<boolean> => (await Card.exists({ _id: oid(setId) })) !== null;
+export const isEditorOf = async (setId: string, userId: string): Promise<boolean> => (await StudySet.exists({ _id: oid(setId), reviewers: oid(userId) })) !== null;
+export const setExists = async (setId: string): Promise<boolean> => (await StudySet.exists({ _id: oid(setId) })) !== null;
 
 // People as a set shows them, by id: their public name and username, nothing else.
 async function peopleById(ids: readonly (Types.ObjectId | null | undefined)[]): Promise<Map<string, PersonShown>> {
@@ -83,7 +83,7 @@ export type Written =
 // are left out and returned.
 async function write(setId: string, changes: readonly Change[], entry: Entry): Promise<Written> {
   for (let attempt = 0; attempt < TRIES; attempt++) {
-    const stored = await Card.findById(oid(setId), EDITABLE_FIELDS).lean<StoredSet>();
+    const stored = await StudySet.findById(oid(setId), EDITABLE_FIELDS).lean<StoredSet>();
     if (!stored) return { status: "missing" };
     const before = editableOf(stored);
     const { set, results, problems } = applyChanges(before, changes);
@@ -96,7 +96,7 @@ async function write(setId: string, changes: readonly Change[], entry: Entry): P
     const at = new Date();
     const condition = { _id: stored._id, updatedAt: stored.updatedAt ?? { $exists: false } };
     // A rename at the same moment as another set's, to the same name: the index lets one through.
-    const result = await Card.updateOne(condition, { $set: { ...storedOf(set), contentAt: at, lastUpdatedBy: oid(entry.by) } }).catch((error: unknown) => {
+    const result = await StudySet.updateOne(condition, { $set: { ...storedOf(set), contentAt: at, lastUpdatedBy: oid(entry.by) } }).catch((error: unknown) => {
       if (renamed && isNameTakenError(error)) return null;
       throw error;
     });
@@ -125,7 +125,7 @@ export async function createStudySet(by: string, name: SetName): Promise<Made> {
   const isNew = listAt > new Date();
   const perDay = isNew ? TRUST.SETS_PER_DAY_NEW_ACCOUNT : TRUST.SETS_PER_DAY;
   const dayAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - DAY) / 1000)); // a set's _id holds when it was made
-  if ((await Card.countDocuments({ author, _id: { $gte: dayAgo } })) >= perDay) return { status: "cap", perDay };
+  if ((await StudySet.countDocuments({ author, _id: { $gte: dayAgo } })) >= perDay) return { status: "cap", perDay };
   if (await nameTaken(name)) return { status: "taken" };
   const at = new Date();
   // Made at the same moment as another set of that name: the index lets one through.
@@ -178,7 +178,7 @@ export type Suggested = { status: "sent"; suggestion: SuggestionView; clashes: C
 // Someone's one open suggestion for a set, made or replaced (sent back to the start of review). Checked against the set
 // as it is: problems refuse it; clashes (items changed since the editor read them) are said, and kept for the reviewer.
 export async function suggestChanges(setId: string, by: string, body: { version: number; changes: readonly Change[]; note: string }): Promise<Suggested> {
-  const stored = await Card.findById(oid(setId), { ...EDITABLE_FIELDS, reviewers: 1 }).lean<StoredSet & { reviewers?: Types.ObjectId[] }>();
+  const stored = await StudySet.findById(oid(setId), { ...EDITABLE_FIELDS, reviewers: 1 }).lean<StoredSet & { reviewers?: Types.ObjectId[] }>();
   if (!stored) return { status: "missing" };
   if ((stored.reviewers ?? []).some((id) => String(id) === by)) return { status: "editor" };
   const changes = body.changes.map(sanitised);
@@ -307,7 +307,7 @@ export async function undoEntry(setId: string, entryId: string, by: string): Pro
 // ---------- reviewers ----------
 
 export async function reviewersOf(setId: string): Promise<{ username: string; name: string; author: boolean }[] | null> {
-  const set = await Card.findById(oid(setId), { author: 1, reviewers: 1 }).lean<{ author?: Types.ObjectId; reviewers?: Types.ObjectId[] }>();
+  const set = await StudySet.findById(oid(setId), { author: 1, reviewers: 1 }).lean<{ author?: Types.ObjectId; reviewers?: Types.ObjectId[] }>();
   if (!set) return null;
   const people = await peopleById(set.reviewers ?? []);
   return (set.reviewers ?? []).flatMap((id) => {
@@ -323,19 +323,19 @@ export async function addReviewers(setId: string, usernames: readonly string[], 
   const found = new Set(users.map((u) => u.username));
   const unknown = usernames.filter((u) => !found.has(u));
   if (unknown.length) return { status: "unknown", usernames: unknown };
-  const result = await Card.updateOne({ _id: oid(setId) }, { $addToSet: { reviewers: { $each: users.map((u) => u._id) } }, $set: { lastUpdatedBy: oid(by) } });
+  const result = await StudySet.updateOne({ _id: oid(setId) }, { $addToSet: { reviewers: { $each: users.map((u) => u._id) } }, $set: { lastUpdatedBy: oid(by) } });
   return result.matchedCount ? { status: "done" } : { status: "missing" };
 }
 
 export async function removeReviewer(setId: string, username: string, by: string): Promise<ReviewersChanged> {
   const [set, user] = await Promise.all([
-    Card.findById(oid(setId), { author: 1 }).lean<{ author?: Types.ObjectId }>(),
+    StudySet.findById(oid(setId), { author: 1 }).lean<{ author?: Types.ObjectId }>(),
     Users.findOne({ username }, { _id: 1 }).lean<{ _id: Types.ObjectId }>(),
   ]);
   if (!set) return { status: "missing" };
   if (!user) return { status: "unknown", usernames: [username] };
   if (String(set.author) === String(user._id)) return { status: "author" };
-  await Card.updateOne({ _id: oid(setId) }, { $pull: { reviewers: user._id }, $set: { lastUpdatedBy: oid(by) } });
+  await StudySet.updateOne({ _id: oid(setId) }, { $pull: { reviewers: user._id }, $set: { lastUpdatedBy: oid(by) } });
   return { status: "done" };
 }
 
@@ -344,7 +344,7 @@ export async function removeReviewer(setId: string, username: string, by: string
 // "Report this set" (P0-14): one report per person per set (sending again changes nothing); once enough different people
 // have reported it, the set is unlisted until someone looks. Not your own set.
 export async function reportSet(setId: string, by: string, body: { reason: StudySetReportBody["reason"]; note: string }): Promise<"done" | "missing" | "own"> {
-  const set = await Card.findById(oid(setId), { author: 1 }).lean<{ author?: Types.ObjectId }>();
+  const set = await StudySet.findById(oid(setId), { author: 1 }).lean<{ author?: Types.ObjectId }>();
   if (!set) return "missing";
   if (String(set.author) === by) return "own";
   await StudySetReport.updateOne({ setId: oid(setId), by: oid(by) }, { $setOnInsert: { reason: body.reason, note: body.note, at: new Date() } }, { upsert: true }).catch((error: { code?: number }) => {
@@ -358,6 +358,6 @@ export async function reportSet(setId: string, by: string, body: { reason: Study
 // Takes a set out of the lists until it's listed by hand, a new account's set waiting to be listed by itself included:
 // it no longer will be. Whether anything changed.
 async function unlist(setId: string): Promise<boolean> {
-  const result = await Card.updateOne({ _id: oid(setId), $or: [{ listed: { $ne: false } }, { listAt: { $exists: true } }] }, { $set: { listed: false }, $unset: { listAt: 1 } });
+  const result = await StudySet.updateOne({ _id: oid(setId), $or: [{ listed: { $ne: false } }, { listAt: { $exists: true } }] }, { $set: { listed: false }, $unset: { listAt: 1 } });
   return result.modifiedCount > 0;
 }

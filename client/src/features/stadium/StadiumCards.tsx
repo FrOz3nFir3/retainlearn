@@ -16,6 +16,7 @@ import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
 import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
+import { plural } from "#utils/format.ts";
 import { stadiumHref } from "./addresses.ts";
 import { CardDialog, HowCardsWork, PlayerCard } from "./PlayerCard.tsx";
 import { useGetPlayerCardsQuery } from "./stadiumApi.ts";
@@ -86,7 +87,7 @@ export function StadiumCards({ scope }: { scope: Scope }) {
   return (
     <div>
       <HowCardsWork className="mb-3" />
-      <SearchInput label={`Search your ${scope.view.cards} cards in ${scope.set || scope.path ? scope.name : scope.arena.topic}`} value={typed} onChange={setTyped} maxLength={100} />
+      <SearchInput label={`Search your ${plural(scope.view.cards, "card")} in ${scope.set || scope.path ? scope.name : scope.arena.topic}`} value={typed} onChange={setTyped} maxLength={100} />
       <Segmented
         label="Show"
         wrap
@@ -111,7 +112,7 @@ export function StadiumCards({ scope }: { scope: Scope }) {
       ) : (
         <>
           <p role="status" className="sr-only">
-            {cards.isFetching ? "" : `${data.total} cards`}
+            {cards.isFetching ? "" : plural(data.total, "card")}
           </p>
           {data.cards.length > 0 ? (
             <ul className={cx(CARDS_GRID, "transition-opacity", cards.isFetching && "opacity-60")} aria-busy={cards.isFetching}>

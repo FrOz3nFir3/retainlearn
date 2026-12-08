@@ -50,11 +50,13 @@ test("the next period: what, where, why and how long, and its class a tap away",
 
 test("back after days away comes first, without shaming, with the easiest way back in", () => {
   const lines = coachLines(
-    campus({ player: { away: { days: 4, endedStreak: 6 } }, timetable: [period(false)], subjects: [{ category: "Programming", plot: 0, started: 1, mastery: 0.2, missed: 0, lastAt: null, status: "cold", sets: 2 }], fading: [{ category: "Programming", count: 3 }] }),
+    campus({ player: { away: { days: 4, endedStreak: 6, faded: 2 } }, timetable: [period(false)], subjects: [{ category: "Programming", plot: 0, started: 1, mastery: 0.2, missed: 0, lastAt: null, status: "cold", sets: 2 }], fading: [{ category: "Programming", topic: "JavaScript", count: 3 }] }),
     "lee",
   );
-  assert.equal(lines[0]?.text, "Welcome back! You were away 4 days. 1 building went cold and 3 player cards started fading. Your 6-day streak ended, but one class today starts a new one.");
+  assert.equal(lines[0]?.text, "Welcome back! You were away 4 days. 1 building went cold and 2 player cards started fading. Your 6-day streak ended, but one class today starts a new one.", "the cards that started fading while you were away, not all 3 fading");
   assert.equal(lines[0]?.act?.label, "Ease back in");
+  const none = coachLines(campus({ player: { away: { days: 4, endedStreak: 0, faded: 0 } }, fading: [{ category: "Programming", topic: "JavaScript", count: 3 }] }), "lee");
+  assert.equal(none[0]?.text, "Welcome back! You were away 4 days.", "fading already before you went: nothing new to say");
 });
 
 test("a class left halfway today: carried on in its round", () => {
@@ -63,15 +65,34 @@ test("a class left halfway today: carried on in its round", () => {
   assert.deepEqual(lines[0]?.act, { label: "Carry on", to: `/study-sets/${SET}/quiz?round=2`, category: "Programming" });
 });
 
-test("a timetable done rings the bell; fading cards say where; nothing at all is a quiet day", () => {
-  const done = coachLines(campus({ timetable: [period(true)], fading: [{ category: "Biology", count: 1 }, { category: "Programming", count: 4 }] }), "lee");
+test("a path step's class left halfway: carried on in the step, when it's your path's current step on that set", () => {
+  const PATH = "a".repeat(24);
+  const path = (setId: string, step: string | null): Campus["player"]["path"] => ({ _id: PATH, title: "JavaScript basics", category: "Programming", done: 1, total: 3, current: { n: 2, stepId: "s2", setId, name: "Loops", category: "Programming", step }, setIds: [setId] });
+  const left = (key: string, mode: "review" | "quiz") => ({ setId: SET, key, day: DAY, mode, category: "Programming", subtopic: "Fundamentals", index: 1, of: 4 });
+  const actOf = (over: Partial<Campus["player"]>) => coachLines(campus({ player: over }), "lee")[0]?.act;
+  assert.deepEqual(actOf({ classLeft: left("review:step:abc", "review"), path: path(SET, `${PATH}.s2`) }), { label: "Carry on", to: `/study-sets/${SET}/review?step=${PATH}.s2`, category: "Programming" }, "a step's picked flashcards");
+  assert.deepEqual(actOf({ classLeft: left("quiz:testout:abc", "quiz"), path: path(SET, null) }), { label: "Carry on", to: `/study-sets/${SET}/quiz?testout=1&step=${PATH}.s2`, category: "Programming" }, "testing out of a step");
+  assert.notEqual(actOf({ classLeft: left("review:step:abc", "review"), path: path("b".repeat(24), `${PATH}.s2`) })?.label, "Carry on", "the current step is on another set: which step isn't known");
+  assert.notEqual(actOf({ classLeft: left("review:step:abc", "review"), path: null })?.label, "Carry on", "no path followed");
+});
+
+test("a timetable done rings the bell; fading cards say where, and training goes there; nothing at all is a quiet day", () => {
+  const fading = [
+    { category: "Biology", topic: "Cells", count: 1 },
+    { category: "Programming", topic: "JavaScript", count: 4 },
+  ];
+  const done = coachLines(campus({ timetable: [period(true)], fading }), "lee");
   assert.deepEqual(
     done.map((l) => l.key),
     ["timetable-done", "fading:5", "report"],
   );
-  assert.equal(done[1]?.text, "5 of your player cards are fading, most in Programming. A training session in the stadium gets them back to full strength.");
-  assert.deepEqual(done[1]?.act, { label: "Train them", to: "/stadium" });
+  assert.equal(done[1]?.text, "5 of your player cards are fading, most in JavaScript. A training session in the stadium gets them back to full strength.");
+  assert.deepEqual(done[1]?.act, { label: "Train them", to: "/stadium/training?subject=Programming&topic=JavaScript" });
   assert.deepEqual(done[0]?.act, { label: "Play a match", to: "/stadium" });
+  // Counted before topics were kept (today's first load, before this release): the stadium, and no "most in".
+  const before = coachLines(campus({ fading: [{ category: "Programming", topic: "", count: 2 }] }), "lee").find((l) => l.key === "fading:2");
+  assert.equal(before?.text, "2 of your player cards are fading. A training session in the stadium gets them back to full strength.");
+  assert.deepEqual(before?.act, { label: "Train them", to: "/stadium" });
   assert.deepEqual(
     coachLines(campus(), "lee").map((l) => l.key),
     ["quiet", "report"],

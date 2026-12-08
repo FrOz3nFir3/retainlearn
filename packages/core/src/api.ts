@@ -17,7 +17,7 @@ import type { MatchCard, Outcome, Side } from "./match.ts";
 import type { PlayerCardStats } from "./answerTime.ts";
 import { PENALTIES } from "./penalties.ts";
 import { TRAINING } from "./training.ts";
-import type { SubjectStatus } from "./progress.ts";
+import type { SubjectStatus, TopicFading } from "./progress.ts";
 import type { Day, FlashcardProgress, QuestionProgress } from "./types.ts";
 
 // /api/study-sets/:id
@@ -81,16 +81,32 @@ export const ClassAnswer = z.discriminatedUnion("kind", [
 // loses nothing. classKey names one sitting of a class, new each time a class starts (its kind, round and start time,
 // say), and kept when it carries on. seq numbers that sitting's batches: a batch whose number was already saved
 // changes nothing, so a batch sent twice (a retry, a flaky connection) counts once. resume is where the class stands,
-// so it can carry on from another device. finished marks the class's last batch.
-export const SaveAnswers = z.object({
-  timeZone: TimeZone,
-  classKey: z.string().min(1).max(120),
-  mode: z.enum(CLASS_MODES),
-  seq: z.number().int().min(1).max(100_000),
-  answers: z.array(ClassAnswer).min(1).max(25),
-  resume: z.object({ ids: z.array(ObjectIdHex).max(200), index: z.number().int().min(0).max(200) }).optional(),
-  finished: z.boolean().default(false),
-});
+// so it can carry on from another device: its items (ids) and how many are done (index); in a review, the recall
+// points marked so far on the flashcard it's on (marks); in a quiz, what you picked for each question answered
+// (picks: the wrong answer's place among the question's, -1 for the right one, null when it isn't known), so a miss
+// carried on still shows your answer. finished marks the class's last batch, which carries its last answer. A batch
+// with no answers only says where the class stands (the points marked on a flashcard, as you leave it halfway).
+export const SaveAnswers = z
+  .object({
+    timeZone: TimeZone,
+    classKey: z.string().min(1).max(120),
+    mode: z.enum(CLASS_MODES),
+    seq: z.number().int().min(1).max(100_000),
+    answers: z.array(ClassAnswer).max(25),
+    resume: z
+      .object({
+        ids: z.array(ObjectIdHex).max(200),
+        index: z.number().int().min(0).max(200),
+        marks: z.array(RecallPoint).max(MAX_RECALL_POINTS).optional(),
+        picks: z.array(z.number().int().min(-1).max(99).nullable()).max(200).optional(),
+      })
+      .optional(),
+    finished: z.boolean().default(false),
+  })
+  .refine((batch) => batch.answers.length > 0 || (batch.resume !== undefined && !batch.finished), {
+    path: ["answers"],
+    message: "Send at least one answer: only a batch that says where the class stands, and doesn't finish it, has none.",
+  });
 export type SaveAnswers = z.infer<typeof SaveAnswers>;
 // What the client sends: the same, before the defaults are filled in (finished, and a flashcard's points, may be left out).
 export type SaveAnswersBody = z.input<typeof SaveAnswers>;
@@ -118,8 +134,9 @@ export type StudySetContent = {
   questions: Question[];
 };
 
-// A class left halfway, so it can carry on (from progress.classInProgress).
-export type ClassInProgress = { key: string; mode: ClassMode; day: Day; seq: number; ids?: string[]; index?: number };
+// A class left halfway, so it can carry on (from progress.classInProgress): its sitting, and where it stood (the
+// resume its newest batch sent).
+export type ClassInProgress = { key: string; mode: ClassMode; day: Day; seq: number } & Partial<NonNullable<SaveAnswers["resume"]>>;
 
 // GET /api/study-sets/:id/progress: your progress in the set, maps keyed by item id. Empty for a set you haven't started.
 // reviewer: whether you review the set's changes (its author does), so the classroom can say what your edits do.
@@ -331,6 +348,10 @@ export const SignUpBody = z
   .object({ name: AccountName, username: Username, email: Email, password: NewPassword, confirmPassword: z.string() })
   .refine((body) => body.password === body.confirmPassword, { message: "The two passwords don't match.", path: ["confirmPassword"] });
 export const ProfileDetails = z.object({ name: AccountName, username: Username, email: Email });
+// Who's signed in, as the session check (POST /api/user/authed), signing in and signing up answer, with a fresh CSRF
+// token for the changes you ask for (the session itself is in the cookies). joinedAt: when the account was made.
+export type SessionUser = { name: string; username: string; email: string; googleId?: string | null; joinedAt?: string };
+export type SessionAnswer = { user?: SessionUser | null; csrfToken?: string | null };
 
 // POST /api/campus/subjects?tz=…: a subject's building on your campus, on the first free plot, before you study it
 // (a class in a subject puts it there too). It gives back the name as it's kept. DELETE /api/campus/subjects/:name
@@ -360,16 +381,19 @@ export type Campus = {
     unlocks: string[];
     // A class left halfway, with what the coach says of it: its set's subtopic, and how far it got (index of of).
     classLeft: { setId: string; key: string; day: Day; mode?: ClassMode; category?: string | null; subtopic?: string | null; index?: number; of?: number } | null;
-    // Back after days without a class: how many, and the streak that ended meanwhile (0: none ended, or a freeze kept
-    // it). null when your last class was today or yesterday.
-    away: { days: number; endedStreak: number } | null;
+    // Back after days without a class: how many, the streak that ended meanwhile (0: none ended, or a freeze kept it),
+    // and how many of your player cards started fading meanwhile (faded). null when your last class was today or
+    // yesterday.
+    away: { days: number; endedStreak: number; faded: number } | null;
     // The path you follow (P2-07), while you can see it: how far along it you are, and its current step (null once
     // every step is done), for the campus's trail and tile, the coach and the report card.
     path: CampusPath | null;
   };
   subjects: CampusSubject[];
   timetable: (Period & { set: { topic: string; subtopic: string; category: string } | null })[];
-  fading: { category: string; count: number }[];
+  // Your fading player cards in each topic that has some (topic "": counted before topics were kept, on today's first
+  // load before this release).
+  fading: TopicFading[];
   today: { xp: number; answers: number };
 };
 

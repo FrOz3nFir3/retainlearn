@@ -4,11 +4,16 @@
 // - Answers go in batches of BATCH, each numbered (seq) within the class's sitting (classKey), one request at a time,
 //   in order. A batch that fails for the network or the server is sent again after a pause: the server saves a
 //   numbered batch once, so sending it twice is safe. A batch the server turns away (4xx) isn't retried.
-// - One answer is always held back until the class ends, so its last batch, marked finished, is never empty (the API
-//   needs at least one answer in a batch).
+// - A class finishes with its last answer: finish(), called as that answer is given, sends it, with whatever else is
+//   waiting, as the last batch, marked finished (the API won't finish a class on a batch with no answer), and with
+//   keepalive, so the page closing just after doesn't stop it. So leaving before the results loses nothing: the
+//   streak, the timetable and the subject are counted already.
+// - Each batch says where the class stands (resume) as it's sent. Between answers that can move on its own (a
+//   flashcard's recall points, marked one by one): it goes with the next batch, or in a batch of no answers when the
+//   class is left with no answer waiting.
 // - When the page is hidden (another tab, the phone locked, the tab closed), what's waiting is sent at once, without
 //   waiting for an earlier batch still on its way (the server takes batches in any order), with keepalive so the
-//   browser finishes the request even if the page goes. Leaving the class for another page sends all of it.
+//   browser finishes the request even if the page goes. Leaving the class for another page does the same.
 import type { SaveAnswersBody, SavedAnswers } from "@retainlearn/core";
 
 export type GivenAnswer = SaveAnswersBody["answers"][number];
@@ -28,6 +33,7 @@ export class ClassSaver {
   private pending: GivenAnswer[] = [];
   private seq = 0;
   private resume: Resume | undefined;
+  private moved = false; // where the class stands has changed since the last batch said
   private chain: Promise<unknown> = Promise.resolve();
   private readonly send: Send;
   private readonly sitting: Pick<SaveAnswersBody, "classKey" | "mode" | "timeZone">;
@@ -47,30 +53,39 @@ export class ClassSaver {
     this.wait = options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  // An answer given. resume: where the class now stands, so it can carry on elsewhere.
+  // An answer given. resume: where the class now stands, so it can carry on elsewhere. A batch goes once more than
+  // BATCH answers wait, and takes BATCH, so the answer just given is always still waiting for finish().
   record(answer: GivenAnswer, resume?: Resume): void {
     this.pending.push(answer);
-    if (resume) this.resume = resume;
+    if (resume) this.standAt(resume);
     if (this.pending.length > this.batch) this.queue(this.take(this.batch), false);
   }
 
-  // The class is over: everything waiting goes, marked finished. Resolves with the server's reply to that last batch
-  // (the streak, the timetable), or null when there was nothing to save.
+  // Where the class stands now, between answers (the recall points marked so far on the flashcard it's on): it goes
+  // with the next batch, or on its own if the class is left first.
+  standAt(resume: Resume): void {
+    this.resume = resume;
+    this.moved = true;
+  }
+
+  // The class is over, with the answer just given: everything waiting goes, marked finished. Resolves with the server's
+  // reply to that last batch (the streak, the timetable), or null when there was nothing to save.
   finish(): Promise<SavedAnswers | null> {
+    this.moved = false; // where a finished class stands is no longer kept
     if (!this.pending.length) return this.chain.then(() => null);
     return this.queue(this.take(this.pending.length), true);
   }
 
-  // The page is being hidden: send what's waiting now, all but the held-back answer, without waiting in line.
+  // The page is being hidden: what's waiting goes now, and where the class stands, without waiting in line.
   flushNow(): void {
-    if (this.pending.length > 1) this.sendLoose(this.take(this.pending.length - 1));
+    if (this.pending.length || this.moved) this.sendLoose(this.take(this.pending.length));
   }
 
-  // You've left the class halfway, for another page in the app: everything waiting goes now, the held-back answer too
-  // (no finished batch will follow), with keepalive in case the page goes next. Resolves once every batch sent so far
-  // has been answered (or given up on), so the page you're on can read your progress with them in it.
+  // You've left the class halfway, for another page in the app: what's waiting goes now, as when the page is hidden (no
+  // finished batch will follow). Resolves once every batch sent so far has been answered (or given up on), so the page
+  // you're on can read your progress with them in it.
   leave(): Promise<void> {
-    if (this.pending.length) this.sendLoose(this.take(this.pending.length));
+    this.flushNow();
     return Promise.all([this.chain, ...this.loose]).then(() => undefined);
   }
 
@@ -88,13 +103,14 @@ export class ClassSaver {
   }
 
   private queue(answers: GivenAnswer[], finished: boolean): Promise<SavedAnswers | null> {
-    const run = this.chain.then(() => this.deliver(answers, finished, false));
+    const run = this.chain.then(() => this.deliver(answers, finished, finished));
     this.chain = run.catch(() => {});
     return run;
   }
 
   private async deliver(answers: GivenAnswer[], finished: boolean, keepalive: boolean): Promise<SavedAnswers | null> {
     const body: SaveAnswersBody = { ...this.sitting, seq: ++this.seq, answers, finished, ...(this.resume ? { resume: this.resume } : {}) };
+    this.moved = false;
     for (let attempt = 0; ; attempt++) {
       try {
         const result = await this.send(body, keepalive);

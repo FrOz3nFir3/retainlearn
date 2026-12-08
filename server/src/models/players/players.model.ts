@@ -57,13 +57,14 @@ export function campusPlayer(player: PlayerDoc, today: Day): Campus["player"] {
 
 // Back after days without a class (the coach's welcome back): how many since your last finished class, and the streak
 // that ended meanwhile (0 when a freeze kept it, or there was none). null when your last class was today or yesterday,
-// or you've never finished one.
+// or you've never finished one. The player cards that started fading meanwhile: the campus fills them in (faded, from
+// the progress it reads to plan the day: services/campus.ts, planToday).
 function awayOf(player: Pick<PlayerDoc, "streak">, today: Day): Campus["player"]["away"] {
   const last = player.streak?.lastDay;
   if (!last) return null;
   const days = daysBetween(last, today);
   if (days < 2) return null;
-  return { days, endedStreak: currentStreak(streakOf(player), today) === 0 ? (player.streak?.count ?? 0) : 0 };
+  return { days, endedStreak: currentStreak(streakOf(player), today) === 0 ? (player.streak?.count ?? 0) : 0, faded: 0 };
 }
 
 // The first plot not taken: each subject is a building in its own place on the campus.

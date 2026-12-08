@@ -344,7 +344,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
             <input type="checkbox" className="mt-0.5 accent-brand" checked={draft.exam} onChange={(e) => update({ exam: e.target.checked })} />
             <span>
               <span className="font-semibold">End with a final exam</span>
-              <span className="block text-xs text-ink/55">A match against Professor Quill on this path's questions, once the stadium opens. Until then, and without it, finishing every step earns the skill.</span>
+              <span className="block text-xs text-ink/55">A match against Professor Quill on this path's questions. Without it, finishing every step earns the skill.</span>
             </span>
           </label>
         </section>

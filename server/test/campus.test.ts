@@ -151,9 +151,35 @@ test("what the coach has told you is kept: the line heard today, a day of Later,
 test("back after days away: how many, and the streak that ended meanwhile", async () => {
   const days = (n: number) => dayKey(new Date(Date.now() - n * 864e5), IST);
   await Player.updateOne({ _id: ids.author }, { $set: { "streak.count": 6, "streak.lastDay": days(4), "streak.freezes": 0 } });
-  assert.deepEqual((await campus(ada)).player.away, { days: 4, endedStreak: 6 });
+  assert.deepEqual((await campus(ada)).player.away, { days: 4, endedStreak: 6, faded: 0 });
   await Player.updateOne({ _id: ids.author }, { $set: { "streak.lastDay": days(1) } });
   assert.equal((await campus(ada)).player.away, null, "yesterday isn't away");
+});
+
+test("back after days away: the player cards that started fading meanwhile, counted as the day is planned and kept", async () => {
+  await Users.create({ username: "away_learner", email: "away@example.test", name: "Away Learner", password: PASSWORD });
+  const away = await t.signIn("away_learner");
+  const userId = (await Users.findOne({ username: "away_learner" }).lean<{ _id: unknown }>())?._id;
+  const ago = (n: number) => new Date(Date.now() - n * 864e5);
+  const card = (level: number, refreshed: number) => ({ level, refreshedAt: ago(refreshed), right: 1 });
+  // The last class was 5 days ago. Since then a level 2 card (fresh for 3 days) remembered 6 days ago, and a level 1
+  // card remembered that day, started fading; a level 1 card remembered 10 days ago was fading already; a level 5 card
+  // is still fresh; and a question never got right isn't a player card.
+  await Progress.create({
+    userId,
+    setId: ids.bio,
+    setInfo: { category: "Biology", topic: "Cells", subtopic: "Basics", flashcards: 1, questions: 5 },
+    flashcards: { [String(ids.cellCard)]: { seenAt: ago(5), missedOn: null } },
+    questions: { a: card(2, 6), b: card(1, 5), c: card(1, 10), d: card(5, 6), e: { level: 0, wrong: 1 } },
+    lastAt: ago(5),
+  });
+  await Player.create({ _id: userId, settings: { timeZone: IST }, subjects: [{ category: "Biology", plot: 0, started: 1, lastAt: ago(5) }], streak: { count: 3, lastDay: dayKey(ago(5), IST) } });
+
+  const first = await campus(away);
+  assert.deepEqual(first.player.away, { days: 5, endedStreak: 3, faded: 2 });
+  assert.deepEqual(first.fading, [{ category: "Biology", topic: "Cells", count: 3 }], "all three fading now, in their topic");
+  assert.ok(first.timetable.length, "the day is planned, so it's kept");
+  assert.deepEqual((await campus(away)).player.away, { days: 5, endedStreak: 3, faded: 2 }, "the next load reads it from the day");
 });
 
 test("a class left halfway today comes with its set's subtopic and how far it got", async () => {

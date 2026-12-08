@@ -79,6 +79,7 @@ export function ReviewersTab({ setId, reviewers }: Props) {
         </h2>
         <SearchInput label="Find someone to add" value={search} onChange={setSearch} placeholder="Name, username or email" className="mt-2" />
         <div aria-live="polite" className="mt-2">
+          {term.length === 1 && <p className="text-sm text-ink/55">Type at least 2 letters.</p>}
           {term.length >= 2 && found.isSuccess && !people.length && <p className="text-sm text-ink/55">No one else matches "{term}".</p>}
           {found.isError && <p className="text-sm text-rose-ink">{problemOf(found.error, "The search didn't work. Try again.")}</p>}
         </div>

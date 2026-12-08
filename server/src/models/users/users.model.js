@@ -1,5 +1,5 @@
 import Users from "../users/users.mongo.js";
-import Card from "../cards/cards.mongo.js";
+import StudySet from "../studySets/studySets.mongo.ts";
 import crypto from "crypto";
 import { escapeRegex, normalizeEmail } from "../../utils/textNormalization.js";
 
@@ -24,7 +24,7 @@ export async function getPublicUserByUsername(username, excludeId = true) {
 export async function getPublicProfile(username) {
   const user = await Users.findOne({ username }).select("name username").lean();
   if (!user) return null;
-  const subjects = await Card.distinct("category", { author: user._id });
+  const subjects = await StudySet.distinct("category", { author: user._id });
   return { name: user.name, username: user.username, subjects: subjects.filter((s) => typeof s === "string" && s).sort((a, b) => a.localeCompare(b)) };
 }
 

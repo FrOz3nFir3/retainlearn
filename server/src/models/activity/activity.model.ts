@@ -8,7 +8,9 @@ import type { Campus, ClassMode, Day } from "@retainlearn/core";
 
 export type PlannedPeriod = Campus["timetable"][number];
 export type Fading = Campus["fading"];
-export type StoredDay = { timetable: PlannedPeriod[]; fading: Fading; xp: number; answers: number; doneAt: Date | null };
+// faded: back after days away, the player cards that started fading meanwhile (the coach's welcome back).
+export type PlannedDay = { timetable: PlannedPeriod[]; fading: Fading; faded: number };
+export type StoredDay = PlannedDay & { xp: number; answers: number; doneAt: Date | null };
 
 const oid = (id: string) => new Types.ObjectId(id);
 const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
@@ -25,7 +27,8 @@ const fromDoc = (doc: ActivityDoc | null): StoredDay => ({
     done: done ?? false,
     set: set ?? null,
   })) as PlannedPeriod[],
-  fading: (doc?.fading ?? []).map(({ category, count }) => ({ category: category ?? "", count: count ?? 0 })),
+  fading: (doc?.fading ?? []).map(({ category, topic, count }) => ({ category: category ?? "", topic: topic ?? "", count: count ?? 0 })),
+  faded: doc?.faded ?? 0,
   xp: doc?.xp ?? 0,
   answers: doc?.answers ?? 0,
   doneAt: doc?.doneAt ?? null,
@@ -34,16 +37,16 @@ const fromDoc = (doc: ActivityDoc | null): StoredDay => ({
 // Today's activity. At the day's first load the timetable and fading player cards are drawn up by plan() and kept. A plan
 // with no classes isn't kept: a new player's first class can put something on today's timetable at the next load.
 // Planning again is cheap then, since there's next to nothing to read.
-export async function activityOf(userId: string, day: Day, plan: () => Promise<{ timetable: PlannedPeriod[]; fading: Fading }>): Promise<StoredDay> {
+export async function activityOf(userId: string, day: Day, plan: () => Promise<PlannedDay>): Promise<StoredDay> {
   const filter = { userId: oid(userId), day };
   const found = await Activity.findOne(filter).lean<ActivityDoc>();
   if (found?.timetable?.length) return fromDoc(found);
-  const { timetable, fading } = await plan();
-  if (!timetable.length) return { ...fromDoc(found), fading };
+  const { timetable, fading, faded } = await plan();
+  if (!timetable.length) return { ...fromDoc(found), fading, faded };
   try {
     const saved = await Activity.findOneAndUpdate(
       filter,
-      { $set: { timetable: timetable.map((p) => (p.kind === "class" ? { ...p, setId: oid(p.setId) } : p)), fading } },
+      { $set: { timetable: timetable.map((p) => (p.kind === "class" ? { ...p, setId: oid(p.setId) } : p)), fading, faded } },
       { upsert: true, new: true },
     ).lean<ActivityDoc>();
     return fromDoc(saved);

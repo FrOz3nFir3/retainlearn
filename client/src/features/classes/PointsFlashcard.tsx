@@ -1,19 +1,18 @@
 // A flashcard reviewed point by point: each recall point's prompt is shown, you recall it, reveal it, and mark whether
 // you knew it (Space to reveal, 1 knew it, 2 didn't, Enter for the next flashcard). The point you're on scrolls into view;
 // a point you knew glows, one you didn't shakes. At the end, how much of the flashcard you recalled, on a ring, and the
-// full answer to read.
+// full answer to read. The marks are the review's (ReviewRun saves each one, and the flashcard with the last), so a
+// flashcard carried on opens with the points marked before you left.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cx } from "#utils/cx.ts";
 import { Button } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { ClassShell } from "./ClassShell.tsx";
+import { ClassShell, Kbd } from "./ClassShell.tsx";
 import { Note } from "./Note.tsx";
 import type { ReviewFlashcard } from "./reviewPlan.ts";
 import { Ring } from "./Ring.tsx";
-
-export type FlashcardResult = { id: string; knew: boolean; points: { key: string; knew: boolean }[]; known: number; weight: number; missed: string[] };
 
 type Props = {
   shell: { set: { _id: string; category: string; subtopic: string }; mode: "review" | "reviewMissed"; progressText: string; track: ReactNode };
@@ -21,13 +20,13 @@ type Props = {
   last: boolean;
   marks: Record<string, boolean>;
   onMark: (key: string, knew: boolean) => void;
-  onDone: (result: FlashcardResult) => void;
+  onNext: () => void; // every point marked: on to the next flashcard, or the class's end
   notice?: ReactNode;
 };
 
 const toneOf = (share: number) => (share >= 0.8 ? "text-mint" : share >= 0.5 ? "text-bell" : "text-danger");
 
-export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onDone, notice }: Props) {
+export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext, notice }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [justMarked, setJustMarked] = useState<string | null>(null);
   const active = flashcard.points.findIndex((p) => marks[p.key] === undefined);
@@ -42,17 +41,6 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onDone,
     onMark(point.key, knew);
     setRevealed(false);
   };
-  const complete = () =>
-    onDone({
-      id: flashcard._id,
-      knew: share >= 0.8,
-      points: flashcard.points.map((p) => ({ key: p.key, knew: marks[p.key] === true })),
-      known,
-      weight: flashcard.points.length,
-      // Named with its part when it has one ("Hoisting › var"), as the prototype said them; a part's own text is
-      // named by the part's title, once.
-      missed: flashcard.points.filter((p) => !marks[p.key]).map((p) => (p.section && p.kind !== "section" ? `${p.section.split(/\s[-–—]\s/)[0]} › ${p.label}` : p.label)),
-    });
 
   // The bar's buttons change with each step, each with its own key, so a button never turns into another under the
   // focus (Reveal into Didn't know, which the next Space would press). One pressed with its focus showing (from the
@@ -83,7 +71,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onDone,
         if (!finished) act(() => setRevealed(true));
       } else if (e.key === "1") act(() => mark(true));
       else if (e.key === "2") act(() => mark(false));
-      else if (e.key === "Enter" && finished && !native) complete();
+      else if (e.key === "Enter" && finished && !native) onNext();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -99,20 +87,20 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onDone,
       {...shell}
       bar={
         finished ? (
-          <Button key="next" ref={takeFocus} data-bar tone="primary" onClick={complete}>
-            {last ? "Finish class" : "Next flashcard"}
+          <Button key="next" ref={takeFocus} data-bar tone="primary" onClick={onNext}>
+            {last ? "Finish class" : "Next flashcard"} <Kbd>Enter</Kbd>
           </Button>
         ) : !revealed ? (
           <Button key="reveal" ref={takeFocus} data-bar tone="primary" className="w-full sm:w-auto" onClick={() => act(() => setRevealed(true))}>
-            Reveal (Space)
+            Reveal <Kbd>Space</Kbd>
           </Button>
         ) : (
           <>
             <Button key="missed" ref={takeFocus} data-bar icon="x" className="flex-1 sm:flex-none" onClick={() => act(() => mark(false))}>
-              Didn't know (2)
+              Didn't know <Kbd>2</Kbd>
             </Button>
             <Button key="knew" data-bar tone="primary" icon="check" className="flex-1 bg-mint hover:bg-mint/90 sm:flex-none" onClick={() => act(() => mark(true))}>
-              Knew it (1)
+              Knew it <Kbd>1</Kbd>
             </Button>
           </>
         )

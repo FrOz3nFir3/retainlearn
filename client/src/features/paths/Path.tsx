@@ -6,8 +6,8 @@
 // exam's match in the stadium; one without, by claiming it once every step is done.
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { fadingCount, studySetStats, studySetStatus } from "@retainlearn/core";
-import type { PathSuggestion, PathView, StepProgress, When } from "@retainlearn/core";
+import { TEST_OUT } from "@retainlearn/core";
+import type { PathSuggestion, PathView, StepProgress } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
@@ -18,15 +18,17 @@ import { Empty } from "#components/ui/Empty.tsx";
 import { Field, inputClass } from "#components/ui/Field.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
+import { Loading } from "#components/ui/Skeleton.tsx";
 import { toast } from "#components/ui/Toast.tsx";
 import { browserTimeZone, useToday } from "#features/campus/campusApi.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { ReportDialog } from "#features/classroom/ReportDialog.tsx";
-import { useNextClass } from "#features/classroom/useNextClass.ts";
+import { UpNext, UpNextSkeleton } from "#features/classroom/UpNext.tsx";
+import type { UpNextView } from "#features/classroom/UpNext.tsx";
+import { useUpNext } from "#features/classroom/useNextClass.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { daysAgo } from "#features/editor/shared.ts";
 import { examHref } from "#features/stadium/addresses.ts";
-import { upNextHere } from "#features/subjects/subjectProgress.ts";
 import { cx } from "#utils/cx.ts";
 import { fullDate, plural } from "#utils/format.ts";
 import { STATE_CHIP, along, fixText, pathEditPath, pickedClass, stepCounts, stepName, testOutHref } from "./pathView.ts";
@@ -43,7 +45,7 @@ import {
   useUnfollowPathMutation,
   useWithdrawPathSuggestionMutation,
 } from "./pathsApi.ts";
-import { PATH_INTRO, PATH_WIDTH, PROGRESS_BLOCK, PathSkeleton, STEPS_LIST, STEP_NUMBER, STEP_ROW } from "./PathSkeleton.tsx";
+import { FOLLOWING_NOTE, FOLLOWING_ROW, PATH_INTRO, PATH_WIDTH, PROGRESS_BLOCK, PathSkeleton, STEPS_LIST, STEP_NUMBER, STEP_ROW } from "./PathSkeleton.tsx";
 
 const SECTION_HEADING = "mb-2 flex items-baseline gap-2 font-display text-lg font-semibold";
 
@@ -163,7 +165,7 @@ function PathPage({ view, signedIn, overWorld }: { view: PathView; signedIn: boo
 
         <ProgressBlock view={view} done={progress.done} total={progress.total} signedIn={signedIn} />
 
-        {signedIn && you?.following && progress.current && <UpNext view={view} entry={progress.current} index={progress.steps.indexOf(progress.current)} when={when} />}
+        {signedIn && you?.following && progress.current && <StepUpNext view={view} entry={progress.current} index={progress.steps.indexOf(progress.current)} />}
 
         {progress.total === 0 ? (
           <Empty icon="path" title="Nothing to study here yet" body={canEdit ? "Every step's content is gone. Edit the path to add new steps." : "Its study sets aren't available right now."} />
@@ -218,7 +220,7 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
       {signedIn && you && total > 0 && (
         <>
           {you.following ? (
-            <div className="mt-3 flex h-10 items-center gap-3">
+            <div className={FOLLOWING_ROW}>
               <Chip tone="brand">
                 <Icon name="check" className="size-3" /> Following
               </Chip>
@@ -231,7 +233,7 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
               {following.isLoading ? "Following…" : "Follow this path"}
             </Button>
           )}
-          {you.following && <p className="mt-2 text-xs text-pretty text-ink/55">Your daily timetable picks classes from your current step, and the trail on your campus leads to it.</p>}
+          {you.following && <p className="mt-2 text-xs text-pretty text-ink/55">{FOLLOWING_NOTE}</p>}
         </>
       )}
       {!signedIn && (
@@ -246,43 +248,25 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
   );
 }
 
-// Up next, for the path you follow: its current step's next class. A whole set's is the one its classroom would start;
-// a picked step is studied as one class of its own (pickedClass).
-function UpNext({ view, entry, index, when }: { view: PathView; entry: StepProgress; index: number; when: When }) {
-  const classes = useNextClass();
-  const picked = entry.step.flashcardIds != null;
-  const own = picked ? pickedClass(view._id, entry) : null;
-  const why = picked ? (own?.note ?? "") : wholeSetWhy(view, entry, when);
+// Up next, for the path you follow: its current step's next class, as the classroom's Up next button shows it (the
+// prototype's). A whole set's is the class its classroom would start, worked out from its content and your progress,
+// fetched as the page opens (its skeleton until then); a picked step is studied as one class of its own (pickedClass).
+function StepUpNext({ view, entry, index }: { view: PathView; entry: StepProgress; index: number }) {
+  const own = entry.step.flashcardIds != null ? pickedClass(view._id, entry) : null;
+  const whole = useUpNext(own ? null : entry.set._id);
+  const next: UpNextView | null = own ? { to: own.href, icon: own.icon, label: own.label, note: own.note } : whole.next;
+  const eyebrow = `Up next · Step ${index + 1}: ${stepName({ ...entry.step, set: entry.set })}`;
   return (
-    <section aria-label="Up next" className="flex flex-wrap items-center gap-3 rounded-2xl bg-brand/6 p-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
-        <Icon name={own?.icon ?? "flag"} className="size-5" />
-      </span>
-      <div className="min-w-0 flex-1 basis-48">
-        <p className="text-xs text-ink/50">{`Up next · Step ${index + 1}: ${stepName({ ...entry.step, set: entry.set })}`}</p>
-        <p className="font-semibold text-balance">{own?.label ?? entry.set.title}</p>
-        <p className="text-sm text-ink/55">{why}</p>
-      </div>
-      {own ? (
-        <Link to={own.href} state={{ returnTo: `/paths/${view._id}` }} className={buttonClass("primary")}>
-          Start
-        </Link>
+    <section aria-label="Up next">
+      {next ? (
+        <UpNext next={next} eyebrow={eyebrow} returnTo={`/paths/${view._id}`} />
       ) : (
-        <Button tone="primary" disabled={classes.opening !== null} onClick={() => void classes.open(entry.set._id)} onPointerEnter={() => classes.prefetch(entry.set._id)}>
-          {classes.opening === entry.set._id ? "Opening…" : "Start"}
-        </Button>
+        <Loading label={`Loading your next class in ${entry.set.title}`}>
+          <UpNextSkeleton eyebrow={eyebrow} />
+        </Loading>
       )}
     </section>
   );
-}
-
-// Why a whole set is next, as its subject's page says it ("2 missed", "Not started yet").
-function wholeSetWhy(view: PathView, entry: StepProgress, when: When): string {
-  const progress = view.you?.progress[entry.set._id];
-  const fading = fadingCount(entry.set, progress, when);
-  const stats = studySetStats(entry.set, progress, when);
-  const room = { set: { _id: entry.set._id, topic: "", subtopic: entry.set.title, flashcards: stats.flashcards, questions: stats.questions }, stats, status: studySetStatus(stats, fading), fading };
-  return upNextHere([room])?.why ?? "Carry on where you left off";
 }
 
 // A step: its number (a tick when done with nothing missed), its name, its state, what it holds and, signed in, how
@@ -335,7 +319,7 @@ function StepRow({ view, entry, n, signedIn, upNext }: { view: PathView; entry: 
               <Link
                 to={testOutHref(view._id, set._id, step.id)}
                 state={{ returnTo: `/paths/${view._id}` }}
-                title="Already know it? Up to 10 of its quiz questions; 80% right and the step counts as done"
+                title={`Already know it? Up to ${TEST_OUT.questions} of its quiz questions; ${Math.round(TEST_OUT.pass * 100)}% right and the step counts as done`}
                 className={buttonClass("quiet", "sm")}
               >
                 <Icon name="skip" className="size-4 shrink-0" />
