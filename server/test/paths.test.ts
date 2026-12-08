@@ -8,7 +8,7 @@ import mongoose from "mongoose";
 import type { Campus, NewPath, PathHistoryPage, PathPerson, PathSkill, PathSuggestion, PathView, PathsPage, TestOutResult } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids, PASSWORD } from "./fixtures.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import Users from "../src/models/users/users.mongo.js";
 import PathHistory from "#models/pathHistory/pathHistory.mongo.ts";
 
@@ -40,8 +40,8 @@ let omar: Record<string, string>;
 let jsQuestion: string;
 before(async () => {
   t = await startApi();
-  await Cards.collection.insertMany([setOf(big, "Closures and more"), setOf(hidden, "Not listed yet", { listed: false, listAt: new Date("2099-01-01") })]);
-  jsQuestion = String((await Cards.collection.findOne({ _id: ids.js }))?.questions[0]._id);
+  await StudySet.collection.insertMany([setOf(big, "Closures and more"), setOf(hidden, "Not listed yet", { listed: false, listAt: new Date("2099-01-01") })]);
+  jsQuestion = String((await StudySet.collection.findOne({ _id: ids.js }))?.questions[0]._id);
   await Users.create([
     { name: "Nina New", username: "nina_new", email: "nina@example.test", password: PASSWORD },
     { name: "Omar Other", username: "omar_other", email: "omar@example.test", password: PASSWORD },

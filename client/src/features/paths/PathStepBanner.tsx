@@ -1,7 +1,8 @@
 // A classroom's place in the path you follow (the prototype's step banner): "Step n of N in {path}", where it stands
 // (mastered, your current step, open, or later in the path), and "Skip with a test" while it isn't done (it has
-// questions); once it's done, the way to your current step instead.
+// questions; the test's rules on hover); once it's done, the way to your current step instead.
 import { Link } from "react-router-dom";
+import { TEST_OUT } from "@retainlearn/core";
 import type { PathView, When } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
@@ -34,7 +35,12 @@ export function PathStepBanner({ path, setId, when }: { path: PathView; setId: s
         <p className="text-xs text-ink/60">{`${entry.testedOut ? "Test passed" : SAID[entry.state]}${canTest ? ". Already know it? Skip it with a test" : ""}`}</p>
       </div>
       {canTest ? (
-        <Link to={testOutHref(path._id, setId, entry.step.id)} state={{ returnTo: setPath(setId) }} className={buttonClass("quiet", "sm")}>
+        <Link
+          to={testOutHref(path._id, setId, entry.step.id)}
+          state={{ returnTo: setPath(setId) }}
+          title={`Up to ${TEST_OUT.questions} of its quiz questions; ${Math.round(TEST_OUT.pass * 100)}% right and the step counts as done`}
+          className={buttonClass("quiet", "sm")}
+        >
           <Icon name="skip" className="size-4 shrink-0" />
           Skip with a test
         </Link>

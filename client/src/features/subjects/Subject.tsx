@@ -1,10 +1,11 @@
 // A subject's page (/subjects/:name, the prototype's BuildingHud as a list): its study sets, how you stand in it,
-// which set is up next there, and a new study set. A signed-in player can put the subject on their campus (beside the
+// what's up next there, and a new study set. A signed-in player can put the subject on their campus (beside the
 // title, or under it on a phone, where beside it would squeeze the counts onto two lines), or take it off while they
-// haven't started it. Your progress comes from your report card and your campus, which the app keeps
-// already, so the page itself asks only for the subject's sets. The search, the order and the page are in the address.
+// haven't started it, which takes them home. Your progress comes from your report card and your campus, which the app
+// keeps already, so the page asks for the subject's sets, and for one set's content and your progress in it: Up next
+// here's, to show its next class as its classroom does. The search, the order and the page are in the address.
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { CampusSubject, ReportCard, Subject as SubjectData } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
@@ -19,12 +20,17 @@ import { Page } from "#components/ui/Page.tsx";
 import { Pager, usePageHeading } from "#components/ui/Pager.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
+import { Loading } from "#components/ui/Skeleton.tsx";
+import { toast } from "#components/ui/Toast.tsx";
 import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
 import { ROOMS_PER_FLOOR, classFloors } from "#features/campus/scene/layout.ts";
 import { SET_STATUS_TONE, subjectPath } from "#features/campus/subjects.ts";
 import { plays3d, useBroken, useWorld } from "#features/campus/view.ts";
 import { setPath } from "#features/classes/modes.ts";
-import { useNextClass } from "#features/classroom/useNextClass.ts";
+import { UpNext, UpNextSkeleton } from "#features/classroom/UpNext.tsx";
+import type { UpNextView } from "#features/classroom/UpNext.tsx";
+import { useNextClass, useUpNext } from "#features/classroom/useNextClass.ts";
+import { trainingHref } from "#features/stadium/addresses.ts";
 import { cx } from "#utils/cx.ts";
 import { pct, plural } from "#utils/format.ts";
 import { useReportCard } from "#features/report-card/reportCardApi.ts";
@@ -126,17 +132,20 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   const badges = useMemo(() => stepBadges(followed), [followed]);
   const step = followed?.current ?? null;
   const stepRoom = step ? rooms.find((r) => r.set._id === step.set._id) : undefined;
-  // Up next: your path's current step when it's here (a picked step's own class), else this subject's most pressing.
-  const next = signedIn ? (stepRoom && step && followed ? { room: stepRoom, why: `Your path, step ${followed.steps.indexOf(step) + 1}` } : upNextHere(rooms)) : null;
+  // Up next here: your path's current step when it's here, else this subject's most pressing set. What it starts, as
+  // the classroom's Up next button (the prototype's lobby): a picked step's own class, Training for a set whose player
+  // cards are fading, else the class its classroom would start, worked out from its content and your progress, fetched
+  // as the page opens (useUpNext: its skeleton until then).
+  const nextRoom = signedIn ? (stepRoom ?? upNextHere(rooms)) : null;
   const stepClass = path && step && stepRoom && step.step.flashcardIds != null ? pickedClass(path._id, step) : null;
-  const attention = signedIn ? alsoNeedsAttention(rooms, next?.room ?? null) : [];
+  const own: UpNextView | null = !nextRoom ? null : stepClass ? { to: stepClass.href, icon: stepClass.icon, label: stepClass.label, note: stepClass.note } : nextRoom.status.key === "fading" ? trainingFor(subject.name, nextRoom) : null;
+  const upNext = useUpNext(nextRoom && !own ? nextRoom.set._id : null);
+  const upNextButton = own ?? upNext.next;
+  const attention = signedIn ? alsoNeedsAttention(rooms, nextRoom) : [];
   const classes = useNextClass();
-  const nextId = next?.room.set._id;
-  // Up next here's set, fetched as the page opens, so its Start opens the class at once.
-  useEffect(() => {
-    if (nextId) classes.prefetch(nextId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per set, not per render
-  }, [nextId]);
+  const here = useLocation();
+  const returnTo = `${here.pathname}${here.search}`; // where a class started here comes back to
+  const navigate = useNavigate();
   const found = useMemo(() => (followed && order === "building" ? inPathOrder(rooms, followed) : ordered(rooms, order)).filter((r) => matchesSearch(r.set, search)), [rooms, followed, order, search]);
   const { items: shown, page, pages, newRoom } = roomsPage(found, { page: Number(params.get("page")) || null, search });
   const heading = usePageHeading(page);
@@ -182,8 +191,17 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   };
   const addToCampus = () =>
     void run(() => addSubject({ name: subject.name, tz: browserTimeZone() }).unwrap(), `${subject.name} is on your campus now.`, `${subject.name} wasn't added. Check your connection, then try again.`);
-  const takeOff = () =>
-    void run(() => removeSubject(subject.name).unwrap(), `${subject.name} is off your campus. Add it again any time.`, `${subject.name} wasn't taken off. Check your connection, then try again.`);
+  // Taken off, the subject has no building on your campus any more: you're taken home, and a toast says so.
+  const takeOff = async () => {
+    setNotice(null);
+    try {
+      await removeSubject(subject.name).unwrap();
+      toast(`${subject.name} is off your campus. Add it again any time.`);
+      navigate("/");
+    } catch (error) {
+      setNotice({ tone: "failed", text: problemOf(error, `${subject.name} wasn't taken off. Check your connection, then try again.`) });
+    }
+  };
 
   const counts = `${plural(subject.sets.length, "study set")}, ${plural(stats.flashcards, "flashcard")}, ${plural(stats.questions, "question")}`;
   return (
@@ -230,48 +248,22 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
           </section>
         )}
 
-        {next ? (
-          <section aria-label="Up next here" className={cx("flex flex-wrap items-center gap-3", overWorld ? "rounded-2xl bg-brand/6 p-3" : "panel bg-surface p-4")}>
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
-              <Icon name={statusIcon(next.room)} className="size-5" />
-            </span>
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="text-xs text-ink/50">Up next here</p>
-              <p className="font-semibold text-balance">{next.room.set.subtopic}</p>
-              <p className="text-sm text-ink/55">{next.why}</p>
-            </div>
-            {/* The class its classroom would start, in one tap (its set fetched as the page opens). */}
-            {stepClass && next.room === stepRoom ? (
-              <Link to={stepClass.href} title={stepClass.note} aria-label={`${stepClass.label}: ${next.room.set.subtopic}`} className={buttonClass("primary")}>
-                Start
-              </Link>
+        {nextRoom ? (
+          <section aria-label="Up next here" className="space-y-3">
+            {upNextButton ? (
+              <UpNext next={upNextButton} eyebrow={`Up next here · ${nextRoom.set.subtopic}`} returnTo={returnTo} />
             ) : (
-              <Button tone="primary" disabled={classes.opening !== null} aria-label={`Start the next class in ${next.room.set.subtopic}`} onClick={() => void classes.open(next.room.set._id)}>
-                {classes.opening === next.room.set._id ? "Opening…" : "Start"}
-              </Button>
+              <Loading label={`Loading your next class in ${nextRoom.set.subtopic}`}>
+                <UpNextSkeleton eyebrow={`Up next here · ${nextRoom.set.subtopic}`} />
+              </Loading>
             )}
             {attention.length > 0 && (
-              <div className="hidden w-full border-t border-ink/6 pt-3 sm:block">
+              <div className={cx("hidden sm:block", !overWorld && "panel bg-surface p-3")}>
                 <h3 className="mb-1 text-[11px] font-semibold text-ink/50">Also needs attention</h3>
                 <ul>
                   {attention.map((r) => (
                     <li key={r.set._id}>
-                      <button
-                        type="button"
-                        aria-label={`Start the next class in ${r.set.subtopic}: ${r.status.label}`}
-                        disabled={classes.opening !== null}
-                        onClick={() => void classes.open(r.set._id)}
-                        onPointerEnter={() => classes.prefetch(r.set._id)}
-                        onFocus={() => classes.prefetch(r.set._id)}
-                        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default"
-                      >
-                        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand">
-                          <Icon name={statusIcon(r)} className="size-4" />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.set.subtopic}</span>
-                        <span className="shrink-0 text-xs text-ink/55">{classes.opening === r.set._id ? "Opening…" : r.status.label}</span>
-                        <Icon name="chevronRight" className="size-4 shrink-0 text-ink/30" />
-                      </button>
+                      <AttentionRow room={r} subject={subject.name} classes={classes} />
                     </li>
                   ))}
                 </ul>
@@ -398,7 +390,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
               <ul className={SETS_GRID}>
                 {shown.map((room) => (
                   <li key={room.set._id}>
-                    <RoomCard room={room} signedIn={signedIn} classes={classes} badge={badges.get(room.set._id)} />
+                    <RoomCard room={room} subject={subject.name} signedIn={signedIn} classes={classes} badge={badges.get(room.set._id)} />
                   </li>
                 ))}
               </ul>
@@ -410,7 +402,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
 
         {onCampus && onCampus.started === 0 && (
           <div className="flex justify-center border-t border-ink/7 pt-5">
-            <Button size="sm" disabled={removing.isLoading} onClick={takeOff}>
+            <Button size="sm" disabled={removing.isLoading} onClick={() => void takeOff()}>
               Take it off my campus
             </Button>
           </div>
@@ -424,11 +416,60 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
 // What a set's status looks like as an icon: missed, fading, or a class to do.
 const statusIcon = (room: Room): IconName => (room.status.key === "missed" ? "focus" : room.status.key === "fading" ? "clock" : room.status.key === "mastered" ? "check" : "review");
 
+// Training for a set whose player cards are fading (the prototype's trainingFor): in the stadium, those cards back to
+// full strength. What a fading set offers here, in place of its next class.
+const trainingFor = (subject: string, room: Room): UpNextView => ({
+  to: trainingHref({ subject, topic: room.set.topic, set: room.set._id }),
+  icon: "clock",
+  label: "Training",
+  note: `${plural(room.fading, "fading card")}: train ${room.fading === 1 ? "it" : "them"} back to full strength`,
+});
+
+// A set in "Also needs attention", as a row that does what it says (the prototype's): Training for fading cards, else
+// its next class in one tap (fetched ahead on hover or focus).
+const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default";
+function AttentionRow({ room, subject, classes }: { room: Room; subject: string; classes: ReturnType<typeof useNextClass> }) {
+  const { set, status } = room;
+  const training = status.key === "fading";
+  const inside = (
+    <>
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand">
+        <Icon name={statusIcon(room)} className="size-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-semibold">{set.subtopic}</span>
+        <span className="block truncate text-[11px] text-ink/55">{training ? "Training" : classes.opening === set._id ? "Opening…" : "Next class"}</span>
+      </span>
+      <Chip tone={SET_STATUS_TONE[status.key]} className="shrink-0">
+        {status.label}
+      </Chip>
+      <Icon name="chevronRight" className="size-4 shrink-0 text-ink/30" />
+    </>
+  );
+  return training ? (
+    <Link to={trainingFor(subject, room).to} aria-label={`Training for ${set.subtopic}: ${status.label}`} className={ROW}>
+      {inside}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      aria-label={`Next class in ${set.subtopic}: ${status.label}`}
+      disabled={classes.opening !== null}
+      onClick={() => void classes.open(set._id)}
+      onPointerEnter={() => classes.prefetch(set._id)}
+      onFocus={() => classes.prefetch(set._id)}
+      className={ROW}
+    >
+      {inside}
+    </button>
+  );
+}
+
 // A study set in the subject (guide: card): its subtopic links to its classroom, over the whole card. Signed in, its
-// one status, your mastery, and its next class one tap away (above the card's link). Signed out, a set with nothing
-// in it yet still says so.
-type RoomProps = { room: Room; signedIn: boolean; classes: ReturnType<typeof useNextClass>; badge: StepBadgeInfo | undefined };
-function RoomCard({ room, signedIn, classes, badge }: RoomProps) {
+// one status, your mastery, and what to do in it one tap away (above the card's link): Training for fading cards, else
+// its next class. Signed out, a set with nothing in it yet still says so.
+type RoomProps = { room: Room; subject: string; signedIn: boolean; classes: ReturnType<typeof useNextClass>; badge: StepBadgeInfo | undefined };
+function RoomCard({ room, subject, signedIn, classes, badge }: RoomProps) {
   const { set, stats, status } = room;
   return (
     <article className={cardClass}>
@@ -454,18 +495,25 @@ function RoomCard({ room, signedIn, classes, badge }: RoomProps) {
       )}
       {signedIn && !stats.empty && (
         <div className={cx("pt-3", !stats.started && "mt-auto")}>
-          <Button
-            size="sm"
-            icon={statusIcon(room)}
-            disabled={classes.opening !== null}
-            aria-label={`${stats.started ? "Next class" : "Start"} in ${set.subtopic}`}
-            onClick={() => void classes.open(set._id)}
-            onPointerEnter={() => classes.prefetch(set._id)}
-            onFocus={() => classes.prefetch(set._id)}
-            className="relative z-1 w-full justify-start!"
-          >
-            {classes.opening === set._id ? "Opening…" : stats.started ? "Next class" : "Start"}
-          </Button>
+          {status.key === "fading" ? (
+            <Link to={trainingFor(subject, room).to} aria-label={`Training for ${set.subtopic}: ${status.label}`} className={cx(buttonClass("quiet", "sm"), "relative z-1 w-full justify-start!")}>
+              <Icon name="clock" className="size-4 shrink-0" />
+              Training
+            </Link>
+          ) : (
+            <Button
+              size="sm"
+              icon={statusIcon(room)}
+              disabled={classes.opening !== null}
+              aria-label={`${stats.started ? "Next class" : "Start"} in ${set.subtopic}`}
+              onClick={() => void classes.open(set._id)}
+              onPointerEnter={() => classes.prefetch(set._id)}
+              onFocus={() => classes.prefetch(set._id)}
+              className="relative z-1 w-full justify-start!"
+            >
+              {classes.opening === set._id ? "Opening…" : stats.started ? "Next class" : "Start"}
+            </Button>
+          )}
         </div>
       )}
     </article>

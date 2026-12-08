@@ -90,7 +90,7 @@ const studyingSchema = new Schema(
   {
     cardId: {
       type: Schema.Types.ObjectId,
-      ref: "Card",
+      ref: "StudySet",
       required: true,
     },
     review: {

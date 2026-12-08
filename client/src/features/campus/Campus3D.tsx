@@ -2,10 +2,10 @@
 // (scene/World.tsx, its own chunk, loaded from here) fills the screen under the bars, and stays alive behind the pages
 // that open over it (D-20). On the campus itself, the prototype's HUD over it: the 3D / 2D switch and the map buttons top
 // right, today's timetable as a slim bar, and the coach, who walks over with news and whose talk comes up from the
-// bottom as on the 2D campus. A period's Start walks you to its building, then opens the class; back
-// from a finished class, its building sparkles. The clock tower says where the bell stands (a toast). While the world's
-// code and models load, its loading screen. If the world can't start or the GPU gives it up (onBroken), the 2D campus
-// takes over, offering 3D again.
+// bottom as on the 2D campus. A period's Start walks you to its building (the match's, to the stadium), then opens
+// it; back from a finished class, its building sparkles. The clock tower says where the bell stands (a toast). While
+// the world's code and models load, its loading screen. If the world can't start or the GPU gives it up (onBroken),
+// the 2D campus takes over, offering 3D again.
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -24,7 +24,7 @@ import { useReportCard } from "#features/report-card/reportCardApi.ts";
 import { matchesSearch, roomsPage, subjectProgress } from "#features/subjects/subjectProgress.ts";
 import { useGetSubjectQuery } from "#features/subjects/subjectsApi.ts";
 import { useToday } from "./campusApi.ts";
-import { subjectPath } from "./subjects.ts";
+import { ADD_SUBJECT_HREF, subjectPath } from "./subjects.ts";
 import { Timetable } from "./Timetable.tsx";
 import { SceneBoundary } from "./view.ts";
 import type { MapCommand, WorldView } from "./view.ts";
@@ -57,6 +57,11 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
     const timer = setTimeout(walk.then, 20_000);
     return () => clearTimeout(timer);
   }, [walk]);
+  // Off the campus (the stadium's page, where the match's walk ends, or a page opened on the way) the walk is over: back
+  // here, Start works again, and nothing opens later on its own.
+  useEffect(() => {
+    if (!onCampus) setWalk(null);
+  }, [onCampus]);
   // The coach's buttons that open a class walk you there too; their other pages open at once.
   const coachGo = (act: CoachAct) => {
     if (!act.category) return false;
@@ -150,7 +155,7 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
             walk={walk}
             celebrate={celebrate}
             onEnter={(b) => navigate(subjectPath(b.name))}
-            onAddSubject={() => navigate("/subjects")}
+            onAddSubject={() => navigate(ADD_SUBJECT_HREF)}
             onReportCard={() => navigate("/report-card")}
             onPaths={() => navigate("/paths")}
             onStadium={() => navigate("/stadium")}

@@ -2,10 +2,10 @@
 // a topic, the same for everyone, as a penalty shootout. Your striker waits behind the ball while you answer; a right
 // answer in time scores, a wrong one (or the clock running out) is saved, wide, over the bar or off the post. Each
 // penalty has its own clock, and a quicker goal scores more (60, and up to 40 for speed). The next comes by itself a few
-// seconds after (longer after a miss, to read the answer; Why? holds it). One try a day, begun when the first penalty
-// shows; leaving sends what you took (the rest are misses). Then the score, "Copy result" and today's table. A guest
-// takes them in the browser: scored here, not kept. On the 3D pitch where the stadium is played in 3D (the taker sized
-// by how hard the question is, the call once the ball's gone in or not), else on a flat one.
+// seconds after the call (longer after a miss, to read the answer; Why? holds it). One try a day, begun when the first
+// penalty shows; leaving sends what you took (the rest are misses). Then the score, "Copy result" and today's table. A
+// guest takes them in the browser: scored here, not kept. On the 3D pitch where the stadium is played in 3D (the taker
+// sized by how hard the question is, the call once the ball's gone in or not), else on a flat one.
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { answerSeconds, costOf, penaltiesShareLine, penaltyPoints } from "@retainlearn/core";
@@ -20,7 +20,7 @@ import { cx } from "#utils/cx.ts";
 import { ordinal } from "#utils/format.ts";
 import { penaltiesHref, stadiumHref } from "./addresses.ts";
 import { FrameMessage, MatchFrame } from "./MatchSkeleton.tsx";
-import { FlatPitch, PenaltiesIntro, PenaltiesLayout, PenaltiesSkeleton, Spots, TAKE_FIRST } from "./PenaltiesSkeleton.tsx";
+import { FlatPitch, NextButton, PenaltiesIntro, PenaltiesLayout, PenaltiesSkeleton, Spots, TAKE_FIRST } from "./PenaltiesSkeleton.tsx";
 import type { Call } from "./PenaltiesSkeleton.tsx";
 import { YOUR_COLOR } from "./Board.tsx";
 import { TurnPitch } from "./Pitch3d.tsx";
@@ -86,8 +86,11 @@ export default function Penalties() {
   const playing = started && !finished;
   const cutoff = (q: PenaltyQuestion) => answerSeconds(q.seconds, extraTime);
   const limit = current ? cutoff(current) * 1000 : 0;
-  // The penalty being taken, for the 3D pitch: from when its question showed, on its clock, and how it ended.
+  // The penalty being taken, for the 3D pitch: from when its question showed, on its clock, and how it ended. landed:
+  // the last one the pitch has shown the end of (counting from 1), so the call waits for the ball in 3D.
   const [stage, setStage] = useState<SceneStage | null>(null);
+  const [landed, setLanded] = useState(0);
+  const called = Boolean(mine) && landed > index;
   const show = (i: number, q: PenaltyQuestion) => {
     const at = performance.now();
     shownAt.current = at;
@@ -95,7 +98,7 @@ export default function Penalties() {
     setStage({ id: i + 1, by: "me", cost: costOf(contentOf(q)), level: 1, power: 1, start: at, end: at + cutoff(q) * 1000 });
   };
 
-  // A penalty taken, or its clock run out (picked null): a goal or a miss, then the next comes by itself.
+  // A penalty taken, or its clock run out (picked null): a goal or a miss, called once the pitch has shown it.
   const take = (picked: AnswerPick) => {
     if (!current || mine) return;
     const ms = Math.round(performance.now() - shownAt.current);
@@ -103,7 +106,14 @@ export default function Penalties() {
     const shot: Shot = { picked, ms, goal, call: callFor(goal) };
     setShots((s) => (s.length > index ? s : [...s, shot]));
     setStage((st) => (st && st.id === index + 1 && !st.resolvedAt ? { ...st, result: goal ? "goal" : "stop", call: shot.call, resolvedAt: performance.now() } : st));
-    setNext(goal ? NEXT_AFTER.goal : NEXT_AFTER.miss);
+  };
+  // A penalty's end shown on the pitch (the flat one at once; in 3D once the ball's gone in or not): the call, and
+  // the next comes by itself a few seconds later.
+  const land = (id: number) => {
+    const shot = shots[id - 1];
+    if (!shot) return;
+    setLanded(id);
+    setNext(shot.goal ? NEXT_AFTER.goal : NEXT_AFTER.miss);
   };
 
   // The penalties taken, sent: after the last, or as you leave (keepalive: as the page goes), the ones not taken counted
@@ -166,7 +176,7 @@ export default function Penalties() {
     const t = setInterval(tick, 250);
     return () => clearInterval(t);
   }, [playing, index, limit, mine]);
-  // Taken: the next penalty (or the result) a few seconds later, held while Why? is open.
+  // Called: the next penalty (or the result) a few seconds later, held while Why? is open.
   const goOnNow = useEffectEvent(goOn);
   useEffect(() => {
     if (next == null || why) return;
@@ -175,7 +185,7 @@ export default function Penalties() {
     return () => clearTimeout(t);
   }, [next, why]);
 
-  // Keys: 1 to 4 (or A to D) pick an answer; Enter, once it's taken, for the next (a focused button takes its own).
+  // Keys: 1 to 4 (or A to D) pick an answer; Enter, once it's called, for the next (a focused button takes its own).
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     const target = e.target as Element | null;
     if (why || e.metaKey || e.ctrlKey || e.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
@@ -183,7 +193,7 @@ export default function Penalties() {
       const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : LETTERS.indexOf(e.key.toUpperCase());
       const option = n >= 0 ? current?.options[n] : undefined;
       if (option) take(option.pick);
-    } else if (e.key === "Enter" && !target?.closest("button, a")) goOn();
+    } else if (e.key === "Enter" && called && !target?.closest("button, a")) goOn();
   });
   useEffect(() => {
     if (!playing) return;
@@ -271,7 +281,7 @@ export default function Penalties() {
           <span className="font-semibold text-white">
             Penalty {index + 1} of {questions.length}
           </span>
-          <span className="ml-auto">{mine ? CALLS[mine.call] : "Answer to take it"}</span>
+          <span className="ml-auto">{mine ? (called ? CALLS[mine.call] : "Shooting…") : "Answer to take it"}</span>
         </div>
         <div className="rounded-3xl bg-surface p-4 text-ink shadow-2xl">
           <RichText html={current.question} className="text-base font-medium" />
@@ -331,13 +341,14 @@ export default function Penalties() {
           </p>
         )}
         <div className="flex items-center gap-2.5">
-          <span role="status" className={cx("truncate rounded-full px-3 py-1 text-sm font-bold", mine.goal ? "bg-mint" : "bg-rose-500")}>
-            {mine.goal ? "Goal! Right answer" : `${CALLS[mine.call]} ${mine.picked === null ? "Out of time" : mine.picked === "answer" ? "Too late" : "Wrong answer"}`}
+          {/* Kept in the page from the shot on (out of sight until the call), so the call is read out as it comes. */}
+          <span role="status" className={called ? cx("truncate rounded-full px-3 py-1 text-sm font-bold", mine.goal ? "bg-mint" : "bg-rose-500") : "sr-only"}>
+            {called && (mine.goal ? "Goal! Right answer" : `${CALLS[mine.call]} ${mine.picked === null ? "Out of time" : mine.picked === "answer" ? "Too late" : "Wrong answer"}`)}
           </span>
           <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" onClick={() => setWhy(true)}>
             Why?
           </button>
-          <NextButton last={!questions[index + 1]} onNext={goOn} />
+          <NextButton onNext={called ? goOn : null}>{questions[index + 1] ? "Next penalty" : "See my result"}</NextButton>
         </div>
       </div>
     );
@@ -369,6 +380,7 @@ export default function Penalties() {
             team={{ me: YOUR_COLOR, bot: KEEPER.color }}
             keeper={KEEPER.name}
             winner={finished && finished.goals.filter(Boolean).length * 2 >= finished.goals.length ? "me" : null}
+            onLand={land}
           />
         }
         body={body}
@@ -385,7 +397,7 @@ export default function Penalties() {
           waits="The shootout waits while you read"
           back="Back to the penalties"
           onClose={() => setWhy(false)}
-          onContinue={goOn}
+          onContinue={called ? goOn : null}
         />
       )}
       {blocker.state === "blocked" && (
@@ -418,17 +430,6 @@ function TakeFirst({ disabled, onTake }: { disabled: boolean; onTake: () => void
         <Icon name="ball" className="size-4" /> Take the first penalty
       </button>
     </div>
-  );
-}
-
-// After each penalty: on to the next (or the result), focused so Enter or Space takes you there.
-function NextButton({ last, onNext }: { last: boolean; onNext: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <button ref={ref} type="button" className="ml-auto shrink-0 rounded-xl bg-surface px-4 py-2 text-sm font-semibold text-ink" onClick={onNext}>
-      {last ? "See my result" : "Next penalty"}
-    </button>
   );
 }
 

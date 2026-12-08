@@ -1,7 +1,7 @@
 // The pitch in 3D (scene/PitchScene.tsx, with three.js, loaded when it's first shown) for a match, the daily penalties
 // and training, where useStadium3d says so. If it doesn't start, or stops (the graphics card gives the canvas up),
 // onFail: the screen goes back to its flat pitch, for this visit to it.
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "#components/ui/Icon.tsx";
 import { SceneBoundary, useStadium3d } from "#features/campus/view.ts";
@@ -41,9 +41,10 @@ export function PitchSwitch({ in3d, onPick }: { in3d: boolean; onPick?: (in3d: b
 }
 
 // The pitch of a screen played a turn at a time, the daily penalties and training. In 3D: the player taking the turn
-// with a label over them (Penalty 2, Card 3), the big call (banner) once the ball has done what it does, and the LED
-// boards counting the turns that have ended (score, from each one's result so far: right or not). Flat (flat): the
-// call at once. stage: the turn being taken; null before the first and after the last (the whole bowl in view).
+// with a label over them (Penalty 2; in training, what the card plays as), the big call (banner) once the ball has done
+// what it does, and the LED boards counting the turns that have ended (score, from each one's result so far: right or
+// not). Flat (flat): the call at once. stage: the turn being taken; null before the first and after the last (the whole
+// bowl in view). onLand: a turn's ending has shown (its stage id; once each), so the screen calls it only then.
 type TurnPitchProps = {
   mode: "penalty" | "training";
   stage: SceneStage | null;
@@ -56,19 +57,29 @@ type TurnPitchProps = {
   keeper: string;
   winner: PitchProps["winner"];
   squad?: readonly SquadMember[];
+  onLand: (id: number) => void;
 };
-export function TurnPitch({ mode, stage, label, banner, flat, results, score, team, keeper, winner, squad = [] }: TurnPitchProps) {
+export function TurnPitch({ mode, stage, label, banner, flat, results, score, team, keeper, winner, squad = [], onLand }: TurnPitchProps) {
   const { in3d, can3d, pick } = useStadium3d();
   const [failed, setFailed] = useState(false);
   const unit = useRef<HTMLDivElement>(null);
+  const shown3d = in3d && !failed;
   const [landed, setLanded] = useState(0); // the last turn whose ending has shown (stage ids count from 1)
   const resolved = stage?.resolvedAt ? stage.id : 0;
-  useEffect(() => {
+  // An ending shows at once on the flat pitch; in 3D, when the scene shows it (onImpact), or LANDS_BY after the answer
+  // whatever happens. Told once a turn (landed only goes up), before the screen paints: the flat call is never late.
+  useLayoutEffect(() => {
     if (!resolved) return;
-    const t = setTimeout(() => setLanded((l) => Math.max(l, resolved)), LANDS_BY);
+    const land = () => setLanded((l) => Math.max(l, resolved));
+    if (!shown3d) return land();
+    const t = setTimeout(land, LANDS_BY);
     return () => clearTimeout(t);
-  }, [resolved]);
-  if (!in3d || failed) {
+  }, [resolved, shown3d]);
+  const tell = useEffectEvent(onLand);
+  useLayoutEffect(() => {
+    if (landed) tell(landed);
+  }, [landed]);
+  if (!shown3d) {
     return (
       <>
         {flat}

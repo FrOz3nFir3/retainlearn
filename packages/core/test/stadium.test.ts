@@ -60,6 +60,9 @@ test("plainText drops tags and the code block's header bar, and reads entities",
   const html = '<p>What&nbsp;is <b>this</b>?</p><pre><div class="code-block-header">JavaScript</div><code>a &lt; b</code></pre><p>&#39;x&#x27;</p>';
   assert.equal(plainText(html), "What is this ? a < b 'x'");
   assert.equal(plainText(null), "");
+  // As the editor writes it: the header's styling classes after its own.
+  const edited = '<div class="code-block-wrapper relative" data-language="javascript"><div class="code-block-header flex justify-between items-center px-3 py-2"><span class="language-label">JavaScript</span></div><pre><code>let a = 1;</code></pre></div>';
+  assert.equal(plainText(edited), "let a = 1;");
 });
 
 test("a question made to repeat its opening tags is still read in one pass", () => {

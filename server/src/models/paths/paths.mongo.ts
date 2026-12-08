@@ -16,7 +16,7 @@ import type { Lean } from "#models/lean.ts";
 const stepSchema = new Schema(
   {
     id: { type: String, required: true },
-    setId: { type: Schema.Types.ObjectId, ref: "Card", required: true },
+    setId: { type: Schema.Types.ObjectId, ref: "StudySet", required: true },
     flashcardIds: { type: [Schema.Types.ObjectId], default: undefined },
     title: { type: String, default: "" },
   },

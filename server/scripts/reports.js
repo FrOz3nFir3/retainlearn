@@ -10,7 +10,7 @@
 // - to keep it unlisted: leave it as it is.
 import { initMongoDB, mongoDisconnect } from "../src/services/mongo.js";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
-import Card from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import Users from "../src/models/users/users.mongo.js";
 
 await initMongoDB();
@@ -31,7 +31,7 @@ try {
 
   if (reported.length === 0) console.log("No reported sets.");
   for (const entry of reported) {
-    const card = await Card.findById(entry._id, { topic: 1, subtopic: 1, category: 1, listed: 1, listAt: 1 }).lean();
+    const card = await StudySet.findById(entry._id, { topic: 1, subtopic: 1, category: 1, listed: 1, listAt: 1 }).lean();
     const reporters = await Users.find({ _id: { $in: entry.reporters } }, { _id: 0, username: 1 }).lean();
     const title = card ? `${card.category} / ${card.topic} / ${card.subtopic}` : "(set deleted)";
     const listed = !card ? "" : card.listed === false ? (card.listAt ? `unlisted until ${card.listAt.toISOString().slice(0, 10)}` : "unlisted") : "listed";

@@ -12,7 +12,7 @@ import type { Lean } from "#models/lean.ts";
 // by and at: who, and when. Its index is made by migration 0003.
 const studySetHistorySchema = new Schema(
   {
-    setId: { type: Schema.Types.ObjectId, ref: "Card", required: true },
+    setId: { type: Schema.Types.ObjectId, ref: "StudySet", required: true },
     at: { type: Date, required: true },
     by: { type: Schema.Types.ObjectId, ref: "User" },
     kind: { type: String, enum: ["created", "updated", "deleted", "saved", "accepted", "undo"], required: true },

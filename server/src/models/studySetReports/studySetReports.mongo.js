@@ -10,7 +10,7 @@ export { REPORT_REASONS };
 
 const studySetReportSchema = new Schema(
   {
-    setId: { type: Schema.Types.ObjectId, ref: "Card", required: true },
+    setId: { type: Schema.Types.ObjectId, ref: "StudySet", required: true },
     by: { type: Schema.Types.ObjectId, ref: "User", required: true },
     reason: { type: String, enum: REPORT_REASONS, required: true },
     note: { type: String, maxlength: 500, default: "" },

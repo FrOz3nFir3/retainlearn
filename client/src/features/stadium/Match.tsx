@@ -7,7 +7,7 @@
 // as a loss; closing the tab sends what you'd done, so your answers still count.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { BOTS, BOT_LEVELS, MATCH, advance, affordable, answerCard, answerSeconds, botMove, botReply, botThinkMs, isDoubled, meetBots, nextCard, passTurn, plainText, playCard, startMatch, takeTimeOut } from "@retainlearn/core";
+import { BOTS, BOT_LEVELS, MATCH, advance, affordable, answerCard, answerSeconds, arenaKey, botMove, botReply, botThinkMs, isDoubled, isUnlocked, meetBots, nextCard, passTurn, plainText, playCard, startMatch, takeTimeOut } from "@retainlearn/core";
 import type { AnswerPick, MatchAction, MatchQuestion, MatchResult, MatchStart, MatchState, Side } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
@@ -28,13 +28,19 @@ import { CardDialog, clip } from "./PlayerCard.tsx";
 import { COST_COLOR, LETTERS, shuffledAnswers } from "./stadiumView.ts";
 import type { Shown } from "./stadiumView.ts";
 import { cardView } from "./MatchPanels.tsx";
-import { useFinishMatchMutation, useKickOffMatchMutation, useStartMatchMutation } from "./stadiumApi.ts";
+import { useFinishMatchMutation, useGetStadiumQuery, useKickOffMatchMutation, useStartMatchMutation } from "./stadiumApi.ts";
 import { WhyDialog } from "./WhyDialog.tsx";
 import { FrameMessage, KICK_OFF, MatchFrame, MatchIntro, MatchSkeleton, StadiumHeader, StadiumPanel, TurnLabel, WIDE, matchAsked } from "./MatchSkeleton.tsx";
 
 const wait = (min: number, max: number) => min + Math.random() * (max - min);
 
+// A new address (the next bot, after a win) deals a new match.
 export default function Match() {
+  const [params] = useSearchParams();
+  return <MatchScreen key={params.toString()} />;
+}
+
+function MatchScreen() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -276,7 +282,7 @@ export default function Match() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myTurn, s?.me.hand.length]);
 
-  // The final whistle: sent to be replayed and checked; then the bot says GG.
+  // The final whistle: sent to be replayed and checked; then a final exam won earns its skill, and the bot says GG.
   const sent = useRef(false);
   useEffect(() => {
     if (!over || !match || sent.current) return;
@@ -285,11 +291,16 @@ export default function Match() {
       .unwrap()
       .then((r) => {
         setResult(r);
+        if (r.skill) toast(`Skill earned: ${r.skill.title}`, "bell");
         if (r.outcome !== "draw") botSays(r.outcome === "loss" ? "wins" : "loses", 1200);
       })
       .catch((e: unknown) => setFinishError(problemOf(e, "The result couldn't be saved. Check your connection.")));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at the final whistle
   }, [over]);
+  // A relaxed win opens no bot, so the next one is offered only if it was open already: the ladder here, asked for once
+  // the result's in (the stadium page shares it, on the way back).
+  const relaxedWin = relaxed && !exam && s?.winner === "me" && result !== null;
+  const ladder = useGetStadiumQuery({ tz, subject: place.subject, topic: place.topic }, { skip: !relaxedWin });
 
   // Leaving after kick-off: asked first (a loss), then what you'd done is sent, so your answers count. Closing the tab
   // sends it too, as it goes (a request kept alive past the page).
@@ -423,6 +434,7 @@ export default function Match() {
     const won = s.winner === "me";
     const nextLevel = BOT_LEVELS[BOT_LEVELS.indexOf(bot.level) + 1];
     const nextBot = nextLevel ? meetBots(seed)[nextLevel] : null;
+    const beaten = ladder.data?.arenas.find((a) => a.key === arenaKey(place.subject, place.topic))?.beaten ?? [];
     view = {
       key: "over",
       body: <Result log={log} winner={s.winner} goldenGoal={s.goldenGoal} points={{ me: s.me.points, bot: s.bot.points }} bot={bot} result={result} error={finishError} exam={match.exam} />,
@@ -431,12 +443,19 @@ export default function Match() {
           <Link to={backTo} className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20">
             {exam ? "Back to the path" : "Back to the stadium"}
           </Link>
-          <button type="button" className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20" onClick={rematch}>
+          {/* A new deal waits for this match's result too: dealing sooner would leave this one before it counts. */}
+          <button
+            type="button"
+            disabled={!result && !finishError}
+            className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:cursor-wait disabled:opacity-60"
+            onClick={rematch}
+          >
             Rematch
           </button>
-          {won && nextBot && nextLevel && !exam && !relaxed && (
+          {/* The next bot once the result's in, for the same reason: the one this win opened, or one already open. */}
+          {won && result && nextBot && nextLevel && !exam && (!relaxed || isUnlocked(nextLevel, beaten)) && (
             <Link to={matchHref(place, { level: nextLevel, seed })} replace className="rounded-xl bg-bell px-3 py-2 text-sm font-semibold text-night hover:bg-amber-400">
-              {result?.unlocked ? `${BOTS[nextLevel].name} bot unlocked: play ${nextBot.name}` : `Play ${nextBot.name} (${BOTS[nextLevel].name})`}
+              {result.unlocked ? `${BOTS[nextLevel].name} bot unlocked: play ${nextBot.name}` : `Play ${nextBot.name} (${BOTS[nextLevel].name})`}
             </Link>
           )}
         </div>
@@ -570,8 +589,9 @@ export default function Match() {
                   {hint}
                   {pickLeft != null && myTurn && <strong className={cx("ml-1.5 tabular-nums", pickLeft <= 10 ? "text-bell" : "text-white/80")}>{pickLeft <= 10 ? `, sent for you in ${pickLeft}s` : `, ${pickLeft}s`}</strong>}
                 </span>
+                {/* The card you'll draw next: more of its question on hover (title), as it's cut short here. */}
                 {upNext && (
-                  <span className="flex min-w-0 shrink items-center gap-1.5">
+                  <span className="flex min-w-0 shrink items-center gap-1.5" title={`Next card: ${clip(plainText(upNext.question), 120)}`}>
                     <span className="text-white/45">Next</span>
                     <span className="grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white" style={{ background: COST_COLOR[upNext.cost] }}>
                       {upNext.cost}

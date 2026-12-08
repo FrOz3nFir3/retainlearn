@@ -15,9 +15,12 @@ export const LEGAL: Record<LegalKind, { title: string; eyebrow: string; descript
   terms: { title: "Terms of Service", eyebrow: "Legal · Terms", description: "Terms of Service for RetainLearn. The rules for using the service." },
 };
 
-// The text's look: headings, paragraphs and lists, links in the brand colour, in both themes.
+// The text's look: headings, paragraphs and lists, links in the brand colour, in both themes. A clause that has to
+// stand out (legal-callout: the Terms' disclaimer of warranties and limitation of liability) is boxed, in capitals (the
+// words stay as written; the capitals are only their look). A heading takes the focus from the contents (Legal.tsx)
+// without a ring: it's where reading carries on, not a control.
 export const LEGAL_TEXT =
-  "rounded-2xl border border-ink/[0.08] bg-surface p-6 text-[15px] leading-relaxed text-ink/80 sm:p-10 [&_a]:font-medium [&_a]:text-brand [&_a]:underline [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-1.5 [&_p]:mt-3 [&_section]:scroll-mt-24 [&_section+section]:mt-10 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5";
+  "rounded-2xl border border-ink/[0.08] bg-surface p-6 text-[15px] leading-relaxed text-ink/80 sm:p-10 [&_.legal-callout]:mt-4 [&_.legal-callout]:rounded-xl [&_.legal-callout]:border [&_.legal-callout]:border-ink/8 [&_.legal-callout]:bg-mist [&_.legal-callout]:p-4 [&_.legal-callout]:font-mono [&_.legal-callout]:text-xs [&_.legal-callout]:leading-relaxed [&_.legal-callout]:tracking-wide [&_.legal-callout]:text-ink/65 [&_.legal-callout]:uppercase [&_a]:font-medium [&_a]:text-brand [&_a]:underline [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_h2]:outline-none [&_li]:mt-1.5 [&_p]:mt-3 [&_section]:scroll-mt-24 [&_section+section]:mt-10 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5";
 
 export function LegalFrame({ kind, updated, contents, children }: { kind: LegalKind; updated: ReactNode; contents: ReactNode; children: ReactNode }) {
   const { title, eyebrow, description } = LEGAL[kind];

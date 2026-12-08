@@ -10,9 +10,9 @@ const query = ({ subject, topic, set, path }: StadiumPlace, more: Record<string,
 export const stadiumHref = (place?: StadiumPlace | null): string => (place ? `/stadium?${query(place)}` : "/stadium");
 export const penaltiesHref = (place: Pick<StadiumPlace, "subject" | "topic">): string => `/stadium/penalties?${query(place)}`;
 export const trainingHref = (place: StadiumPlace): string => `/stadium/training?${query(place)}`;
-// A match against one of the bots the stadium showed (its level and the seed it was met with), or relaxed.
-export const matchHref = (place: StadiumPlace, bot: { level: string; seed: string }, relaxed = false): string =>
-  `/stadium/match?${query(place, { bot: bot.level, seed: bot.seed, ...(relaxed ? { relaxed: "1" } : {}) })}`;
+// A match against one of the bots the stadium showed (its level and the seed it was met with). Timed or relaxed is
+// picked at its intro.
+export const matchHref = (place: StadiumPlace, bot: { level: string; seed: string }): string => `/stadium/match?${query(place, { bot: bot.level, seed: bot.seed })}`;
 // A path's final exam (decision 9).
 export const examHref = (pathId: string): string => `/stadium/match?${new URLSearchParams({ exam: pathId })}`;
 

@@ -728,6 +728,20 @@ html {
   }
 }
 
+/* The legal pages' contents (features/legal/Legal.tsx): the link to the section in view, marked (guide: scrollspy). The
+   browser tracks it where it can (scroll-target-group, :target-current: Chrome and Edge), else the page marks it
+   (.target-current). In :is(), a browser that doesn't know :target-current still reads the class. Unlayered, so the
+   links' hover colour doesn't take over the marked one. */
+.legal-contents {
+  scroll-target-group: auto;
+}
+.legal-contents a:is(:target-current, .target-current) {
+  border-color: var(--color-brand);
+  background-color: color-mix(in oklab, var(--color-brand) 7%, transparent);
+  font-weight: 500;
+  color: var(--color-brand);
+}
+
 /* The 3D campus's labels (features/campus/scene/Label.tsx): a name chip over each place, with a status tag when it
    needs you. A label that lands on a more important one fades out until they're apart (Declutter in World.tsx). */
 .scene-chip {
@@ -834,5 +848,37 @@ html:has(.campus-world) .site-footer {
       opacity: 0;
       translate: 0 -0.5rem;
     }
+  }
+}
+
+/* Training's end (stadium/Training.tsx): your cards dealt in one by one, 80 ms apart, each turning over as it comes.
+   Only where motion isn't reduced; there, they're simply there (guide: dynamic-sibling-animations). */
+@keyframes kit-deal {
+  from {
+    opacity: 0;
+    transform: perspective(700px) rotateY(85deg) translateY(6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .kit-deal > * {
+    animation: kit-deal 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+    animation-delay: calc((sibling-index() - 1) * 80ms);
+  }
+}
+
+/* A quiz's stake (classes/QuizRun.tsx): the mini player card beside a question turns over to what your answer did.
+   Used under motion-safe, so reduced motion shows it still. */
+@keyframes kit-turn {
+  from {
+    opacity: 0.3;
+    transform: perspective(300px) rotateY(90deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

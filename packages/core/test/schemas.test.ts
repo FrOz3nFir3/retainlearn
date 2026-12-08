@@ -28,10 +28,16 @@ test("saving answers: what a batch must hold, with defaults filled in", () => {
   const parsed = SaveAnswers.parse({ ...batch, answers: [...batch.answers, { kind: "flashcard", itemId: id, knew: true, ms: 9000 }] });
   assert.equal(parsed.finished, false);
   assert.deepEqual(parsed.answers[1], { kind: "flashcard", itemId: id, knew: true, points: [], ms: 9000 });
+  // Where the class stands, with no answer: the points marked on the flashcard you're on, as you leave it halfway.
+  const where = { ids: [id], index: 0, marks: [{ key: "Hoisting", knew: false }] };
+  assert.deepEqual(SaveAnswers.parse({ ...batch, mode: "review", answers: [], resume: where }).resume, where);
+  assert.deepEqual(SaveAnswers.parse({ ...batch, resume: { ids: [id, id], index: 2, picks: [-1, 3] } }).resume?.picks, [-1, 3]);
 
   const bad = {
     "an unknown kind of class": { ...batch, mode: "battle" },
     "no answers": { ...batch, answers: [] },
+    "no answers, finishing the class": { ...batch, answers: [], resume: where, finished: true },
+    "a pick that isn't a place among the wrong answers": { ...batch, resume: { ids: [id], index: 1, picks: [-2] } },
     "more than 25 answers": { ...batch, answers: Array(26).fill(batch.answers[0]) },
     "a flashcard marked like a question": { ...batch, answers: [{ kind: "flashcard", itemId: id, correct: true, ms: 1 }] },
     "a negative time": { ...batch, answers: [{ ...batch.answers[0], ms: -1 }] },

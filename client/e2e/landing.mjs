@@ -1,0 +1,157 @@
+// The home page for a visitor: no errors, the class demo moves on by itself and stops on Pause, its step buttons work,
+// the footer is there, and nothing is wider than the screen at phone width. The campus picture in the closing band:
+// lazy (on this short page the browser asks for it straight away: a note, not a check), its box the picture's shape
+// before it arrives so nothing moves, the right size picked for the screen (light and dark shots of the band at three
+// widths). Try, clicked before the class is known (the subjects held back): it waits, then opens that class; with no
+// class to try or the subjects failing, the list of subjects; a Cmd-click still opens the link's own place in a new
+// tab and leaves this page alone.
+// Needs: a seed; the API and the client's dev server.
+// Run from client/: node e2e/landing.mjs
+import { API, BASE, SHOTS, check, collectErrors, finish, launch, stopped } from "./lib.mjs";
+
+const api = API.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"); // the API's address, as a pattern
+const SUBJECTS = new RegExp(`^${api}/subjects(\\?|/|$)`); // its subjects: the list, or one subject's
+const hold = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const browser = await launch();
+try {
+  for (const [w, h] of [[1280, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h } });
+    const errors = collectErrors(page);
+    await page.goto(`${BASE}/`);
+    const demo = page.getByRole("region", { name: "A class, step by step" });
+    await demo.waitFor({ timeout: 20000 });
+    const current = () => demo.locator('button[aria-current="true"]').innerText();
+    check((await current()) === "Question", `${w}px: starts on the question`);
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(4300);
+    check((await current()) === "Answer", `${w}px: moves on by itself`);
+    await demo.getByRole("button", { name: "Pause" }).click();
+    await page.mouse.move(0, 0);
+    await page.waitForTimeout(4300);
+    check((await current()) === "Answer", `${w}px: holds still once paused`);
+    await demo.getByRole("button", { name: "Quiz" }).click();
+    check((await current()) === "Quiz", `${w}px: a step button shows that step`);
+    check(await page.getByRole("contentinfo").isVisible(), `${w}px: the footer is there`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(wide <= 0, `${w}px: nothing wider than the screen (${wide}px over)`);
+    check(errors.length === 0, `${w}px: no errors ${errors.join(" / ").slice(0, 200)}`);
+    await page.screenshot({ path: `${SHOTS}landing-check-${w}.png` });
+    await page.close();
+  }
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+  await page.goto(`${BASE}/`);
+  const demo = page.getByRole("region", { name: "A class, step by step" });
+  await demo.waitFor({ timeout: 20000 });
+  await page.waitForTimeout(4300);
+  check((await demo.locator('button[aria-current="true"]').innerText()) === "Question", "less motion: never moves by itself");
+  check((await demo.getByRole("button", { name: "Pause" }).count()) === 0, "less motion: no Pause button (nothing moves)");
+  await page.close();
+
+  // The campus picture. A phone at 3x should pick the 1280 one; a desktop at 1x the 640 one (it shows at 576px).
+  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [900, 1000, 2, 1280], [390, 844, 3, 1280]]) {
+    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
+    const errors = collectErrors(page);
+    const asked = [];
+    page.on("request", (r) => r.url().includes("campus-night") && asked.push(r.url()));
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route(/\/images\/campus-night-/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto(`${BASE}/`);
+    await page.getByRole("region", { name: "A class, step by step" }).waitFor({ timeout: 20000 });
+    await page.waitForTimeout(1500);
+    const img = page.locator('img[src*="campus-night"]');
+    const attrs = await img.evaluate((el) => ({ loading: el.loading, width: el.getAttribute("width"), height: el.getAttribute("height"), alt: el.alt, fp: el.getAttribute("fetchpriority"), sizes: el.sizes, srcset: el.srcset }));
+    check(attrs.loading === "lazy" && attrs.width === "1280" && attrs.height === "720" && attrs.alt.length > 20 && attrs.fp === null && attrs.sizes && attrs.srcset.includes("640w"), `${w}px: the picture is lazy, sized, described, no fetchpriority`);
+    // Not a check: lazy means the browser asks once the picture is within its distance (1250px on 4G, 2500px slower),
+    // and the home page is short, so on a desktop it's asked for straight after the page. (Resource timing can't tell:
+    // the request is held above, so it has no entry yet; the 2026-12-08 run read that as "not fetched".)
+    const below = await img.evaluate((el) => Math.round(el.getBoundingClientRect().top - window.innerHeight));
+    console.log(`note ${w}px: the picture is ${below}px below the first screen; ${asked.length ? "already asked for (within the lazy distance)" : "not asked for yet"}`);
+    const shifts = page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let sum = 0;
+          new PerformanceObserver((list) => list.getEntries().forEach((e) => (sum += e.hadRecentInput ? 0 : e.value))).observe({ type: "layout-shift" });
+          setTimeout(() => resolve(sum), 4000);
+        }),
+    );
+    await img.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const before = await img.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height, done: el.complete && el.naturalWidth > 0 }));
+    check(!before.done && Math.abs(before.h - (before.w * 720) / 1280) < 1.5, `${w}px: before it arrives, its box is already the picture's shape (${Math.round(before.w)}×${Math.round(before.h)})`);
+    release();
+    await img.evaluate((el) => (el.complete && el.naturalWidth ? true : new Promise((resolve) => el.addEventListener("load", resolve, { once: true }))));
+    const after = await img.evaluate((el) => ({ w: el.getBoundingClientRect().width, h: el.getBoundingClientRect().height, src: el.currentSrc, top: el.getBoundingClientRect().top }));
+    check(Math.abs(after.h - before.h) < 0.5 && Math.abs(after.w - before.w) < 0.5, `${w}px: nothing moves when it arrives`);
+    check(after.src.endsWith(`campus-night-${want}.webp`), `${w}px @${dpr}x: picks the ${want} one (${after.src.split("/").pop()})`);
+    check((await shifts) < 0.01, `${w}px: no layout shift while scrolling down to it`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(wide <= 0, `${w}px: still nothing wider than the screen (${wide}px over)`);
+    const band = page.locator("section.bg-night");
+    await band.screenshot({ path: `${SHOTS}landing-band-${w}.png` });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.waitForTimeout(300);
+    await band.screenshot({ path: `${SHOTS}landing-band-${w}-dark.png` });
+    check(errors.length === 0, `${w}px: no errors ${errors.join(" / ").slice(0, 200)}`);
+    await page.close();
+  }
+
+  // Try, clicked before the class is known: the subjects held back 2.5 s.
+  const tryEarly = async (what, respond) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.route(SUBJECTS, async (route) => {
+      await hold(2500);
+      await respond(route);
+    });
+    await page.goto(`${BASE}/`);
+    const cta = page.getByRole("link", { name: "Try a 5-minute class" }).first();
+    await cta.waitFor({ timeout: 20000 });
+    const hrefAtClick = await cta.getAttribute("href");
+    await cta.click();
+    await page.waitForTimeout(400);
+    const waiting = { url: new URL(page.url()).pathname, flag: await cta.getAttribute("data-waiting").catch(() => null), dim: await cta.evaluate((el) => getComputedStyle(el).opacity).catch(() => null) };
+    await page.waitForURL((url) => url.pathname !== "/", { timeout: 15000 }).catch(() => {});
+    const landed = new URL(page.url()).pathname;
+    await page.close();
+    return { hrefAtClick, waiting, landed, what };
+  };
+  const real = await tryEarly("real", (route) => route.continue());
+  check(real.hrefAtClick === "/subjects", `early click: the link still says ${real.hrefAtClick} when clicked (the class not known yet)`);
+  check(real.waiting.url === "/" && real.waiting.flag === "true" && real.waiting.dim === "0.6", `early click: it waits on the home page, marked waiting and dimmed (${real.waiting.url}, ${real.waiting.flag}, opacity ${real.waiting.dim})`);
+  check(/^\/study-sets\/[0-9a-f]{24}\/review$/.test(real.landed), `early click: then opens the class (${real.landed})`);
+  const none = await tryEarly("no class", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (Array.isArray(json.subjects)) json.subjects = json.subjects.map((s) => ({ ...s, flashcards: 0 }));
+    await route.fulfill({ response, json });
+  });
+  check(none.landed === "/subjects", `early click, no class to try: the list of subjects (${none.landed})`);
+  const failing = await tryEarly("failing", (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"message":"down"}', headers: { "Access-Control-Allow-Origin": new URL(BASE).origin, "Access-Control-Allow-Credentials": "true" } }));
+  check(failing.landed === "/subjects", `early click, subjects failing: the list of subjects (${failing.landed})`);
+
+  // A Cmd-click while it's not known: the browser's own new tab, at the link's place; this page stays put.
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const home = await context.newPage();
+  await home.route(SUBJECTS, async (route) => {
+    await hold(3000);
+    await route.continue();
+  });
+  await home.goto(`${BASE}/`);
+  const cta = home.getByRole("link", { name: "Try a 5-minute class" }).first();
+  await cta.waitFor({ timeout: 20000 });
+  const popup = context.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+  await cta.click({ modifiers: ["Meta"] });
+  const tab = await popup;
+  await home.waitForTimeout(3500);
+  check(!!tab && new URL(tab.url() === "about:blank" ? (await tab.waitForURL((url) => url.href.startsWith(BASE)).then(() => tab.url())) : tab.url()).pathname === "/subjects", `Cmd-click: a new tab at /subjects (${tab ? new URL(tab.url()).pathname : "none"})`);
+  check(new URL(home.url()).pathname === "/" && (await cta.getAttribute("data-waiting")) === null, `Cmd-click: this page stays home, not waiting (${new URL(home.url()).pathname})`);
+  await context.close();
+} catch (error) {
+  stopped(error);
+} finally {
+  await browser.close();
+}
+finish();

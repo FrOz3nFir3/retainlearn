@@ -2,20 +2,22 @@
 // the kit's walls, with a window lit for each share of your mastery, one at a time as it changes; its sign and its
 // pennant in the subject's colour; scaffolding while it has no study sets; a cloud raining on it once it's gone cold;
 // sparkles from its roof when you come back from a class finished here.
-// Its label: its name, always, and a status when it needs you (what you missed first, else cooling, cold or new); it's
-// also the building's link for the keyboard and screen readers (PlaceLink). A tap goes in (onEnter). With reduced
-// motion, the pennant and the rain hold still.
+// Its label: its name, always, and a status when it needs you (what you missed first, else cooling, cold or new), in
+// full while it's pointed at or you're walking to it; it's also the building's link for the keyboard and screen readers
+// (PlaceLink). A tap goes in (onTap: on your campus you walk over first), a double click straight in (onEnter). With
+// reduced motion, the pennant and the rain hold still.
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { KitShell, BASE, STOREY, kitWindows, roofHeight } from "./kit.tsx";
-import { subjectPath } from "../subjects.ts";
+import { ADD_SUBJECT_HREF, SUBJECT_STATUS, subjectPath } from "../subjects.ts";
 import { Interior } from "./Interior.tsx";
 import type { Inside } from "./Interior.tsx";
 import { Label, PlaceLink } from "./Label.tsx";
 import type { CampusBuilding } from "./layout.ts";
 import { COLORS, facingCenter, prefersReducedMotion, roundedRectShape, useLabelTexture } from "./util.ts";
+import { useHeadedTo } from "./you.ts";
 
 const mat = {
   plinth: new THREE.MeshStandardMaterial({ color: "#DCE0F2", roughness: 1 }),
@@ -47,14 +49,16 @@ export const pointer = {
   },
 };
 
+// A status's tag: in the words the 2D campus uses (subjects.ts), in the scene's colours.
 const STATUS: Record<string, { label: string; tag: string }> = {
-  cooling: { label: "Cooling", tag: "bg-orange-wash text-orange-ink" },
-  cold: { label: "Cold", tag: "bg-cold-wash text-cold-ink" },
-  new: { label: "Not started", tag: "bg-brand/10 text-brand" },
-  empty: { label: "Needs content", tag: "bg-ink/5 text-ink/60" },
+  cooling: { label: SUBJECT_STATUS.cooling.label, tag: "bg-orange-wash text-orange-ink" },
+  cold: { label: SUBJECT_STATUS.cold.label, tag: "bg-cold-wash text-cold-ink" },
+  new: { label: SUBJECT_STATUS.new.label, tag: "bg-brand/10 text-brand" },
+  empty: { label: SUBJECT_STATUS.empty.label, tag: "bg-ink/5 text-ink/60" },
 };
 
-// onEnter: straight in (its label, a link); onTap: a tap on the building itself (on your campus, you walk over first).
+// onEnter: straight in (its label, a link, and a double click); onTap: a tap on the building itself (on your campus, you
+// walk over first).
 // celebrate: a class here has just finished, so sparkles burst from its roof. inside: you're in it (its subject's page
 // is open over the world): the building opens up to show its classrooms (Interior.tsx).
 type BuildingProps = {
@@ -85,6 +89,10 @@ export function Building({ b, labels = true, celebrate = false, inside = null, o
     if (e.delta >= 6) return; // a drag of the map, not a tap
     onTap(b);
   };
+  const [pointed, setPointed] = useState(false);
+  // Gone in, it's no longer pointed at (a building opening up under the pointer never hears it leave).
+  if (inside && pointed) setPointed(false);
+  const headed = useHeadedTo(b.id);
   const state = cold ? "cold" : status === "cooling" ? "cooling" : "warm";
   if (inside) {
     // People studying in the lobby: busier the more alive the subject is for you.
@@ -94,7 +102,22 @@ export function Building({ b, labels = true, celebrate = false, inside = null, o
   }
   return (
     <group position={[b.pos[0], 0, b.pos[1]]}>
-      <group rotation-y={rot} onClick={tap} {...pointer}>
+      <group
+        rotation-y={rot}
+        onClick={tap}
+        onDoubleClick={(e: ThreeEvent<MouseEvent>) => {
+          e.stopPropagation();
+          onEnter(b);
+        }}
+        onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+          pointer.onPointerOver(e);
+          setPointed(true);
+        }}
+        onPointerOut={() => {
+          pointer.onPointerOut();
+          setPointed(false);
+        }}
+      >
         <mesh position-y={BASE / 2} receiveShadow material={mat.plinth}>
           <boxGeometry args={[w + 1.4, BASE, d + 1.4]} />
         </mesh>
@@ -113,7 +136,7 @@ export function Building({ b, labels = true, celebrate = false, inside = null, o
       {labels && (
         <Label position={[0, roofTop + 1.4, 0]}>
           {/* Named as it reads, with a comma (the chip's parts are flex items, which would be read with odd spaces). */}
-          <PlaceLink href={subjectPath(b.name)} label={tag ? `${b.name}, ${tag.label}` : b.name} go={() => onEnter(b)} onFocus={() => onFocus?.(b.pos)} className="opacity-90">
+          <PlaceLink href={subjectPath(b.name)} label={tag ? `${b.name}, ${tag.label}` : b.name} go={() => onEnter(b)} onFocus={() => onFocus?.(b.pos)} className={pointed || headed ? undefined : "opacity-90"}>
             <span className="font-semibold">{b.name}</span>
             {tag && <span className={`scene-chip-tag ${tag.tag}`}>{tag.label}</span>}
           </PlaceLink>
@@ -285,7 +308,7 @@ export function FreePlot({ plot, onAdd, onFocus }: FreePlotProps) {
         </mesh>
       ))}
       <Label position={[0, 1.4, 0]}>
-        <PlaceLink href="/subjects" go={onAdd} onFocus={() => onFocus?.(plot.pos)} rank={0} className="scene-chip-ghost">
+        <PlaceLink href={ADD_SUBJECT_HREF} go={onAdd} onFocus={() => onFocus?.(plot.pos)} rank={0} className="scene-chip-ghost">
           Add a subject
         </PlaceLink>
       </Label>

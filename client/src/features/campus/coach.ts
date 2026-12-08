@@ -6,7 +6,8 @@
 import type { Campus, ClassMode, Day, Why } from "@retainlearn/core";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
-import { matchPeriodHref } from "#features/stadium/addresses.ts";
+import { testOutHref } from "#features/paths/pathView.ts";
+import { matchPeriodHref, trainingHref } from "#features/stadium/addresses.ts";
 import { plural } from "#utils/format.ts";
 
 // key: what the line is about, so the coach comes over only with something you haven't heard. act: its button, a
@@ -86,11 +87,15 @@ function periodLine(p: Campus["timetable"][number], i: number): CoachLine {
   };
 }
 
-// A class left halfway today, as its address carries it on: its round, or a mixed quiz (one of picked items, a retry
-// say, isn't offered: its items are named in its own address).
-const carryOnPath = (left: NonNullable<Campus["player"]["classLeft"]>, mode: ClassMode): string | null => {
+// A class left halfway today, as its address carries it on: its round, a mixed quiz, or a step of the path you follow
+// (a step's picked flashcards, or testing out of it), when it's the path's current step, on that set: the class's key
+// doesn't say which step. One of picked items (a retry, say) isn't offered: its items are named in its own address.
+const carryOnPath = (left: NonNullable<Campus["player"]["classLeft"]>, mode: ClassMode, path: Campus["player"]["path"]): string | null => {
   const round = left.key.split(":")[1] ?? "";
   if (round === "mix") return `${classPath(left.setId, mode)}?mix=1`;
+  const current = path?.current?.setId === left.setId ? path.current : null;
+  if (round === "step") return current?.step ? periodPath({ setId: left.setId, mode, step: current.step }) : null;
+  if (round === "testout") return path && current ? testOutHref(path._id, left.setId, current.stepId) : null;
   return /^\d+$/.test(round) ? `${classPath(left.setId, mode)}?round=${round}` : null;
 };
 
@@ -103,10 +108,12 @@ export function coachLines(campus: Campus, username: string | null | undefined):
   const next: CoachLine | null = nextPeriod ? periodLine(nextPeriod, nextIndex) : null;
   const fadingCount = fading.reduce((n, f) => n + f.count, 0);
 
-  // Back after days away: what changed, without shaming, and the easiest way back in.
+  // Back after days away: what changed, without shaming, and the easiest way back in. The cards that started fading are
+  // the ones since your last class (the campus counts them), not every fading one.
   if (player.away) {
     const cold = subjects.filter((s) => s.status === "cold").length;
-    const changed = [cold && `${plural(cold, "building")} went cold`, fadingCount && `${plural(fadingCount, "player card")} started fading`].filter((x): x is string => !!x);
+    const { faded } = player.away;
+    const changed = [cold && `${plural(cold, "building")} went cold`, faded && `${plural(faded, "player card")} started fading`].filter((x): x is string => !!x);
     const streak = player.away.endedStreak > 0 ? `Your ${player.away.endedStreak}-day streak ended, but one class today starts a new one.` : player.streak.count > 0 ? "A streak freeze kept your streak safe." : "";
     lines.push({
       key: `welcome:${player.away.days}`,
@@ -119,7 +126,7 @@ export function coachLines(campus: Campus, username: string | null | undefined):
   // A class you left halfway today.
   const left = player.classLeft;
   if (left && left.day === day && left.mode && (left.mode === "review" || left.mode === "quiz") && left.of && (left.index ?? 0) > 0 && (left.index ?? 0) < left.of) {
-    const to = carryOnPath(left, left.mode);
+    const to = carryOnPath(left, left.mode, player.path);
     if (to) {
       const where = left.mode === "quiz" ? `${left.index} of ${left.of} answered` : `flashcard ${(left.index ?? 0) + 1} of ${left.of}`;
       lines.push({
@@ -136,13 +143,14 @@ export function coachLines(campus: Campus, username: string | null | undefined):
   else if (timetable.length)
     lines.push({ key: "timetable-done", text: "That's today's timetable done, and the bell's rung. Anything more today is a bonus.", act: { label: "Play a match", to: "/stadium" }, chip: { label: "Play a match", icon: "swords" } });
 
-  // Fading player cards: training in the stadium wins them back.
+  // Fading player cards: training in the stadium wins them back, straight away in the topic with the most (the stadium,
+  // where today's count came before topics were kept).
   if (fadingCount) {
     const top = fading.toSorted((a, b) => b.count - a.count)[0];
     lines.push({
       key: `fading:${fadingCount}`,
-      text: `${fadingCount === 1 ? "One of your player cards is" : `${fadingCount} of your player cards are`} fading${top && fading.length > 1 ? `, most in ${top.category}` : ""}. A training session in the stadium gets them back to full strength.`,
-      act: { label: "Train them", to: "/stadium" },
+      text: `${fadingCount === 1 ? "One of your player cards is" : `${fadingCount} of your player cards are`} fading${top?.topic && fading.length > 1 ? `, most in ${top.topic}` : ""}. A training session in the stadium gets them back to full strength.`,
+      act: { label: "Train them", to: top?.topic ? trainingHref({ subject: top.category, topic: top.topic }) : "/stadium" },
       chip: { label: `Train ${plural(fadingCount, "fading card")}`, icon: "clock" },
     });
   }

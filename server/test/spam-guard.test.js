@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { startApi } from "./helpers.js";
 import { ids, PASSWORD } from "./fixtures.js";
 import Users from "../src/models/users/users.mongo.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
 import { sanitizeHTML } from "../src/utils/dom.js";
 import { TRUST } from "../src/config/trust.config.js";
@@ -44,7 +44,7 @@ test("a new account's set starts unlisted: not in the lists or the sitemap, and 
   const res = await createSet(fresh, "Atoms", "Chemistry");
   assert.equal(res.status, 201);
   freshSetId = (await res.json())._id;
-  const created = await Cards.findById(freshSetId).lean();
+  const created = await StudySet.findById(freshSetId).lean();
   assert.equal(created.listed, false);
   const days = (new Date(created.listAt) - Date.now()) / (24 * 60 * 60 * 1000);
   assert.ok(days > TRUST.NEW_ACCOUNT_DAYS - 1 && days <= TRUST.NEW_ACCOUNT_DAYS, `listed in ${days} days`);
@@ -70,7 +70,7 @@ test("an established account's set is listed at once", async () => {
 });
 
 test("a new account's set is listed by itself once the account is trusted", async () => {
-  await Cards.updateOne({ _id: freshSetId }, { $set: { listAt: new Date(Date.now() - 1000) } });
+  await StudySet.updateOne({ _id: freshSetId }, { $set: { listAt: new Date(Date.now() - 1000) } });
   assert.ok((await categories()).includes("Chemistry"));
   assert.equal(await setsIn("Chemistry"), 1);
   assert.ok((await sitemap()).includes(freshSetId));
@@ -121,12 +121,12 @@ test(`a set reported by ${TRUST.REPORTS_TO_UNLIST} people is unlisted until it's
   assert.equal((await report(third)).status, 200);
   assert.ok(!(await categories()).includes("Programming"));
   assert.ok(!(await sitemap()).includes(ids.js.toString()));
-  const card = await Cards.findById(ids.js).lean();
+  const card = await StudySet.findById(ids.js).lean();
   assert.equal(card.listed, false);
   assert.equal(card.listAt, undefined, "it waits to be listed by hand");
 
   // A new account's set that's reported before its day to be listed isn't listed by itself any more.
-  const waiting = await Cards.create({
+  const waiting = await StudySet.create({
     topic: "Waiting",
     subtopic: "Basics",
     category: "Chemistry",
@@ -138,5 +138,5 @@ test(`a set reported by ${TRUST.REPORTS_TO_UNLIST} people is unlisted until it's
     const res = await reportSet(waiting._id, who, { reason: "spam" });
     assert.equal(res.status, 200);
   }
-  assert.equal((await Cards.findById(waiting._id).lean()).listAt, undefined);
+  assert.equal((await StudySet.findById(waiting._id).lean()).listAt, undefined);
 });

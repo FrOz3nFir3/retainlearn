@@ -16,8 +16,8 @@ export type SignInMode = "sign-in" | "sign-up";
 
 const WHAT_ITS_LIKE: [IconName, string][] = [
   ["building", "Your subjects become buildings on a campus, warming up as you study them."],
-  ["bell", "A short timetable every day: two classes, picked for you from what you're learning."],
-  ["cards", "Every question you get right becomes a player card. Remember it again and it levels up."],
+  ["bell", "A short timetable every day: two classes and a match, picked for you from what you're learning."],
+  ["cards", "Every question you get right becomes a player card that levels up as you remember it. Cards you earn by learning, and matches you win by knowing."],
 ];
 
 // After a class tried as a guest (kept on this device: guestClasses.ts), the subtitle says it's saved as you come in.
@@ -25,10 +25,12 @@ const HEADINGS: Record<SignInMode, (kept: string | null) => [string, string]> = 
   "sign-in": (kept) => ["Welcome back", kept ? `Sign in and ${kept} is saved to your account.` : "Sign in to pick up where you left off."],
   "sign-up": (kept) => ["Create your account", kept ? `It's free, and ${kept} is saved to it.` : "It's free. Your progress is saved from your first class."],
 };
+// A guest's kept classes in words, for the subtitle and for the toast once they're sent (SignIn.tsx). null: none.
+export const keptInWords = (count: number): string | null => (count ? (count === 1 ? "the class you just took" : "what you just studied") : null);
 
 export function SignInFrame({ mode, children }: { mode: SignInMode; children: ReactNode }) {
   const [kept] = useState(() => keptClasses().length); // as the page opened: they're sent (and forgotten) on the way in
-  const [title, subtitle] = HEADINGS[mode](kept ? (kept === 1 ? "the class you just took" : "what you just studied") : null);
+  const [title, subtitle] = HEADINGS[mode](keptInWords(kept));
   return (
     <div className="grid min-h-dvh bg-mist text-ink md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-10">

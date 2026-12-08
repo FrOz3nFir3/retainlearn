@@ -52,13 +52,10 @@ test("each set gets your progress from the report card, and the subject its numb
 });
 
 test("up next here: the most missed first, then what you're part way through, then the first not started", () => {
-  const next = (sets: ReportCardSet[]) => {
-    const found = upNextHere(subjectProgress(subject, card(sets), when).rooms);
-    return found && [found.room.set._id, found.why];
-  };
-  assert.deepEqual(next([js, css]), ["js", "2 missed"]);
-  assert.deepEqual(next([css]), ["css", "1 of 4 flashcards seen so far"]);
-  assert.deepEqual(next([]), ["js", "Not started yet"]);
+  const next = (sets: ReportCardSet[]) => upNextHere(subjectProgress(subject, card(sets), when).rooms)?.set._id ?? null;
+  assert.equal(next([js, css]), "js", "2 missed");
+  assert.equal(next([css]), "css", "1 of 4 flashcards seen so far");
+  assert.equal(next([]), "js", "not started yet");
   const seenAll = { f1: { seenAt: "2026-11-23T10:00:00Z" }, f2: { seenAt: "2026-11-23T10:00:00Z" }, f3: { seenAt: "2026-11-23T10:00:00Z" } };
   const done = [
     studied({ flashcards: { ...seenAll, f4: { seenAt: "2026-11-23T10:00:00Z" } } }),
@@ -86,7 +83,7 @@ test("search matches every word typed in a set's titles, in any case", () => {
 test("also needing attention: the other sets with something missed, fading or half done, most pressing first, never Up next's", () => {
   const go = studied({ setId: "go", topic: "Go", subtopic: "Channels", flashcards: { f1: { seenAt: "2026-11-23T10:00:00Z" } } });
   const { rooms } = subjectProgress(subject, card([js, css, go]), when);
-  const next = upNextHere(rooms)?.room ?? null;
+  const next = upNextHere(rooms);
   assert.equal(next?.set._id, "js", "the missed one is Up next");
   assert.deepEqual(
     alsoNeedsAttention(rooms, next).map((r) => r.set._id),

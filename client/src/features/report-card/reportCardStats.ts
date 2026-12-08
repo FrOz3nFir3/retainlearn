@@ -2,7 +2,7 @@
 // classroom: each set you've started, as its row shows it, and the overview across them. A set here is counted (its
 // titles and counts are copied onto your progress), so no set's content is read.
 import { fadingCount, isPlayerCard, studySetStats, studySetStatus } from "@retainlearn/core";
-import type { ReportCard, ReportCardSet, StudySet, StudySetStats, StudySetStatus, When } from "@retainlearn/core";
+import type { QuestionProgress, ReportCard, ReportCardSet, StudySet, StudySetStats, StudySetStatus, When } from "@retainlearn/core";
 
 export type StudiedSet = {
   set: ReportCardSet;
@@ -54,6 +54,19 @@ export function overview(card: ReportCard, sets: readonly StudiedSet[]): Overvie
 export function matchesSearch(s: StudiedSet, query: string): boolean {
   const text = `${s.set.subtopic} ${s.set.topic} ${s.set.category}`.toLocaleLowerCase();
   return query.toLocaleLowerCase().split(/\s+/).filter(Boolean).every((word) => text.includes(word));
+}
+
+// Where you stand on one of a set's questions, in its quiz report: a player card, one to retry (missed last time), both
+// (a player card you miss stays one, a level down), or neither yet.
+export type QuizStanding = { card: boolean; retry: boolean };
+export const quizStanding = (q: QuestionProgress | undefined): QuizStanding => ({ card: isPlayerCard(q), retry: q?.missedOn != null });
+// The report's totals: a question that's both counts in both, as its row shows both.
+export function quizTotals(standings: readonly QuizStanding[]): { cards: number; retry: number; open: number } {
+  return {
+    cards: standings.filter((s) => s.card).length,
+    retry: standings.filter((s) => s.retry).length,
+    open: standings.filter((s) => !s.card && !s.retry).length,
+  };
 }
 
 // Whether there's anything to reset in a set's quizzes: an answer recorded, something missed, or a quiz counted.

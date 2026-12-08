@@ -16,6 +16,7 @@ import { Chip } from "#components/ui/Chip.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
+import { UpNextSkeleton } from "#features/classroom/UpNext.tsx";
 
 export const SETS_HEADING = "flex items-baseline gap-2 font-display text-xl font-semibold outline-none";
 export const SETS_GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3";
@@ -66,23 +67,7 @@ export function SubjectSkeleton() {
             Add to my campus
           </span>
         )}
-        {signedIn && (
-          <div className={cx("flex flex-wrap items-center gap-3", overWorld ? "rounded-2xl bg-brand/6 p-3" : "panel bg-surface p-4")}>
-            <SkeletonBlock className="size-10 shrink-0 rounded-xl" />
-            <div className="min-w-0 flex-1 basis-48">
-              <p className="text-xs">
-                <SkeletonText className="w-20" />
-              </p>
-              <p className="font-semibold">
-                <SkeletonText className="w-40" />
-              </p>
-              <p className="text-sm">
-                <SkeletonText className="w-28" />
-              </p>
-            </div>
-            <span className={buttonClass("primary")}>Start</span>
-          </div>
-        )}
+        {signedIn && <UpNextSkeleton eyebrow="Up next here" />}
         {followedHere && <FollowedHereSkeleton />}
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -134,21 +119,7 @@ function LobbySkeleton({ name, followed }: { name: string; followed: boolean }) 
   return (
     <Page title={name} eyebrow={<SkeletonText className="w-48" />} back="/" panel="lobby">
       <Loading label={`Loading ${name}`} className="space-y-5">
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-brand/6 p-3">
-          <SkeletonBlock className="size-10 shrink-0 rounded-xl" />
-          <div className="min-w-0 flex-1 basis-48">
-            <p className="text-xs">
-              <SkeletonText className="w-20" />
-            </p>
-            <p className="font-semibold">
-              <SkeletonText className="w-36" />
-            </p>
-            <p className="text-sm">
-              <SkeletonText className="w-24" />
-            </p>
-          </div>
-          <span className={buttonClass("primary")}>Start</span>
-        </div>
+        <UpNextSkeleton eyebrow="Up next here" />
         {followed && <FollowedHereSkeleton />}
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">

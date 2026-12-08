@@ -62,6 +62,22 @@ test("two classes finished at the same moment, in two subjects, keep both subjec
   assert.equal(now?.streak?.count, 1);
 });
 
+test("a batch with no answers says where the class stands, the points marked on the flashcard it's on, and counts nothing", async () => {
+  const cell = String(ids.cellCard);
+  const where = { ids: [cell], index: 0, marks: [{ key: "The mitochondrion", knew: false }] };
+  const xpBefore = (await player())?.xp ?? 0;
+  const left = await save(bio, { classKey: "review:g", mode: "review", seq: 1, answers: [], resume: where });
+  assert.deepEqual([left.saved, left.xp, left.flashcards], [true, 0, {}]);
+  const p = await progressOf(bio);
+  assert.deepEqual([p.classInProgress?.key, p.classInProgress?.index, p.classInProgress?.marks], ["review:g", 0, where.marks]);
+  assert.ok(!(p.flashcards[cell]?.points ?? []).some((m) => m.key === "The mitochondrion"), "the flashcard isn't reviewed until all of it is");
+  assert.equal((await player())?.xp ?? 0, xpBefore);
+  assert.equal(String((await player())?.classLeft?.key), "review:g", "the coach can mention it");
+
+  const finishing = await t.api(`/api/study-sets/${bio}/answers`, { method: "POST", headers: lee, body: JSON.stringify({ timeZone: IST, classKey: "review:g", mode: "review", seq: 2, answers: [], resume: where, finished: true }) });
+  assert.equal(finishing.status, 400, "a class finishes on its last answer, never on none");
+});
+
 test("a batch that arrives after its class's last one counts, without reopening the class", async () => {
   await save(js, { classKey: "quiz:f", seq: 1, answers: answer(true) });
   await save(js, { classKey: "quiz:f", seq: 3, finished: true, answers: answer(true) });

@@ -1,8 +1,9 @@
 // The subjects directory's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment /subjects is
 // opened, before the directory's own code arrives; and its list part, which the directory shows while a page of
 // subjects loads. Built from the directory's real frame: its heading, the search box and "New subject" as they look
-// (not yet usable, so nothing typed is lost), the list's heading (for the search in the address) and cards in a
-// subject card's shape, with the "Add to campus" row for a signed-in player or one being checked.
+// (not yet usable, so nothing typed is lost), the New subject form when the campus's "Add a subject" opened the page
+// (?add=1), the list's heading (for the search in the address) and cards in a subject card's shape, with the "Add to
+// campus" row for a signed-in player or one being checked.
 import { useSearchParams } from "react-router-dom";
 import { useSession } from "#app/session.ts";
 import { buttonClass } from "#components/ui/Button.tsx";
@@ -21,10 +22,25 @@ export const LIST_HEADING = "mb-3 flex items-baseline gap-2 font-display text-xl
 export const SUBJECTS_GRID = "grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3";
 export const TOOLBAR = "flex flex-wrap items-center gap-3";
 export const SEARCH_BOX = "min-w-0 flex-1 basis-64";
+// The New subject form, and signed out, the box saying to sign in instead: their frames and words.
+export const NEW_SUBJECT_FORM = {
+  box: "mt-3 rounded-2xl border border-brand/20 bg-brand/[0.04] p-4",
+  row: "flex flex-wrap gap-2",
+  input: "h-10 min-w-0 flex-1 basis-56",
+  label: "Subject name",
+  hint: "It becomes a building on your campus. You add study sets to it next.",
+  example: "For example: Spanish",
+  signInBox: "mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-brand/20 bg-brand/5 p-4 text-sm",
+  signInText: "min-w-0 flex-1 basis-56",
+  signIn: "Sign in to start a subject. It becomes a building on your campus, and you add study sets to it.",
+};
 
 export function SubjectsSkeleton() {
   const world = useWorld();
   const overWorld = world.shown && world.view.kind === "directory";
+  const [params] = useSearchParams();
+  const signedIn = useSession() !== "out";
+  const f = NEW_SUBJECT_FORM;
   return (
     <Page title={DIRECTORY_TITLE.title} eyebrow={DIRECTORY_TITLE.eyebrow} back={overWorld ? "/" : false} description={DIRECTORY_DESCRIPTION} panel={overWorld ? "side" : undefined}>
       <DirectoryTabs />
@@ -40,6 +56,24 @@ export function SubjectsSkeleton() {
           New subject
         </span>
       </div>
+      {params.get("add") === "1" &&
+        (signedIn ? (
+          <div className={f.box}>
+            <div className="space-y-1.5">
+              <p className="block text-sm font-semibold">{f.label}</p>
+              <div className={f.row}>
+                <div className={cx(inputClass, f.input, "flex items-center text-ink/40")}>{f.example}</div>
+                <span className={buttonClass("primary")}>Create subject</span>
+              </div>
+              <p className="text-xs text-ink/50">{f.hint}</p>
+            </div>
+          </div>
+        ) : (
+          <div className={f.signInBox}>
+            <p className={f.signInText}>{f.signIn}</p>
+            <span className={buttonClass("primary", "sm")}>Sign in</span>
+          </div>
+        ))}
       <DirectorySkeleton />
     </Page>
   );

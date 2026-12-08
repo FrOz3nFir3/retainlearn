@@ -3,7 +3,6 @@
 // the campus and the classroom. A set is counted with its live counts, as the campus counts it.
 import { fadingCount, studySetStats, studySetStatus, subjectStats } from "@retainlearn/core";
 import type { ReportCard, StudySet, StudySetStats, StudySetStatus, Subject, SubjectSet, SubjectStats, When } from "@retainlearn/core";
-import { plural } from "#utils/format.ts";
 
 export type Room = { set: SubjectSet; stats: StudySetStats; status: StudySetStatus; fading: number };
 export type SubjectProgress = { rooms: Room[]; stats: SubjectStats };
@@ -30,17 +29,15 @@ const mostOf = (rooms: readonly Room[], count: (r: Room) => number): Room | unde
 
 // Which set is next in this subject (the prototype's pickNext, before paths): the one with the most missed, then the
 // most fading, then the one you're furthest into that still has flashcards to see, then the first not started. null
-// when there's nothing to go back to and nothing new. why: the reason, in words.
-export function upNextHere(rooms: readonly Room[]): { room: Room; why: string } | null {
-  const missed = mostOf(rooms.filter((r) => r.status.key === "missed"), missedIn);
-  if (missed) return { room: missed, why: `${missedIn(missed)} missed` };
-  const fading = mostOf(rooms.filter((r) => r.status.key === "fading"), (r) => r.fading);
-  if (fading) return { room: fading, why: `${plural(fading.fading, "player card")} fading` };
-  const going = mostOf(rooms.filter((r) => r.stats.started && r.stats.unreviewed > 0), (r) => r.stats.explored);
-  if (going) return { room: going, why: `${going.stats.reviewed} of ${plural(going.stats.flashcards, "flashcard")} seen so far` };
-  const fresh = rooms.find((r) => !r.stats.started && !r.stats.empty);
-  if (fresh) return { room: fresh, why: "Not started yet" };
-  return null;
+// when there's nothing to go back to and nothing new. Its Up next says what the class is (classroom/UpNext.tsx).
+export function upNextHere(rooms: readonly Room[]): Room | null {
+  return (
+    mostOf(rooms.filter((r) => r.status.key === "missed"), missedIn) ??
+    mostOf(rooms.filter((r) => r.status.key === "fading"), (r) => r.fading) ??
+    mostOf(rooms.filter((r) => r.stats.started && r.stats.unreviewed > 0), (r) => r.stats.explored) ??
+    rooms.find((r) => !r.stats.started && !r.stats.empty) ??
+    null
+  );
 }
 
 // The other sets that need you, after "Up next here": points or questions missed, player cards fading, or started and

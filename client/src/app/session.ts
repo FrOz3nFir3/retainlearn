@@ -4,7 +4,7 @@
 // starting as a guest whose answers aren't saved).
 import { useEffect } from "react";
 import { usePostAuthDetailsMutation } from "#api/apiSlice.js";
-import { initialUser } from "#features/authentication/state/authSlice.js";
+import { initialUser } from "#app/authSlice.ts";
 import { isSessionPotentiallyActive, setSessionStatus } from "#utils/session.js";
 import { useAppDispatch, useAppSelector } from "./hooks.ts";
 
@@ -41,7 +41,7 @@ export function useSessionCheck(): void {
 }
 
 export function useSession(): Session {
-  const signedIn = useAppSelector((state) => Boolean((state.auth as { user?: unknown }).user));
+  const signedIn = useAppSelector((state) => Boolean(state.auth.user));
   const [, check] = usePostAuthDetailsMutation(CHECK);
   if (signedIn) return "in";
   return checkPending && (check.isUninitialized || check.isLoading) ? "checking" : "out";

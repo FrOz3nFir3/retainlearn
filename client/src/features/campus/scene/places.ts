@@ -44,9 +44,10 @@ export function treeSpots(avoid: readonly XZ[], half: number): (readonly [number
 }
 
 // A belt of trees just outside the road, thick near it and thinning out, so the campus sits in a clearing. The same
-// every visit (each spot's chance comes from where it is).
+// every visit (each spot's chance comes from where it is), with 7 m left clear round the bus stop.
 export function beltSpots(half: number): (readonly [number, number, number])[] {
   const [inner, outer] = [half + 8.5, half + 34];
+  const stop = busStop(half).pos;
   const spots: (readonly [number, number, number])[] = [];
   for (let x = -outer; x <= outer; x += 6) {
     for (let z = -outer; z <= outer; z += 6) {
@@ -56,6 +57,7 @@ export function beltSpots(half: number): (readonly [number, number, number])[] {
       const edge = Math.max(Math.abs(px), Math.abs(pz));
       if (edge < inner || edge > outer) continue;
       if (f < ((edge - inner) / (outer - inner)) * 0.75) continue; // fewer further out
+      if (Math.hypot(px - stop[0], pz - stop[1]) < 7) continue;
       spots.push([px, pz, 0.9 + f * 0.5]);
     }
   }

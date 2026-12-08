@@ -7,7 +7,7 @@ import app from "../src/app.js";
 import { initMongoDB, mongoDisconnect } from "../src/services/mongo.js";
 import { redis } from "../src/services/redis.js";
 import Users from "../src/models/users/users.mongo.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo.ts";
 import StudySetSuggestion from "../src/models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import { assertLocalRetainlearn } from "../scripts/local-only.js";
@@ -36,7 +36,7 @@ export async function startApi() {
   await runMigrations(mongoose.connection.db, { log: () => {} });
   await resetTestRedis();
   await Users.create(users());
-  await Cards.insertMany(cards());
+  await StudySet.insertMany(cards());
   await StudySetHistory.insertMany(history());
   await StudySetSuggestion.insertMany(suggestions());
 

@@ -189,8 +189,8 @@ function Play({ scope, bots, seed, signedIn, onCards }: { scope: Scope; bots: Re
       ? {
           icon: "plus",
           label: learnIn ? `Add quizzes to ${learnIn.title}` : `Add quizzes in ${arena.topic}`,
-          note: `Matches need ${readiness.needs} questions here, so they stay varied. There are ${readiness.has}.`,
-          to: learnIn ? `${setPath(learnIn._id)}/edit` : here,
+          note: `Matches need ${readiness.needs} questions here, so they stay varied. ${readiness.has === 1 ? "There's 1" : `There are ${readiness.has}`}.`,
+          to: learnIn ? `${setPath(learnIn._id)}/edit?view=questions` : here,
         }
       : !signedIn
         ? { icon: "user", label: "Sign in to play", note: "Your cards come from the questions you've answered.", to: "/sign-in", state: { returnTo: here } }

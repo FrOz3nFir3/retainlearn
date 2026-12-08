@@ -219,12 +219,18 @@ export function studySetStatus(st: StudySetStats, fading = 0): StudySetStatus {
 export const fadingCount = (set: StudySet, p: Progress | null | undefined, when: When): number =>
   inSet(set.questions, p?.questions).filter(([, q]) => isFading(q, when)).length;
 
-// Fading player cards per subject, as today's activity keeps them: [{ category, count }], for subjects that have some.
-export function fadingBySubject(sets: readonly StudySet[], progress: ProgressBySet, when: When): { category: string; count: number }[] {
-  const counts = new Map<string, number>();
+// Fading player cards per topic, as today's activity keeps them: [{ category, topic, count }], for the topics that have
+// some. A subject's building counts its topics' (the campus adds them up); Training goes where most are (the coach).
+export type TopicFading = { category: string; topic: string; count: number };
+export function fadingByTopic(sets: readonly (StudySet & { topic: string })[], progress: ProgressBySet, when: When): TopicFading[] {
+  const counts = new Map<string, TopicFading>();
   for (const set of sets) {
     const n = fadingCount(set, progress[idOf(set)], when);
-    if (n) counts.set(set.category, (counts.get(set.category) ?? 0) + n);
+    if (!n) continue;
+    const key = JSON.stringify([set.category, set.topic]);
+    const topic = counts.get(key) ?? { category: set.category, topic: set.topic, count: 0 };
+    topic.count += n;
+    counts.set(key, topic);
   }
-  return [...counts].map(([category, count]) => ({ category, count }));
+  return [...counts.values()];
 }

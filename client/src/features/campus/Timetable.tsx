@@ -54,9 +54,9 @@ const kindOf = (p: Period) => (p.kind === "class" ? `${CLASS_KINDS[p.mode].label
 const whyOf = (p: Period) =>
   p.kind === "class" ? whyText(p.why) : p.mode === "match" ? "Your player cards against a bot" : "Five penalties, the same for everyone today";
 
-// onStart: what a period's Start does instead of opening its class at once (the 3D campus walks you to its building
-// first); busy: a Start is under way, so no other. ringing: the last bell rings on the 2D campus (Campus.tsx), so the
-// heading's bell swings.
+// onStart: what a period's Start does instead of opening its page at once (the 3D campus walks you to its building, or
+// the stadium, first); busy: a Start is under way, so no other. ringing: the last bell rings on the 2D campus
+// (Campus.tsx), so the heading's bell swings.
 type Props = { campus: Campus; look?: TimetableLook; onStart?: (period: Period, to: string) => void; busy?: boolean; ringing?: boolean };
 export function Timetable({ campus, look = "page", onStart, busy = false, ringing = false }: Props) {
   const periods = campus.timetable;
@@ -175,8 +175,8 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
                 state={{ returnTo: "/" }}
                 aria-disabled={busy || undefined}
                 onClick={(e) => {
-                  // The 3D campus walks you to a class's building first; the stadium's place comes with the 3D stadium.
-                  if (!onStart || p.kind !== "class" || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab: as it is
+                  // The 3D campus walks you to a class's building first, or to the stadium for the match's.
+                  if (!onStart || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a new tab: as it is
                   e.preventDefault();
                   if (!busy) onStart(p, hrefOf(p));
                 }}

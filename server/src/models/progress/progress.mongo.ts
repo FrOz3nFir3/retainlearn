@@ -44,7 +44,7 @@ const sittingSchema = new Schema(
 const progressSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    setId: { type: Schema.Types.ObjectId, ref: "Card", required: true },
+    setId: { type: Schema.Types.ObjectId, ref: "StudySet", required: true },
     // Copied from the set (`set` itself would hide Mongoose's document.set()). `version` is the set's updatedAt (as a
     // number) when it was copied: a newer one means the next write refreshes the copy.
     setInfo: {

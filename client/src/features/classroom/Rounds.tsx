@@ -1,7 +1,9 @@
 // A study set's rounds in the classroom (the prototype's RoundList): each round's review and quiz started straight from
 // its row, and what's in the round opened in place, its flashcards and quiz questions each with where you stand, each
-// opening to read (ReadItem.tsx). The study view picks what the rows show: both, or the review or the quiz alone; a
-// round with nothing for the view isn't listed, and the numbers stay the same in every view.
+// opening to read (ReadItem.tsx). A question linked to no flashcard is in the round of the flashcard closest to it
+// (core's setRounds), and the round says how many are there that way. The study view picks what the rows show: both,
+// or the review or the quiz alone; a round with nothing for the view isn't listed, and the numbers stay the same in
+// every view.
 // A round's buttons say where it stands, one meaning each: "Review 2/4" (a light fill for how far), then "Reviewed"
 // (green) or "Go over 1" (amber: just the flashcards with points missed); "Quiz 1/3", then three stars (all right) or
 // "Retry 1" (amber: just the questions missed); a red count for what you missed so far; "Continue" for a class left
@@ -210,6 +212,11 @@ function RoundContents({ set, round: r, view, progress, onRead }: { set: StudySe
               );
             })}
           </ul>
+          {r.guessed > 0 && (
+            <p className="mt-1 text-[11px] text-ink/45">
+              {r.guessed === 1 ? "1 of these isn't" : `${r.guessed} of these aren't`} linked to a flashcard; {r.guessed === 1 ? "it's" : "they're"} here because the closest flashcard is.
+            </p>
+          )}
         </section>
       )}
     </div>

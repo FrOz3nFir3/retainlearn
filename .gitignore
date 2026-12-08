@@ -4,6 +4,7 @@ node_modules/
 .env.*.local
 server/public/
 client/src/dist/
+client/e2e/shots/
 .vercel
 .wrangler
 .dev.vars*

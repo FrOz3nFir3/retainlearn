@@ -1,16 +1,16 @@
 // The campus (/), for a signed-in player: in 3D (drawn by the app's frame, WorldHost.tsx) or as the 2D page, by your pick
 // on its switch or, until you pick, what the device suits (view.ts). The 2D page (the prototype's World2D): your coach
 // (Coach.tsx), today's timetable, then each subject you study as a card (how warm it is, what you missed, what's fading,
-// your mastery), the stadium, skill paths, your report card, and a way to add a subject. With today's timetable done,
-// the last bell rings here as on the 3D campus (bell.ts). While the session is checked or the campus loads, its
-// skeleton.
+// your mastery), the stadium, skill paths, your report card, and a way to add a subject (the same tiles before your
+// first subject, under a line saying how the campus fills up). With today's timetable done, the last bell rings here
+// as on the 3D campus (bell.ts). While the session is checked or the campus loads, its skeleton.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { Campus as CampusData, CampusSubject, MatchPeriod } from "@retainlearn/core";
 import { useMyUsername } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
-import { Button, buttonClass } from "#components/ui/Button.tsx";
+import { Button } from "#components/ui/Button.tsx";
 import { cardClass, cardLinkClass } from "#components/ui/Card.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
@@ -19,18 +19,18 @@ import { Page } from "#components/ui/Page.tsx";
 import { toast } from "#components/ui/Toast.tsx";
 import { dayName, pct, plural } from "#utils/format.ts";
 import { useBellAt } from "./bell.ts";
-import { useCampus, useSaveSettingsMutation } from "./campusApi.ts";
+import { useCampus } from "./campusApi.ts";
 import { CampusSkeleton, SUBJECTS_GRID, SUBJECTS_HEADING, ViewSwitch } from "./CampusSkeleton.tsx";
 import { CoachCard, CoachTalk, useCoach } from "./Coach.tsx";
-import { SUBJECT_STATUS, pennantOf, subjectPath } from "./subjects.ts";
+import { ADD_SUBJECT_HREF, SUBJECT_STATUS, pennantOf, subjectPath } from "./subjects.ts";
 import { Timetable } from "./Timetable.tsx";
-import { keepView, setBroken, shows3d, useBroken, useWorld, webglWorks } from "./view.ts";
+import { keepView, shows3d, useBroken, usePickView, useWorld, webglWorks } from "./view.ts";
 
 
 export default function Campus() {
   const session = useSession();
   const campus = useCampus(session !== "in");
-  const [save] = useSaveSettingsMutation();
+  const pick = usePickView();
   // 3D that didn't start, or stopped, on this device: the 2D page until you try 3D again (view.ts).
   const broken = useBroken();
   const world = useWorld();
@@ -42,10 +42,6 @@ export default function Campus() {
   if (!campus.data) return <CampusSkeleton />;
   // In 3D, the app's frame draws the campus (WorldHost.tsx), and this page leaves the screen to it.
   if (world.shown) return null;
-  const pick = (in3d: boolean) => {
-    setBroken(false);
-    void save({ view3d: in3d });
-  };
   return <CampusView campus={campus.data} onPick={pick} broken={broken} />;
 }
 
@@ -58,7 +54,8 @@ function Failed({ retry }: { retry: () => void }) {
 }
 
 function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (in3d: boolean) => void; broken: boolean }) {
-  const fading = new Map(campus.fading.map((f) => [f.category, f.count]));
+  // Each subject's fading player cards: its topics' added up.
+  const fading = campus.fading.reduce((bySubject, f) => bySubject.set(f.category, (bySubject.get(f.category) ?? 0) + f.count), new Map<string, number>());
   const subjects = campus.subjects.toSorted((a, b) => a.plot - b.plot);
   const coach = useCoach(campus, useMyUsername());
   const todaysMatch = campus.timetable.find((p) => p.kind === "match");
@@ -93,65 +90,53 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
         <h2 id="subjects-title" className={SUBJECTS_HEADING}>
           Your subjects
         </h2>
-        {subjects.length === 0 ? (
-          <Empty
-            icon="building"
-            title="Your campus is empty"
-            body="Every subject you study becomes a building here, warming up as you learn. Start a class in any subject."
-            action={
-              <Link to="/subjects" className={buttonClass("primary")}>
-                Find a subject
-              </Link>
-            }
-          />
-        ) : (
-          <ul className={SUBJECTS_GRID}>
-            {subjects.map((subject) => (
-              <li key={subject.category}>
-                <SubjectCard subject={subject} fading={fading.get(subject.category) ?? 0} />
-              </li>
-            ))}
-            <li>
-              <StadiumTile match={todaysMatch?.kind === "match" ? todaysMatch : null} />
+        {subjects.length === 0 && <p className="mb-3 text-sm text-pretty text-ink/60">Your campus is empty: every subject you study becomes a building here, warming up as you learn.</p>}
+        <ul className={SUBJECTS_GRID}>
+          {subjects.map((subject) => (
+            <li key={subject.category}>
+              <SubjectCard subject={subject} fading={fading.get(subject.category) ?? 0} />
             </li>
-            <li>
-              {/* Skill paths (the prototype's noticeboard, as a tile): and the path you follow, how far along it you are. */}
-              <article className={cardClass}>
-                <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                  <Icon name="path" className="size-5 shrink-0 text-brand" />
-                  <Link to="/paths" data-card-link className={cardLinkClass}>
-                    Paths
-                  </Link>
-                </h3>
-                <p className="mt-1 text-xs text-ink/50">Step-by-step routes through a subject.</p>
-                {campus.player.path && (
-                  <div className="mt-auto pt-3">
-                    <Chip tone="brand">{campus.player.path.current ? `Your path: step ${campus.player.path.current.n} of ${campus.player.path.total}` : "Your path: all done"}</Chip>
-                  </div>
-                )}
-              </article>
-            </li>
-            <li>
-              <article className={cardClass}>
-                <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                  <Icon name="report" className="size-5 shrink-0 text-brand" />
-                  <Link to="/report-card" data-card-link className={cardLinkClass}>
-                    Report card
-                  </Link>
-                </h3>
-                <p className="mt-1 text-xs text-ink/50">How you're doing overall, set by set.</p>
-              </article>
-            </li>
-            <li>
-              <Link
-                to="/subjects"
-                className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                <Icon name="plus" className="size-4" /> Add a subject
-              </Link>
-            </li>
-          </ul>
-        )}
+          ))}
+          <li>
+            <StadiumTile match={todaysMatch?.kind === "match" ? todaysMatch : null} />
+          </li>
+          <li>
+            {/* Skill paths (the prototype's noticeboard, as a tile): and the path you follow, how far along it you are. */}
+            <article className={cardClass}>
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <Icon name="path" className="size-5 shrink-0 text-brand" />
+                <Link to="/paths" data-card-link className={cardLinkClass}>
+                  Paths
+                </Link>
+              </h3>
+              <p className="mt-1 text-xs text-ink/50">Step-by-step routes through a subject.</p>
+              {campus.player.path && (
+                <div className="mt-auto pt-3">
+                  <Chip tone="brand">{campus.player.path.current ? `Your path: step ${campus.player.path.current.n} of ${campus.player.path.total}` : "Your path: all done"}</Chip>
+                </div>
+              )}
+            </article>
+          </li>
+          <li>
+            <article className={cardClass}>
+              <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
+                <Icon name="report" className="size-5 shrink-0 text-brand" />
+                <Link to="/report-card" data-card-link className={cardLinkClass}>
+                  Report card
+                </Link>
+              </h3>
+              <p className="mt-1 text-xs text-ink/50">How you're doing overall, set by set.</p>
+            </article>
+          </li>
+          <li>
+            <Link
+              to={ADD_SUBJECT_HREF}
+              className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              <Icon name="plus" className="size-4" /> Add a subject
+            </Link>
+          </li>
+        </ul>
       </section>
     </Page>
   );

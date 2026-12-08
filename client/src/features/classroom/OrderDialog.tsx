@@ -9,7 +9,7 @@
 // Closing with changes not saved asks first, in the dialog's own footer.
 import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { orderedFlashcards, reviewLoad, setRounds, shortTopic } from "@retainlearn/core";
+import { orderedFlashcards, placeQuestions, reviewLoad, setRounds, shortTopic } from "@retainlearn/core";
 import type { StudySetContent } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { Button } from "#components/ui/Button.tsx";
@@ -36,12 +36,9 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
   const authors = useMemo(() => set.flashcards.map((f) => f._id), [set]);
   const initial = useMemo(() => orderedFlashcards(set.flashcards, order).map((f) => f._id), [set, order]);
   const byId = useMemo(() => new Map(set.flashcards.map((f) => [f._id, f])), [set]);
-  // Each topic's quiz questions, which move with it.
-  const questions = useMemo(() => {
-    const of = new Map<string, string[]>();
-    for (const q of set.questions) if (q.flashcardId) of.set(q.flashcardId, [...(of.get(q.flashcardId) ?? []), q.question]);
-    return of;
-  }, [set]);
+  // Each topic's quiz questions, which move with it: the ones linked to it, and the ones linked to no flashcard that are
+  // closest to it (core's placeQuestions, as the rounds have them).
+  const questions = useMemo(() => placeQuestions(set).byFlashcard, [set]);
   const [ids, setIds] = useState(initial);
   const [leaving, setLeaving] = useState(false);
   const [said, setSaid] = useState("");
@@ -226,9 +223,9 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
                   )}
                   {showing && (
                     <ul aria-label={`The quiz questions that move with ${topic(id)}`} className="mt-1 space-y-1 border-l-2 border-ink/10 pl-2.5">
-                      {its.map((q, k) => (
-                        <li key={k} className="line-clamp-2 text-xs text-ink/60">
-                          {textOf(q)}
+                      {its.map((q) => (
+                        <li key={q._id} className="line-clamp-2 text-xs text-ink/60">
+                          {textOf(q.question)}
                         </li>
                       ))}
                     </ul>

@@ -1,7 +1,9 @@
 // A quiz class: /study-sets/:id/quiz (?round=n, ?mix=1 or ?ids=…) and /study-sets/:id/retry-missed (retry what
 // you missed); either on a path's step (?step=, its questions), or testing out of one (?testout=1&step=). While the set and your progress load, the class's skeleton. The same class left halfway today is
-// carried on (resume.ts), with the way to start afresh. The questions are chosen once, as the class starts, so saving answers
-// (which updates your progress) never reshuffles them.
+// carried on (resume.ts), with the answers given before (what you picked, where the class said), and the way to start
+// afresh. The questions are chosen once, as the class starts, so saving answers (which updates your progress) never
+// reshuffles them. A class with no questions says where to add them, or, on a step whose questions all wait for a
+// retry, takes you there.
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { dayKey, reviewLoad } from "@retainlearn/core";
@@ -16,7 +18,7 @@ import type { StepScope } from "#features/paths/useStepScope.ts";
 import { ClassShell } from "./ClassShell.tsx";
 import { ClassSkeleton } from "./ClassSkeleton.tsx";
 import { guestProgress, keptSnapshot } from "./guestClasses.ts";
-import { classPath } from "./modes.ts";
+import { classPath, setPath } from "./modes.ts";
 import { planQuiz } from "./quizPlan.ts";
 import type { QuizPlan } from "./quizPlan.ts";
 import { QuizRun } from "./QuizRun.tsx";
@@ -73,29 +75,46 @@ function QuizStart({ set, progress: fromServer, guest, mode, params, scope }: St
     const byId = new Map(set.questions.map((q) => [q._id, q]));
     const questions = left.ids.flatMap((qid) => byId.get(qid) ?? []);
     if (questions.length !== left.ids.length) return asked;
-    const earlier = left.ids.slice(0, left.index).map((qid) => ({ id: qid, correct: answeredBefore(progress?.questions[qid], when) }));
+    // How each went: as you picked, where the class said, else as your progress has it.
+    const earlier = left.ids.slice(0, left.index).map((qid, i) => {
+      const pick = left.picks?.[i] ?? null;
+      return { id: qid, correct: pick === null ? answeredBefore(progress?.questions[qid], when) : pick === -1, pick };
+    });
     return { ...asked, plan: { ...asked.plan, questions }, start: left.index, earlier, resume: { key: left.key, seq: left.seq }, id: 0 };
   });
 
   if (!run.plan.questions.length) {
+    const onStep = scope ? `?step=${scope.pathId}.${scope.stepId}` : "";
+    // A step whose questions are all ones you missed: they wait for a retry (planQuiz).
+    const waiting = mode === "quiz" && step !== null && !step.testOut && set.questions.some((q) => step.questions.has(q._id));
     return (
       <ClassShell set={set} mode={mode}>
         <Empty
           icon="quiz"
-          title={mode === "retryMissed" ? "Nothing to retry" : "No quiz questions yet"}
+          title={mode === "retryMissed" ? "Nothing to retry" : waiting ? "Retry these first" : "No quiz questions yet"}
           body={
             mode === "retryMissed"
               ? "Every question you missed has been answered right since. Take a regular quiz instead."
-              : step
-                ? "No quiz questions are linked to this step's flashcards yet."
-                : "This set has no questions yet."
+              : waiting
+                ? "Every question in this step is one you missed. Get them right in a retry, and they're back in its quiz."
+                : step
+                  ? "No quiz questions are linked to this step's flashcards yet. Link some from the teacher's desk."
+                  : "This set has no questions yet. Add some from the teacher's desk."
           }
           action={
             mode === "retryMissed" ? (
-              <Link to={`${classPath(set._id, "quiz")}${scope ? `?step=${scope.pathId}.${scope.stepId}` : ""}`} className={buttonClass("primary")}>
+              <Link to={`${classPath(set._id, "quiz")}${onStep}`} className={buttonClass("primary")}>
                 Take a quiz
               </Link>
-            ) : undefined
+            ) : waiting ? (
+              <Link to={`${classPath(set._id, "retryMissed")}${onStep}`} className={buttonClass("primary")}>
+                Retry what you missed
+              </Link>
+            ) : (
+              <Link to={`${setPath(set._id)}/edit?view=questions`} className={buttonClass("primary")}>
+                {step ? "Link questions" : "Add questions"}
+              </Link>
+            )
           }
         />
       </ClassShell>

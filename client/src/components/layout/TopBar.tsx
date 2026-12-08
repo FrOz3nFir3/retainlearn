@@ -105,7 +105,8 @@ function SubjectSearch() {
   );
 }
 
-// Your streak, lit once today's class has kept it, and your level with the XP to the next (from the campus's data).
+// Your streak, lit once today's class or match has kept it (in words on hover, and for screen readers), and your level
+// with the XP to the next (from the campus's data).
 function PlayerStatus() {
   const campus = useCampus();
   if (!campus.data) return <SkeletonLine className="h-8 w-16 lg:w-44" />;
@@ -113,12 +114,15 @@ function PlayerStatus() {
   const into = xp - (level - 1) * XP_PER_LEVEL;
   return (
     <>
-      <p className={cx("flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-semibold", streak.keptToday ? "bg-bell-wash text-bell-ink" : "bg-ink/5 text-ink/75")}>
+      <p
+        title={streak.keptToday ? "Streak kept today" : "Do one class or match today to keep your streak"}
+        className={cx("flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-sm font-semibold", streak.keptToday ? "bg-bell-wash text-bell-ink" : "bg-ink/5 text-ink/75")}
+      >
         <Icon name="flame" className={cx("size-4", streak.count ? "text-bell" : "text-ink/30")} />
         <span className="sr-only">Streak: </span>
         <span className="tabular-nums">{streak.count}</span>
         <span className="max-sm:sr-only">{streak.count === 1 ? " day" : " days"}</span>
-        <span className="sr-only">{streak.keptToday ? ", kept today" : ", one class today keeps it"}</span>
+        <span className="sr-only">{streak.keptToday ? ", kept today" : ", one class or match today keeps it"}</span>
       </p>
       <div className="hidden min-w-28 flex-col gap-1 lg:flex">
         <p className="flex items-baseline justify-between gap-2 text-xs">
@@ -245,7 +249,7 @@ function useAccountTheme(choice: SchemeChoice): (pick: SchemeChoice) => void {
 // Your account: your profile, the theme (a setting, so behind this menu rather than a switch always on show; guide:
 // dark-mode-toggle), and signing out.
 function AccountMenu() {
-  const user = useAppSelector((state) => (state.auth as { user?: { name?: string; username?: string } | null }).user);
+  const user = useAppSelector((state) => state.auth.user);
   const { choice, deviceDark } = useColorScheme();
   const saveTheme = useAccountTheme(choice);
   const signOut = useLogout();

@@ -1,11 +1,11 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { setupListeners } from "@reduxjs/toolkit/query";
 import { apiSlice } from "../api/apiSlice";
-import authSlicer from "../features/authentication/state/authSlice";
+import authSlice from "./authSlice.ts";
 
 const reducer = {
   [apiSlice.reducerPath]: apiSlice.reducer,
-  auth: authSlicer.reducer,
+  auth: authSlice.reducer,
 };
 const store = configureStore({
   reducer,

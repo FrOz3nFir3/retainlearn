@@ -85,11 +85,12 @@ export function useSaveFailed(saver: ClassSaver): boolean {
 const KEEP_WAIT_MS = 8000;
 
 // A guest's classes kept on this device, sent to the account just signed in to (the session's cookies and CSRF token
-// already set), then your progress in each of their sets read again wherever it's shown next. Resolves once they're
-// sent, or after KEEP_WAIT_MS.
-export async function sendKeptClasses(dispatch: AppDispatch): Promise<void> {
+// already set), then your progress in each of their sets read again wherever it's shown next. Resolves with how many
+// went once they're sent, or with 0 after KEEP_WAIT_MS (they go on being sent meanwhile).
+export async function sendKeptClasses(dispatch: AppDispatch): Promise<number> {
   const sending = sendKept((setId, batch) => sendBatch(dispatch, setId, batch)).then((sent) => {
     if (sent.length) dispatch(classesApi.util.invalidateTags(sent.map((s) => ({ type: "Progress" as const, id: s.setId }))));
+    return sent.length;
   });
-  await Promise.race([sending.catch(() => {}), new Promise((resolve) => setTimeout(resolve, KEEP_WAIT_MS))]);
+  return Promise.race([sending.catch(() => 0), new Promise<number>((resolve) => setTimeout(() => resolve(0), KEEP_WAIT_MS))]);
 }

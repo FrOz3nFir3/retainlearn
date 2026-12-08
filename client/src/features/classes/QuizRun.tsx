@@ -1,15 +1,18 @@
 // A quiz under way (the prototype's QuizClass): one question at a time, its options as buttons (or keys 1 to 4, A to
 // D), what the answer did to your player card the moment it lands, and why on a miss. Each answer is saved as you go
-// (useClassSaver), so leaving loses nothing. Beside each question, what it's worth: a new player card to win, or yours
-// and its level, which turns over to what the answer did. What an answer does is worked out here with the same rule
-// the server uses (answerQuestion in packages/core), so the screen never waits for a save. The end (the prototype's):
-// a round's stars landing (else the balls), the best run, the round's panel with every round to jump to, the player
-// cards won, every answer (yours and the right one, for a miss), and the ways on: the flashcards behind your misses,
-// retry what you missed, the next round (in the order you study, as the classroom's Up next). And the XP the server
-// counted, the streak and the timetable.
+// (useClassSaver), with what you picked, so leaving loses nothing: carried on, the answers given before show as they
+// went, yours included. The last answer finishes the class as it's given (the streak, the timetable, a test out
+// checked), so leaving before the results still counts it; "See results" shows them. Beside each question, what it's
+// worth: a new player card to win, or yours and its level, which turns over to what the answer did (a card won says
+// the role it plays, in its colour). What an answer does is worked out here with the same rule the server uses
+// (answerQuestion in packages/core), so the screen never waits for a save. The end (the prototype's): a round's stars
+// landing (else the balls), the best run, the round's panel with every round to jump to, the player cards won (dealt
+// in one by one), every answer (yours and the right one, for a miss), and the ways on: the flashcards behind your
+// misses, retry what you missed, the next round (in the order you study, as the classroom's Up next). And the XP the
+// server counted, the streak and the timetable.
 import { useEffect, useRef, useState } from "react";
-import { answerQuestion, cardTopic, isPlayerCard, nextRound, playerCardStats, reviewLoad, roundState, setRounds, studySetStats, testOutPass, upNext, xpForQuestion } from "@retainlearn/core";
-import type { ClassMode, ProgressView, QuestionProgress, StudySetContent, When } from "@retainlearn/core";
+import { answerQuestion, cardTopic, costOf, isPlayerCard, nextRound, placeQuestions, playerCardStats, reviewLoad, roleOf, roundState, setRounds, studySetStats, testOutPass, upNext, xpForQuestion } from "@retainlearn/core";
+import type { ClassMode, ProgressView, QuestionProgress, SavedAnswers, StudySetContent, When } from "@retainlearn/core";
 import { Link } from "react-router-dom";
 import { useSignedIn } from "#app/hooks.ts";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
@@ -24,10 +27,10 @@ import { stadiumHref } from "#features/stadium/addresses.ts";
 import { PlayerCard } from "#features/stadium/PlayerCard.tsx";
 import type { PlayerCardFace } from "#features/stadium/PlayerCard.tsx";
 import { useGetStadiumQuery } from "#features/stadium/stadiumApi.ts";
-import { stadiumReady } from "#features/stadium/stadiumView.ts";
+import { COST_COLOR, stadiumReady } from "#features/stadium/stadiumView.ts";
 import { RichText } from "#components/ui/RichText.tsx";
 import { AnswerOption } from "./AnswerOption.tsx";
-import { ClassShell, Resumed, SAVE_FAILED, useReturnTo } from "./ClassShell.tsx";
+import { ClassShell, Kbd, Resumed, SAVE_FAILED, useReturnTo } from "./ClassShell.tsx";
 import { classPath } from "./modes.ts";
 import { Pips } from "./Pips.tsx";
 import { recallPoints } from "./recallPoints.ts";
@@ -35,7 +38,6 @@ import { RoundStrip } from "./RoundStrip.tsx";
 import type { QuizPlan } from "./quizPlan.ts";
 import { answerOptions } from "./quizPlan.ts";
 import { Summary, useWasCold } from "./Summary.tsx";
-import type { ClassResult } from "./Summary.tsx";
 import { useClassSaver, useSaveFailed } from "./useClassSaver.ts";
 import { Why } from "./Why.tsx";
 
@@ -81,17 +83,18 @@ function RewardCard({ reward, card, guest }: { reward: Reward; card: PlayerCardF
   );
 }
 
-// What a question is worth, beside it before you answer: a new player card to win (face down), or yours and its level.
-// Then what the answer did, as the card turns over: won, levelled up, kept, or slipped. It never promises a level up:
-// that needs remembering it after a gap.
-function Stake({ held, reward }: { held: QuestionProgress | undefined; reward: Reward | null }) {
+// What a question is worth, beside it before you answer: a new player card to win (face down), or yours and its level
+// (face up, in the colour of the role it plays, as the stadium shows it). Then what the answer did, as the card turns
+// over: won (and the role it plays), levelled up, kept, or slipped. It never promises a level up: that needs
+// remembering it after a gap. cost: the card's (core's costOf), which gives its role and colour.
+function Stake({ held, cost, reward }: { held: QuestionProgress | undefined; cost: number; reward: Reward | null }) {
   const holds = isPlayerCard(held);
   const text = !reward
     ? holds
       ? `Your player card, level ${held?.level}`
       : "A new player card to win"
     : reward.kind === "new"
-      ? "New player card"
+      ? `New card: ${roleOf(cost)}`
       : reward.kind === "level"
         ? `Level ${reward.from} → ${reward.to}`
         : reward.kind === "kept"
@@ -107,9 +110,10 @@ function Stake({ held, reward }: { held: QuestionProgress | undefined; reward: R
         aria-hidden="true"
         className={cx(
           "grid h-7 w-5 place-items-center rounded-[5px] text-[10px] font-bold text-white shadow-sm ring-1 ring-black/10",
-          faceUp ? "bg-brand" : "bg-night",
-          reward && "motion-safe:animate-[kit-land_0.5s_both]",
+          !faceUp && "bg-night",
+          reward && "motion-safe:animate-[kit-turn_0.5s_cubic-bezier(0.2,0.9,0.3,1.2)_both]",
         )}
+        style={faceUp ? { background: COST_COLOR[cost] } : undefined}
       >
         {faceUp ? <span className="h-4 w-2.5 rounded-[2px] border border-white/60" /> : "?"}
       </span>
@@ -118,10 +122,11 @@ function Stake({ held, reward }: { held: QuestionProgress | undefined; reward: R
   );
 }
 
-// picked: the answer you chose, null for one given before you left (it isn't kept).
+// picked: the answer you chose; for one given before you left, the wrong one you picked, when the class said (else null).
 type Answer = { id: string; correct: boolean; picked: string | null; reward: Reward };
-// A question answered before you left a class you've carried on: right, missed, or not known (null).
-export type Earlier = { id: string; correct: boolean | null };
+// A question answered before you left a class you've carried on: right, missed, or not known (null); and what you
+// picked, when the class said: the wrong answer's place among the question's, -1 for the right one (api.ts: picks).
+export type Earlier = { id: string; correct: boolean | null; pick: number | null };
 const NO_REWARD: Reward = { kind: "none", from: 0, to: 0 };
 
 type Props = {
@@ -151,16 +156,25 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const [combo, setCombo] = useState(0);
   const [best, setBest] = useState(0);
   // This sitting's, for the end: in a class carried on, the earlier ones whose outcome is known come first.
-  const [answers, setAnswers] = useState<Answer[]>(() => earlier.flatMap((e) => (e.correct === null ? [] : [{ id: e.id, correct: e.correct, picked: null, reward: NO_REWARD }])));
+  const [answers, setAnswers] = useState<Answer[]>(() =>
+    earlier.flatMap((e) => {
+      const wrong = e.pick != null && e.pick >= 0 ? questions.find((q) => q._id === e.id)?.wrongAnswers[e.pick] : undefined;
+      return e.correct === null ? [] : [{ id: e.id, correct: e.correct, picked: wrong ?? null, reward: NO_REWARD }];
+    }),
+  );
+  // What you picked for each question answered, in order, said with where the class stands (Earlier's pick).
+  const picks = useRef<(number | null)[]>(earlier.map((e) => e.pick));
   const signedIn = useSignedIn();
   const { view } = useStudyView(signedIn);
   const returnTo = useReturnTo(set._id);
   const [mine, setMine] = useState<Record<string, QuestionProgress>>(() => ({ ...(progress?.questions ?? {}) }));
   const [reward, setReward] = useState<Reward | null>(null);
-  const [result, setResult] = useState<ClassResult | null>(null);
-  const [finishing, setFinishing] = useState(false);
+  // The class's end, worked out as its last answer is given: its last batch answered (what the server said of the
+  // streak and the timetable, if it said) and, testing out, whether the step passed (null: it wasn't checked). And
+  // whether you've gone on to see it.
+  const [end, setEnd] = useState<{ xp: number; finished?: SavedAnswers["finished"]; passed: boolean | null } | null>(null);
+  const [atEnd, setAtEnd] = useState(false);
   const [sendTestOut] = useTestOutOfStepMutation();
-  const [passed, setPassed] = useState<boolean | null>(null);
   const need = testOutPass(questions.length);
   const xp = useRef(0);
   const shownAt = useRef(performance.now());
@@ -188,8 +202,8 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
 
   const pick = (i: number) => {
     const option = opts[i];
-    // Never more answers than questions: an answer key pressed while the class finishes isn't another answer.
-    if (answered || finishing || marks.length >= questions.length || !question || !option) return;
+    // Never more answers than questions: an answer key pressed after the last answer isn't another one.
+    if (answered || marks.length >= questions.length || !question || !option) return;
     const had = mine[question._id];
     const now = answerQuestion(had, option.correct, { at: new Date(), timeZone: when.timeZone });
     const next = [...marks, { correct: option.correct }];
@@ -205,29 +219,23 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
     setAnswers((list) => [...list, { id: question._id, correct: option.correct, picked: option.html, reward: got }]);
     setMarks(next);
     const ms = Math.min(MAX_MS, Math.round(performance.now() - shownAt.current));
-    saver.record({ kind: "question", itemId: question._id, correct: option.correct, ms }, { ids: questions.map((q) => q._id), index: next.length });
+    const place = option.correct ? -1 : question.wrongAnswers.indexOf(option.html);
+    picks.current = [...picks.current, option.correct || place >= 0 ? place : null];
+    saver.record({ kind: "question", itemId: question._id, correct: option.correct, ms }, { ids: questions.map((q) => q._id), index: next.length, picks: picks.current });
+    if (next.length >= questions.length) void finish([...answers, { id: question._id, correct: option.correct }]);
   };
 
-  const finish = async () => {
-    setFinishing(true);
+  // The last answer given: the class finishes there and then, and a test out is checked once it's saved (the server
+  // marks the step from its answers). The results wait for "See results".
+  const finish = async (all: readonly { id: string; correct: boolean }[]) => {
     const last = await saver.finish().catch(() => null);
-    if (testOut) {
-      const checked = await sendTestOut({ id: testOut.pathId, stepId: testOut.stepId, tz: when.timeZone ?? browserTimeZone(), answers: answers.map((a) => ({ questionId: a.id, right: a.correct })) })
-        .unwrap()
-        .then((r) => r.passed)
-        .catch(() => null);
-      setPassed(checked);
-      if (checked === null) toast("The test wasn't checked. Check your connection, then take it again.", "bell");
-      else toast(checked ? "Step passed. Next step unlocked" : "Not quite. Study this step first", checked ? "night" : "bell");
-    }
-    setResult({
-      xp: xp.current,
-      streak: last?.finished?.streak,
-      firstToday: last?.finished?.firstToday,
-      timetableDone: last?.finished?.timetableDone,
-      masteryBefore: studySetStats(set, progress, when).mastery,
-      masteryAfter: studySetStats(set, { ...progress, questions: mine }, when).mastery,
-    });
+    const passed = testOut
+      ? await sendTestOut({ id: testOut.pathId, stepId: testOut.stepId, tz: when.timeZone ?? browserTimeZone(), answers: all.map((a) => ({ questionId: a.id, right: a.correct })) })
+          .unwrap()
+          .then((r) => r.passed)
+          .catch(() => null)
+      : null;
+    setEnd({ xp: xp.current, finished: last?.finished, passed });
   };
 
   const next = () => {
@@ -235,14 +243,22 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
     setPicked(null);
     setReward(null);
     shownAt.current = performance.now();
-    if (marks.length >= questions.length) void finish();
+    if (marks.length >= questions.length) setAtEnd(true);
   };
+
+  // A test out's verdict, said as its results show.
+  const testingOut = testOut !== null;
+  useEffect(() => {
+    if (!testingOut || !atEnd || !end) return;
+    if (end.passed === null) toast("The test wasn't checked. Check your connection, then take it again.", "bell");
+    else toast(end.passed ? "Step passed. Next step unlocked" : "Not quite. Study this step first", end.passed ? "night" : "bell");
+  }, [testingOut, atEnd, end]);
 
   // Keys: 1 to 4 or A to D answer, Enter or → moves on (not also a click on the focused answer, which could answer the
   // next question for you).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (result || finishing || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
+      if (atEnd || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
       const n = "1234".includes(e.key) ? Number(e.key) - 1 : "abcd".indexOf(e.key.toLowerCase());
       if (!answered && n >= 0) pick(n);
       else if (answered && (e.key === "Enter" || e.key === "ArrowRight")) {
@@ -257,7 +273,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const right = marks.filter((m) => m.correct).length;
   const pips = questions.length <= PIPS_UP_TO;
 
-  if (result || finishing) {
+  if (atEnd) {
     // The set's rounds as they stand now, for the round's panel and what's next.
     const after = { setId: set._id, order: progress?.order ?? null, flashcards: progress?.flashcards ?? {}, questions: mine, quiz: progress?.quiz ?? { started: 0, finished: 0 }, classInProgress: null, lastAt: null };
     const rounds = setRounds(set, progress?.order, (f) => reviewLoad(recallPoints(f).length));
@@ -271,8 +287,20 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
     const won = answers.filter((a) => a.reward.kind === "new" || a.reward.kind === "level");
     const fresh = won.filter((a) => a.reward.kind === "new").length;
     const missedNow = Object.values(mine).filter((q) => q.missedOn != null).length;
-    const behind = [...new Set(answers.filter((a) => !a.correct).map((a) => questions.find((q) => q._id === a.id)?.flashcardId).filter((id): id is string => !!id && set.flashcards.some((f) => f._id === id)))];
+    // The flashcards behind your misses: each missed question's own, or, linked to none, the one it's closest to.
+    const { flashcardOf } = placeQuestions(set);
+    const behind = [...new Set(answers.filter((a) => !a.correct).map((a) => flashcardOf.get(a.id)).filter((id): id is string => !!id))];
     const textOfQuestion = (id: string) => questions.find((q) => q._id === id);
+    const passed = end?.passed ?? null;
+    const result = end && {
+      xp: end.xp,
+      streak: end.finished?.streak,
+      firstToday: end.finished?.firstToday,
+      timetableDone: end.finished?.timetableDone,
+      masteryBefore: studySetStats(set, progress, when).mastery,
+      masteryAfter: studySetStats(set, { ...progress, questions: mine }, when).mastery,
+      earned: fresh,
+    };
     return (
       <ClassShell set={set} mode={mode} progress={1} problem={problem}>
         {result ? (
@@ -312,12 +340,15 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
                       {fresh ? `${fresh} new player card${fresh === 1 ? "" : "s"}` : "Stronger player cards"}
                       {fresh && won.length > fresh ? `, ${won.length - fresh} levelled up` : ""}
                     </p>
-                    <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="The player cards this quiz won">
+                    {/* Dealt in one by one, 90 ms apart, each turning over as it comes (the prototype's); with reduced
+                        motion they're simply there (guide: dynamic-sibling-animations). Nothing in it takes the focus,
+                        so the row does, for scrolling it with the arrow keys (guide: natural-interactions). */}
+                    <ul tabIndex={0} className="flex gap-2 overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" aria-label="The player cards this quiz won">
                       {won.map((a) => {
                         const q = textOfQuestion(a.id);
                         const now = mine[a.id];
                         return q && now ? (
-                          <li key={a.id} className="shrink-0">
+                          <li key={a.id} className="shrink-0 motion-safe:animate-[kit-deal_0.55s_cubic-bezier(0.2,0.9,0.3,1.2)_both] motion-safe:[animation-delay:calc((sibling-index()-1)*90ms)]">
                             <PlayerCard card={cardOf(q, now)} size="mini" />
                           </li>
                         ) : null;
@@ -424,20 +455,31 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
       bar={
         answered ? (
           <Button tone="primary" data-autofocus className="w-full sm:w-auto" onClick={next}>
-            {marks.length < questions.length ? "Next question" : "See results"}
+            {marks.length < questions.length ? "Next question" : "See results"} <Kbd>Enter</Kbd>
           </Button>
         ) : (
-          <span className="mr-auto text-sm text-ink/50">Pick an answer, or press 1–4</span>
+          <span className="mr-auto text-sm text-ink/50">
+            Pick an answer
+            <span className="pointer-coarse:hidden">
+              , or press <Kbd>1</Kbd>–<Kbd>4</Kbd>
+            </span>
+          </span>
         )
       }
     >
       {onRestart && marks.length === start && start > 0 && (
-        <Resumed text={`Picking up where you left off: ${start} of ${questions.length} answered.`} onRestart={onRestart} />
+        <Resumed text={`Picking up where you left off: ${start} of ${questions.length} answered, ${right} right.`} onRestart={onRestart} />
       )}
       <div className="panel bg-surface p-5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-xs font-semibold text-brand">Question {index + 1}</p>
-          <Stake held={answered ? (progress?.questions[question._id] ?? undefined) : mine[question._id]} reward={answered ? reward : null} />
+          {/* A long quiz has a bar, not balls, in its header: its run of right answers is said here instead. */}
+          {!pips && combo >= 2 && (
+            <span key={combo} className="rounded-full bg-bell-wash px-2 py-0.5 text-xs font-bold text-bell-ink motion-safe:animate-[kit-land_0.5s_both]">
+              {combo} in a row
+            </span>
+          )}
+          <Stake held={answered ? (progress?.questions[question._id] ?? undefined) : mine[question._id]} cost={costOf(question)} reward={answered ? reward : null} />
         </div>
         <RichText html={question.question} className="mt-1 text-[17px] font-medium text-ink" />
       </div>

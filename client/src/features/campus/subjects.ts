@@ -16,6 +16,9 @@ export const SUBJECT_STATUS: Record<SubjectStatus, { label: string; tone: ChipTo
 
 // A subject's page: its name as it's kept, in the address (the name as typed reaches the same page).
 export const subjectPath = (name: string): string => `/subjects/${encodeURIComponent(name)}`;
+// "Add a subject" (the 2D campus's tile, the 3D campus's free plot): the subjects page with its New subject form open
+// and focused, the prototype's ?add=1 (Subjects.tsx opens it, then takes the flag out of the address).
+export const ADD_SUBJECT_HREF = "/subjects?add=1";
 
 // A study set's one status as a chip (core's studySetStatus), the same on the report card and the subject's page.
 export const SET_STATUS_TONE: Record<StudySetStatus["key"], ChipTone> = { empty: "neutral", new: "neutral", missed: "rose", fading: "orange", mastered: "mint", inProgress: "brand" };

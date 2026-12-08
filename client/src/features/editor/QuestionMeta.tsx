@@ -1,12 +1,11 @@
 // Small pieces the quiz question screens share (the prototype's QuizMeta): whether a question has a "why" (the flashcard
 // that teaches it, or an explanation) for the people who miss it, its difficulty and answer time as a chip and in words,
 // and the flashcards most likely to teach it, linked with one tap.
-import { ANSWER_TIME, DIFFICULTY, timeParts } from "@retainlearn/core";
+import { ANSWER_TIME, DIFFICULTY, WEAK_MATCH, timeParts } from "@retainlearn/core";
 import type { Difficulty, QuestionContent } from "@retainlearn/core";
 import { Chip } from "#components/ui/Chip.tsx";
 import type { ChipTone } from "#components/ui/Chip.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
-import { WEAK_MATCH } from "#features/classes/why.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
@@ -22,19 +21,23 @@ export function whyOf(question: { flashcardId: string | null; explanation: strin
 
 const TONE: Record<Difficulty, ChipTone> = { easy: "mint", medium: "bell", hard: "rose" };
 
-// A difficulty an editor picked is a solid chip; the estimate (Auto) a dashed one.
+// A difficulty an editor picked is a solid chip; the estimate (Auto) a dashed one. On hover, which it is, in words.
 export function DifficultyChip({ question }: { question: QuestionContent }) {
   const t = timeParts(question);
   const name = DIFFICULTY[t.level].label;
   return t.tagged ? (
-    <Chip tone={TONE[t.level]}>
-      <Icon name="clock" className="size-3" /> {name}, {t.seconds} s<span className="sr-only"> to answer in matches</span>
-    </Chip>
+    <span title={`Tagged ${name.toLowerCase()} by an editor. ${t.seconds} s to answer in matches.`} className="inline-flex">
+      <Chip tone={TONE[t.level]}>
+        <Icon name="clock" className="size-3" /> {name}, {t.seconds} s<span className="sr-only"> to answer in matches</span>
+      </Chip>
+    </span>
   ) : (
-    // Dashed as an outline, not a border: every chip stays one height, as the skeleton's rows are.
-    <Chip className="!bg-transparent outline-1 -outline-offset-1 outline-ink/25 outline-dashed">
-      <Icon name="clock" className="size-3" /> Auto: {name}, {t.seconds} s<span className="sr-only"> to answer in matches</span>
-    </Chip>
+    <span title={`Difficulty estimated from the content. ${t.seconds} s to answer in matches. Set a difficulty to override.`} className="inline-flex">
+      {/* Dashed as an outline, not a border: every chip stays one height, as the skeleton's rows are. */}
+      <Chip className="!bg-transparent outline-1 -outline-offset-1 outline-ink/25 outline-dashed">
+        <Icon name="clock" className="size-3" /> Auto: {name}, {t.seconds} s<span className="sr-only"> to answer in matches</span>
+      </Chip>
+    </span>
   );
 }
 
@@ -51,7 +54,7 @@ export function timeText(t: ReturnType<typeof timeParts>): string {
   return bits.join(", ");
 }
 
-// Up to three likely flashcards, best first (why.ts's closestFlashcards), each a toggle: value is the one linked.
+// Up to three likely flashcards, best first (core's closestFlashcards), each a toggle: value is the one linked.
 type Props = {
   picks: readonly { index: number; score: number }[];
   flashcards: readonly { _id: string; question: string }[];

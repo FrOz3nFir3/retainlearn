@@ -11,7 +11,7 @@ import mongoose from "mongoose";
 import env from "../src/config/env.js";
 import { runMigrations } from "../src/migrations/runner.js";
 import Users from "../src/models/users/users.mongo.js";
-import Cards from "../src/models/cards/cards.mongo.js";
+import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import { listedFilter, studySetContent, subjectsPage } from "../src/models/studySets/studySets.model.ts";
 import { userDetailsProjection } from "../src/utils/constants.js";
 
@@ -64,23 +64,23 @@ try {
   }
 
   // --- Study sets
-  const sets = await Cards.countDocuments();
+  const sets = await StudySet.countDocuments();
   console.log(`\nStudy sets: ${sets}`);
   const stillCards = (await mongoose.connection.db.listCollections({ name: "cards" }, { nameOnly: true }).toArray()).length > 0;
   if (!sets && stillCards) {
-    note(`they're still in \`cards\` here: 0002 renames it to \`${Cards.collection.name}\` when this version starts, so check again after the deploy`);
+    note(`they're still in \`cards\` here: 0002 renames it to \`${StudySet.collection.name}\` when this version starts, so check again after the deploy`);
   }
   // Their fields' names since 0010, the only ones the code reads: a database's old ones (main-topic, review, quizzes…)
   // are renamed when this version starts.
   const renamed = (await mongoose.connection.db.collection("migrations").countDocuments({ _id: "0010-field-names" })) > 0;
-  const oldNames = await Cards.countDocuments({ $or: ["main-topic", "sub-topic", "review", "quizzes"].map((name) => ({ [name]: { $exists: true } })) });
+  const oldNames = await StudySet.countDocuments({ $or: ["main-topic", "sub-topic", "review", "quizzes"].map((name) => ({ [name]: { $exists: true } })) });
   if (!renamed && oldNames) note(`${oldNames} have the old field names: 0010 renames them when this version starts, so check again after the deploy`);
   else check(oldNames === 0, `every set has the new field names (0010): ${oldNames} don't`);
-  const badLists = await Cards.countDocuments({ $or: [notArray("flashcards"), notArray("questions")] });
+  const badLists = await StudySet.countDocuments({ $or: [notArray("flashcards"), notArray("questions")] });
   if (renamed || !oldNames) check(badLists === 0, `every set has flashcard and question lists (its page counts them): ${badLists} don't`);
-  const noCategory = await Cards.countDocuments({ category: { $not: { $type: "string" } } });
+  const noCategory = await StudySet.countDocuments({ category: { $not: { $type: "string" } } });
   check(noCategory === 0, `every set has a category: ${noCategory} don't`);
-  const listed = await Cards.countDocuments(listedFilter());
+  const listed = await StudySet.countDocuments(listedFilter());
   note(`${listed} listed, ${sets - listed} unlisted (a missing "listed" counts as listed)`);
   const { subjects } = await subjectsPage("", 1, 100_000);
   const inSubjects = subjects.reduce((n, s) => n + s.sets, 0);
@@ -88,7 +88,7 @@ try {
 
   let pagesBroken = 0;
   let pagesUnlisted = 0;
-  const ids = await Cards.find({}, { _id: 1 }).limit(1000).lean();
+  const ids = await StudySet.find({}, { _id: 1 }).limit(1000).lean();
   for (const { _id } of ids) {
     try {
       const page = await studySetContent(_id.toString());
@@ -100,7 +100,7 @@ try {
   }
   check(pagesBroken === 0, `every set's page loads (${ids.length - pagesBroken} of ${ids.length})`);
   note(`${pagesUnlisted} of those pages ask search engines not to index them (unlisted sets)`);
-  const [{ n: orphans = 0 } = {}] = await Cards.aggregate([
+  const [{ n: orphans = 0 } = {}] = await StudySet.aggregate([
     {
       $lookup: {
         from: "users",
@@ -113,7 +113,7 @@ try {
     { $count: "n" },
   ]);
   note(`${orphans} sets whose author account no longer exists (their pages still load)`);
-  const [{ biggest = 0 } = {}] = await Cards.aggregate([{ $group: { _id: null, biggest: { $max: { $bsonSize: "$$ROOT" } } } }]);
+  const [{ biggest = 0 } = {}] = await StudySet.aggregate([{ $group: { _id: null, biggest: { $max: { $bsonSize: "$$ROOT" } } } }]);
   note(`the biggest set is ${Math.round(biggest / 1024)} KB (MongoDB's limit is 16 MB)`);
 
   // --- Migrations: the ones this database hasn't had, which the server runs by itself when this version starts.

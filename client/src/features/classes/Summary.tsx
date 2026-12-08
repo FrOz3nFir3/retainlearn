@@ -1,6 +1,6 @@
 // The end of a class, for review and quiz alike: what finished, the XP it earned counting up to its total, the streak
 // if this was the day's first class, the timetable's bell when this class completed it, its subject warm again when it
-// had gone cold, and mastery before and after.
+// had gone cold, and mastery before and after. Going back from it, the rewards follow you as toasts (cheer).
 // hero: the class's big moment under the title (a round's stars, the recall ring). lines: more [label, value] rows.
 import { useEffect, useState } from "react";
 import type { Campus } from "@retainlearn/core";
@@ -9,10 +9,13 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useSignedIn } from "#app/hooks.ts";
 import { buttonClass } from "#components/ui/Button.tsx";
-import { pct } from "#utils/format.ts";
+import { toast } from "#components/ui/Toast.tsx";
+import type { ToastTone } from "#components/ui/Toast.tsx";
+import { pct, plural } from "#utils/format.ts";
 import { useReturnTo } from "./ClassShell.tsx";
 
-export type ClassResult = { xp: number; streak?: number; firstToday?: boolean; timetableDone?: boolean; masteryBefore?: number; masteryAfter?: number };
+// earned: the player cards a quiz won.
+export type ClassResult = { xp: number; streak?: number; firstToday?: boolean; timetableDone?: boolean; masteryBefore?: number; masteryAfter?: number; earned?: number };
 
 const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
@@ -62,6 +65,17 @@ function backTo(returnTo: string, signedIn: boolean): string {
   } catch {
     return "the subject";
   }
+}
+
+// Going back, the class's rewards follow you, one toast after another (the prototype's returnFromClass): the XP, the
+// player cards a quiz won, the subject warm again, the streak kept. Each is on the summary too, so a toast missed
+// loses nothing. Not a guest's: theirs come once they sign in.
+function cheer(result: ClassResult, category: string | undefined, warmAgain: boolean): void {
+  const later = (ms: number, text: string, tone?: ToastTone) => window.setTimeout(() => toast(text, tone), ms);
+  if (result.xp) later(300, `+${result.xp} XP`, "bell");
+  if (result.earned) later(800, `${plural(result.earned, "new card")} for your collection`, "brand");
+  if (warmAgain && category) later(1300, `${category} is warm again`, "mint");
+  if (result.firstToday && result.streak) later(1800, `Streak kept: ${plural(result.streak, "day")}`, "bell");
 }
 
 // category: the set's subject; back on the 3D campus, its building sparkles for the class just finished.
@@ -116,7 +130,15 @@ export function Summary({ setId, category, title = "Class finished", result, war
           </Link>
         )}
         {actions}
-        <Link to={returnTo} state={result && signedIn && category && returnTo === "/" ? { celebrate: category } : undefined} className={buttonClass("primary")}>
+        <Link
+          to={returnTo}
+          state={result && signedIn && category && returnTo === "/" ? { celebrate: category } : undefined}
+          // A plain click goes back here; one with a modifier opens another tab, and this page stays.
+          onClick={(e) => {
+            if (result && signedIn && e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) cheer(result, category, warmAgain);
+          }}
+          className={buttonClass("primary")}
+        >
           Back to {backTo(returnTo, signedIn)}
         </Link>
       </div>

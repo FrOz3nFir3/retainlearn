@@ -7,6 +7,8 @@
 // as player cards and haven't missed since.
 // Counting a flashcard's recall points reads its answer's HTML, which needs a browser, so the caller passes each
 // flashcard's points count in (loadOf), and the rules stay plain.
+import { WEAK_MATCH, closestFlashcards } from "./closestFlashcards.ts";
+import type { FlashcardText, QuestionText } from "./closestFlashcards.ts";
 import { daysSince } from "./days.ts";
 import { isFading, isPlayerCard } from "./playerCards.ts";
 import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types.ts";
@@ -17,14 +19,15 @@ export const MIN_POINTS = 2; // fewer recall points than this, and a flashcard i
 export const WHOLE_LOAD = 4; // a flashcard reviewed whole, in recall points
 export const MIX_READY = 3; // player cards you must hold in a set before a mixed quiz is worth it
 
-type Flashcard = { _id: string };
-type Question = { _id: string; flashcardId?: string | null };
+type Flashcard = { _id: string } & FlashcardText;
+type Question = { _id: string; flashcardId?: string | null } & QuestionText;
 type ProgressLike = { flashcards?: ItemMap<FlashcardProgress>; questions?: ItemMap<QuestionProgress> } | null | undefined;
 
 export type Round<C extends Flashcard = Flashcard, Q extends Question = Question> = {
   n: number;
   flashcards: C[];
   questions: Q[];
+  guessed: number; // its questions linked to no flashcard, here because the closest flashcard is
   load: number; // recall points to review
   flashcardIds: string[];
 };
@@ -42,23 +45,51 @@ export function orderedFlashcards<C extends Flashcard>(flashcards: readonly C[],
   return [...mine, ...flashcards.filter((c) => !placed.has(c._id))];
 }
 
-// A round is a few flashcards in a row with the questions linked to them, so a review and a quiz on the same topics.
-// Questions linked to no flashcard of the set make rounds of their own at the end.
+// Which flashcard each question goes with: the one it's linked to. Linking a question stays optional, so one linked to
+// no flashcard of the set goes with the flashcard closest to it, the guess "Why?" makes (guessed), when one comes close
+// enough; the few no flashcard comes close to, and every question of a set without flashcards, are extra. flashcardOf:
+// each placed question's flashcard. Worked out once for a set's content (a new list after any change), whatever the
+// order.
+export type Placed<Q> = { byFlashcard: ReadonlyMap<string, readonly Q[]>; flashcardOf: ReadonlyMap<string, string>; guessed: ReadonlySet<string>; extra: readonly Q[] };
+const placements = new WeakMap<readonly Question[], { flashcards: readonly Flashcard[]; placed: Placed<Question> }>();
+export function placeQuestions<Q extends Question>(set: { flashcards: readonly Flashcard[]; questions: readonly Q[] }): Placed<Q> {
+  const hit = placements.get(set.questions);
+  if (hit?.flashcards === set.flashcards) return hit.placed as Placed<Q>;
+  const ids = new Set(set.flashcards.map((c) => c._id));
+  const byFlashcard = new Map<string, Q[]>();
+  const flashcardOf = new Map<string, string>();
+  const guessed = new Set<string>();
+  const extra: Q[] = [];
+  const put = (flashcardId: string, q: Q) => {
+    byFlashcard.set(flashcardId, [...(byFlashcard.get(flashcardId) ?? []), q]);
+    flashcardOf.set(q._id, flashcardId);
+  };
+  for (const q of set.questions) {
+    if (q.flashcardId && ids.has(q.flashcardId)) put(q.flashcardId, q);
+    else {
+      const best = closestFlashcards(q, set.flashcards, 1)[0];
+      const flashcard = best && best.score >= WEAK_MATCH ? set.flashcards[best.index] : undefined;
+      if (flashcard) {
+        put(flashcard._id, q);
+        guessed.add(q._id);
+      } else extra.push(q);
+    }
+  }
+  const placed = { byFlashcard, flashcardOf, guessed, extra };
+  placements.set(set.questions, { flashcards: set.flashcards, placed });
+  return placed;
+}
+
+// A round is a few flashcards in a row with the questions that go with them (placeQuestions), so a review and a quiz on
+// the same topics; extra questions make rounds of their own at the end.
 export function setRounds<C extends Flashcard, Q extends Question>(
   set: { flashcards: readonly C[]; questions: readonly Q[] },
   order: readonly string[] | null | undefined,
   loadOf: (flashcard: C) => number,
 ): Round<C, Q>[] {
-  const ids = new Set(set.flashcards.map((c) => c._id));
-  const byFlashcard = new Map<string, Q[]>();
-  const extra: Q[] = [];
-  for (const q of set.questions) {
-    if (q.flashcardId && ids.has(q.flashcardId)) byFlashcard.set(q.flashcardId, [...(byFlashcard.get(q.flashcardId) ?? []), q]);
-    else extra.push(q);
-  }
-
-  const built: Omit<Round<C, Q>, "n" | "flashcardIds">[] = [];
-  let round: Omit<Round<C, Q>, "n" | "flashcardIds"> | null = null;
+  const { byFlashcard, guessed, extra } = placeQuestions(set);
+  const built: Omit<Round<C, Q>, "n" | "guessed" | "flashcardIds">[] = [];
+  let round: Omit<Round<C, Q>, "n" | "guessed" | "flashcardIds"> | null = null;
   for (const flashcard of orderedFlashcards(set.flashcards, order)) {
     round ??= { flashcards: [], questions: [], load: 0 };
     round.flashcards.push(flashcard);
@@ -77,7 +108,7 @@ export function setRounds<C extends Flashcard, Q extends Question>(
     last.load += round.load;
   } else if (round) built.push(round);
   for (let i = 0; i < extra.length; i += ROUND) built.push({ flashcards: [], questions: extra.slice(i, i + ROUND), load: 0 });
-  return built.map((r, i) => ({ ...r, n: i + 1, flashcardIds: r.flashcards.map((c) => c._id) }));
+  return built.map((r, i) => ({ ...r, n: i + 1, guessed: r.questions.filter((q) => guessed.has(q._id)).length, flashcardIds: r.flashcards.map((c) => c._id) }));
 }
 
 const itemOf = <T>(map: ItemMap<T> | undefined, id: string): T | undefined => (map instanceof Map ? map.get(id) : map?.[id]);

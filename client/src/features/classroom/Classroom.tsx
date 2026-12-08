@@ -2,13 +2,14 @@
 // round shows (both its review and its quiz, or one of them: a setting), what to do next, going over or retrying what
 // you missed, a mixed quiz of what you hold, and the rounds, in your order or the author's ("Change order"), each opening
 // in place to its flashcards and quiz questions; then the teacher's desk (the editor's parts, with their counts), About
-// (what it is, who made it and when, its details edited in place) and the noticeboard (the latest changes). While the
-// set, your progress and your settings load, its skeleton. Someone not signed in can study, and is told signing in
-// saves it. The description is the editor's HTML, shown as user content.
+// (what it is, who made it and when, and the way to change its details: the editor's Details dialog,
+// /edit?details=open) and the noticeboard (the latest changes). While the set, your progress and your settings load,
+// its skeleton. Someone not signed in can study, and is told signing in saves it. The description is the editor's
+// HTML, shown as user content.
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { isClassStep, isPlayerCard, reviewLoad, roundState, setRounds, shortTopic, studyPlan, studySetStats } from "@retainlearn/core";
+import { isClassStep, isPlayerCard, reviewLoad, roundState, setRounds, studyPlan, studySetStats } from "@retainlearn/core";
 import type { NextStep, PathView, ProgressView, StudySetContent, StudyView, When } from "@retainlearn/core";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useGetPathQuery } from "#features/paths/pathsApi.ts";
@@ -46,6 +47,8 @@ import { ReadItem } from "./ReadItem.tsx";
 import { ReportDialog } from "./ReportDialog.tsx";
 import { RoundList } from "./Rounds.tsx";
 import type { Reading, SetRound } from "./Rounds.tsx";
+import { UpNext } from "./UpNext.tsx";
+import { upNextView } from "./useNextClass.ts";
 import { useStudyView } from "./useStudyView.ts";
 
 
@@ -117,44 +120,6 @@ function Action({ to, returnTo, icon, title, body, go = "Start" }: { to: string;
   );
 }
 
-// The one next thing to do, as a big button (the prototype's UpNext). For a round in Both, its review and its quiz
-// side by side: the done one ticked, the one it starts lit.
-type Next = { to: string; icon: IconName; label: string; note: string; steps?: { text: string; state: "done" | "now" | "later" }[] };
-function UpNext({ next, returnTo }: { next: Next; returnTo: string }) {
-  return (
-    <Link
-      to={next.to}
-      state={{ returnTo }}
-      className={cx(buttonClass("primary"), "w-full justify-start! gap-3 px-4! py-3! text-left")}
-      aria-label={`Up next: ${next.label}, ${next.steps ? next.steps.map((s) => `${s.text} ${s.state === "done" ? "done" : s.state === "now" ? "now" : "after"}`).join(", ") : next.note}`}
-    >
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/15">
-        <Icon name={next.icon} className="size-5" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-semibold text-white/70">Up next</span>
-        <span className="block text-[15px] leading-tight">{next.label}</span>
-        {next.steps ? (
-          <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px] font-semibold">
-            {next.steps.map((s, i) => (
-              <span key={s.text} className="flex items-center gap-1">
-                <span className={cx("flex items-center gap-1 rounded-full px-2 py-0.5", s.state === "now" ? "bg-white text-brand" : s.state === "done" ? "bg-white/15 text-white/85" : "bg-white/10 text-white/60")}>
-                  {s.state === "done" && <Icon name="check" className="size-3" />}
-                  {s.text}
-                </span>
-                {i < (next.steps?.length ?? 0) - 1 && <Icon name="chevronRight" className="size-3 text-white/50" />}
-              </span>
-            ))}
-          </span>
-        ) : (
-          <span className="block text-xs font-medium text-white/75">{next.note}</span>
-        )}
-      </span>
-      <Icon name="chevronRight" className="size-5 shrink-0" />
-    </Link>
-  );
-}
-
 // overRoom: in 3D, the classroom is a panel over the world (the side panel): over its room, the building opened up
 // behind it, or over the campus for a subject that isn't on it (no building).
 type ViewProps = {
@@ -190,18 +155,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
   const view = plan.view;
   const next = plan.next;
   const hrefOf = (action: NextStep["action"]) => (isClassStep(action) ? stepPath(set._id, action) : stadiumHref({ subject: set.category, topic: stadium?.topic ?? set.topic, set: action.stadium.set ? set._id : null }));
-  // In Both, a round says its first topic.
-  const topicOf = (n: number) => {
-    const first = rounds[n - 1]?.flashcards[0];
-    return first ? shortTopic(textOf(first.question)) : "quiz questions";
-  };
-  const upNextButton: Next | null = next && {
-    to: hrefOf(next.action),
-    icon: next.icon,
-    label: next.kind === "round" && view === "both" && next.round ? `${next.label}: ${topicOf(next.round)}` : next.label,
-    note: next.note,
-    steps: next.steps,
-  };
+  const upNextButton = next && upNextView(next, rounds, view, hrefOf(next.action));
 
   return (
     <Page

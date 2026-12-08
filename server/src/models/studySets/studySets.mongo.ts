@@ -1,8 +1,13 @@
 import { Schema, model } from "mongoose";
+import type { Types } from "mongoose";
+
+// Study sets: a subject's topic and subtopic, their flashcards and quiz questions, who wrote and reviews them (the code
+// reads and writes them in studySets.model.ts and studySetEdits.model.ts). Stored in `study_sets`, renamed from `cards`
+// by migration 0002, so the database says what they are; the model was renamed from "Card" on 2026-12-08. Raw
+// queries name the collection through `StudySet.collection.name`, never as a string.
 
 // The fields have the API's names since migration 0010 (before it: main-topic, sub-topic, review, quizzes, and a
-// question's quizQuestion, quizAnswer, options and minimumOptions). studySets.model.ts still reads a set under the old
-// names when it has them (see "The old names" there).
+// question's quizQuestion, quizAnswer, options and minimumOptions).
 
 // wrongAnswers: the other options, as HTML (1 to 7, core's EDITING). difficulty: its editors' (null: Auto, estimated
 // from its content); explanation: why the answer is right, in HTML, shown first under "Why?" ("" for none). Both from
@@ -24,7 +29,7 @@ const flashcardSchema = new Schema({
   recall: { type: Schema.Types.Mixed, default: null },
 });
 
-const cardsSchema = new Schema(
+const studySetSchema = new Schema(
   {
     topic: {
       type: String,
@@ -61,7 +66,9 @@ const cardsSchema = new Schema(
     },
     reviewers: {
       type: [{ type: Schema.Types.ObjectId, ref: "User" }],
-      default: function () { return [this.author]; }
+      default: function (this: { author: Types.ObjectId }) {
+        return [this.author];
+      },
     },
     // Whether the set appears in the categories, the category pages and the sitemap, and can be indexed by search
     // engines (P0-14). Missing means listed: every set from before this field is. A new account's sets start with
@@ -84,13 +91,10 @@ const cardsSchema = new Schema(
 
 // A person's sets, the last changed first: their profile's list, and how many they made in the last day (the cap on
 // making them). Made by migration 0009.
-cardsSchema.index({ author: 1, updatedAt: -1 });
+studySetSchema.index({ author: 1, updatedAt: -1 });
 // One set to a name: in a subject, no two sets share a topic and subtopic, exactly as typed (after core's tidySpaces).
 // nameTaken (studySets.model.ts) checks first, to say so; this makes it certain when two are made or renamed at once.
 // Its subject first, so it also finds a subject's sets. Made by migration 0010.
-cardsSchema.index({ category: 1, topic: 1, subtopic: 1 }, { unique: true });
+studySetSchema.index({ category: 1, topic: 1, subtopic: 1 }, { unique: true });
 
-// Study sets. Their model is still called "Card" (the code reads them in studySets.model.ts); the collection was renamed
-// from `cards` to `study_sets` (migrations/0002-study-set-names.js), so the database says what they are. Raw queries
-// name it through `Card.collection.name`, never as a string.
-export default model("Card", cardsSchema, "study_sets");
+export default model("StudySet", studySetSchema, "study_sets");
