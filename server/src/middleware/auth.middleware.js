@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { verifyCSRFToken } from "../routes/user/auth.controller.js";
+import { clearAccessCookie, verifyCSRFToken } from "../routes/user/auth.controller.js";
 import env from "../config/env.js";
 
 const ACCESS_TOKEN_SECRET = env.ACCESS_TOKEN_SECRET;
@@ -18,7 +18,7 @@ export function attachTokenIfAuthenticated(req, res, next) {
     req.token = decoded;
   } catch (err) {
     if (err.name === "TokenExpiredError" || err.name === "JsonWebTokenError") {
-      res.clearCookie("jwt_access");
+      clearAccessCookie(res); // on its path, /api: cleared without it, the browser kept it
     }
   }
 

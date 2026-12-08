@@ -70,6 +70,30 @@ test("a profile's list of sets, cached, changes as soon as a set is made or edit
   assert.equal(afterSaving.cards.find((set) => set._id === _id)?.reviewLength, 1);
 });
 
+test("someone's profile, cached once for every viewer, changes as soon as they change their name", async () => {
+  // Cached by a visitor first: the copy everyone is served. It used to be tagged with the viewer, so it stayed stale.
+  const path = "/api/users/ada_author";
+  const before = await (await getAndCache(path)).json();
+  const renamed = await t.api("/api/user", { method: "PATCH", headers: ada, body: JSON.stringify({ name: "Ada Cached" }) });
+  assert.equal(renamed.status, 200);
+  const after = await get(path);
+  assert.notEqual(after.headers.get("x-cache"), "HIT");
+  assert.equal((await after.json()).name, "Ada Cached");
+  const back = await t.api("/api/user", { method: "PATCH", headers: ada, body: JSON.stringify({ name: before.name }) });
+  assert.equal(back.status, 200);
+});
+
+test("a profile's subjects, cached, change as soon as a set is made in a new one", async () => {
+  const path = "/api/users/ada_author";
+  const before = await (await getAndCache(path)).json();
+  assert.ok(!before.subjects.includes("Geology"));
+  const made = await t.api("/api/study-sets", { method: "POST", headers: ada, body: JSON.stringify({ topic: "Rocks", subtopic: "Minerals", category: "Geology" }) });
+  assert.equal(made.status, 201);
+  const after = await get(path);
+  assert.notEqual(after.headers.get("x-cache"), "HIT");
+  assert.ok((await after.json()).subjects.includes("Geology"));
+});
+
 test("query parameters the server doesn't read don't make new cache entries", async () => {
   await getAndCache("/api/users/ada_author/cards?page=1&utm_source=a");
   const other = await get("/api/users/ada_author/cards?page=1&utm_source=b");
