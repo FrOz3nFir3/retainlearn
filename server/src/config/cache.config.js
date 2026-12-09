@@ -11,11 +11,13 @@ export const CACHE_CONFIG = {
     // Cache behavior settings
     ENABLED: env.REDIS_CACHE_ENABLED !== false, // Enabled by default
 
-    // Time To Live (TTL) values in seconds - hardcoded for consistency
+    // How long a cached response lives, in seconds: a minute (PLAN 14.11, rule 3). Writes clear what they change
+    // before replying, and the short life covers anything that changes them some other way (a script, a moderator).
+    // They were 2 and 6 hours.
     TTL: {
-        USER: 60 * 60 * 2, // 2 hours
-        CARD: 60 * 60 * 6, // 6 hours
-        DEFAULT: 60 * 60, // 1 hour
+        USER: 60,
+        CARD: 60,
+        DEFAULT: 60,
     },
 
     // Cache key prefixes for namespacing - hardcoded

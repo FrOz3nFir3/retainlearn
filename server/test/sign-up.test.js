@@ -31,6 +31,18 @@ const post = (path, body) =>
 const signUp = (fields) =>
   post("/api/user/register", { name: "New Person", password: PASSWORD, confirmPassword: PASSWORD, ...fields });
 
+test("an email's domain is checked, but no mail server is contacted to check its mailbox", async () => {
+  mock.restoreAll(); // the real check this time, with DNS stood in for
+  const dns = mock.method(EmailValidator, "resolveMxRecords", async () => ["mx.example.test"]);
+  const mailServer = mock.method(EmailValidator, "verifyMailbox", async () => {
+    throw new Error("a mail server was contacted");
+  });
+  const res = await signUp({ username: "domain_only", email: "domain.only@example.test" });
+  assert.equal(res.status, 200);
+  assert.equal(dns.mock.callCount(), 1);
+  assert.equal(mailServer.mock.callCount(), 0);
+});
+
 test("only the sign-up fields reach the new account", async () => {
   const res = await signUp({
     username: "new_person",

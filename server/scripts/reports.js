@@ -8,10 +8,10 @@
 //     db.study_sets.updateOne({ _id: ObjectId("<id>") }, { $set: { listed: true }, $unset: { listAt: 1 } })
 //     db.study_set_reports.deleteMany({ setId: ObjectId("<id>") })
 // - to keep it unlisted: leave it as it is.
-import { initMongoDB, mongoDisconnect } from "../src/services/mongo.js";
-import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
-import StudySet from "../src/models/studySets/studySets.mongo.ts";
-import Users from "../src/models/users/users.mongo.js";
+import { initMongoDB, mongoDisconnect } from "#services/mongo.js";
+import StudySetReport from "#models/studySetReports/studySetReports.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
+import Users from "#models/users/users.mongo.js";
 
 await initMongoDB();
 try {

@@ -6,6 +6,7 @@ import crypto from "node:crypto";
 import jwt from "jsonwebtoken";
 import { cookiesOf, startApi } from "./helpers.js";
 import { ids, PASSWORD } from "./fixtures.js";
+import Users from "../src/models/users/users.mongo.js";
 
 let t;
 before(async () => {
@@ -75,4 +76,15 @@ test("an expired access token's cookie is cleared on its own path, so the browse
   const cleared = res.headers.getSetCookie().find((cookie) => cookie.startsWith("jwt_access=;"));
   assert.ok(cleared, "the cookie is cleared");
   assert.match(cleared, /; Path=\/api(;|$)/);
+});
+
+test("an account without the old study list (users.studying) signs in", async () => {
+  // Signing in counted that list (`$size`), which fails on an account without one, so every account had to keep it.
+  await Users.collection.updateOne({ username: "lee_learner" }, { $unset: { studying: 1 } });
+  const res = await post("/api/user/login", {
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ loginIdentifier: "lee_learner", password: PASSWORD }),
+  });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).user.username, "lee_learner");
 });

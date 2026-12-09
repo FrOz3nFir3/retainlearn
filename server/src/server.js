@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import app from "./app.js";
 import { initMongoDB } from "./services/mongo.js";
+import { redisConnect } from "./services/redis.js";
 import { runAtStartup } from "./migrations/runner.js";
 import env from "./config/env.js";
 
@@ -10,8 +11,9 @@ async function startServer() {
   const localStartTime = Date.now();
 
   try {
-    // Initialize MongoDB first (blocking)
-    await initMongoDB();
+    // MongoDB first: the server can't start without it. Redis alongside: the server starts without it after a few
+    // seconds (the cache off, the rate limits in memory) and keeps trying to connect.
+    await Promise.all([initMongoDB(), redisConnect()]);
 
     // Start HTTP server
     const server = app.listen(PORT, () => {

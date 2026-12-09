@@ -107,6 +107,14 @@ export function verifyCSRFToken(signedToken) {
   }
 }
 
+// What the session's cookies share: HTTP-only (the page's scripts never see them), sent only over HTTPS in production,
+// and only with requests from this site (SameSite=Lax: the API is on the site's own domain, api.retainlearn.com). The
+// CSRF cookie was SameSite=None, from when the API was on another domain.
+const cookieBase = () => ({ httpOnly: true, secure: env.NODE_ENV === "production", sameSite: "lax" });
+
+// The CSRF token's cookie: for this browser session only (no expiry), sent to the whole API.
+export const csrfCookieOptions = () => ({ ...cookieBase(), path: "/api" });
+
 // Starts a session, or renews one on refresh: a new access token, a new refresh token (good for another 30 days),
 // and a new CSRF token. `user` needs `_id` and `tokenVersion`.
 export function setTokens(res, user) {
@@ -115,49 +123,27 @@ export function setTokens(res, user) {
   const refreshToken = createRefreshToken(user._id, version);
   const csrfToken = createCSRFToken(); // Generate CSRF token
 
-  const isProduction = env.NODE_ENV === "production";
-
   res.cookie("jwt_access", accessToken, {
-    httpOnly: true,
+    ...cookieBase(),
     signed: true,
     maxAge: ACCESS_TOKEN_MAX_AGE_MS,
-    secure: isProduction,
-    sameSite: "lax",
     path: "/api",
   });
 
   res.cookie("jwt_refresh", refreshToken, {
-    httpOnly: true,
+    ...cookieBase(),
     signed: true,
     maxAge: REFRESH_TOKEN_MAX_AGE_MS,
-    secure: isProduction,
-    sameSite: "lax",
     path: "/api/user",
   });
 
-  // doesn't work across cross domains need to enable this later
-  // res.cookie("session-status", "active", {
-  //   httpOnly: false,
-  //   signed: false,
-  //   maxAge: REFRESH_TOKEN_MAX_AGE_MS,
-  //   secure: isProduction,
-  //   sameSite: isProduction ? "none" : "lax",
-  //   path: "/",
-  // });
-
-  // Set CSRF token as HttpOnly session cookie (expires when browser closes)
-  res.cookie("csrf_token", csrfToken, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: "lax",
-    path: "/api",
-  });
+  res.cookie("csrf_token", csrfToken, csrfCookieOptions());
 
   return csrfToken;
 }
 
 // A cookie is only cleared on the path it was set on (the browser keeps it otherwise), so these name it.
-const clearOptions = () => (env.NODE_ENV === "production" ? { secure: true, sameSite: "none" } : {});
+const clearOptions = () => ({ secure: env.NODE_ENV === "production", sameSite: "lax" });
 
 // Removes the access token's cookie alone: an expired or unreadable one (the refresh token may still be good).
 export function clearAccessCookie(res) {

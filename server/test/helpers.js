@@ -5,7 +5,7 @@ import "./setup-env.js"; // first: the app reads its settings when it's imported
 import mongoose from "mongoose";
 import app from "../src/app.js";
 import { initMongoDB, mongoDisconnect } from "../src/services/mongo.js";
-import { redis } from "../src/services/redis.js";
+import { redis, redisConnect } from "../src/services/redis.js";
 import Users from "../src/models/users/users.mongo.js";
 import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo.ts";
@@ -34,6 +34,7 @@ export async function startApi() {
   await mongoose.connection.db.dropDatabase();
   // The indexes, as on a deployed database: the migrations make them (Mongoose's autoIndex is off).
   await runMigrations(mongoose.connection.db, { log: () => {} });
+  await redisConnect();
   await resetTestRedis();
   await Users.create(users());
   await StudySet.insertMany(cards());

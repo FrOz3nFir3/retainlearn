@@ -69,11 +69,10 @@ export function cacheMiddleware(options = {}) {
                 console.log('[CACHE MISS] %s %s', req.method, req.originalUrl);
             }
 
-            // Store original response methods for interception
+            // Store original response methods for interception. The status is read as the response is sent: it was
+            // always taken as 200, so only the error check below kept a 404 or 500 out of the cache.
             const originalSend = res.send;
             const originalJson = res.json;
-            const originalStatus = res.status;
-            let responseStatusCode = 200;
             let responseHeaders = {};
             let responseSent = false;
 
@@ -84,9 +83,10 @@ export function cacheMiddleware(options = {}) {
                     responseSent = true;
 
                     // Cache the response after sending it
+                    const statusCode = this.statusCode;
                     setImmediate(() => {
                         cacheResponse(req, {
-                            statusCode: responseStatusCode,
+                            statusCode,
                             headers: responseHeaders,
                             body: data
                         }, cacheKey, options);
@@ -119,9 +119,10 @@ export function cacheMiddleware(options = {}) {
                             }
                         }
 
+                        const statusCode = this.statusCode;
                         setImmediate(() => {
                             cacheResponse(req, {
-                                statusCode: responseStatusCode,
+                                statusCode,
                                 headers: responseHeaders,
                                 body: bodyData
                             }, cacheKey, options);
@@ -204,8 +205,8 @@ function keyQuery(query = {}) {
  */
 async function cacheResponse(req, responseData, cacheKey, options) {
     try {
-        // Only cache successful responses (2xx status codes) and only one 304 not modified request
-        if (responseData.statusCode < 200 || (responseData.statusCode >= 300 && responseData.statusCode !== 304)) {
+        // Only successful responses (2xx) are cached (PLAN 14.11, rule 6).
+        if (responseData.statusCode < 200 || responseData.statusCode >= 300) {
             return;
         }
 

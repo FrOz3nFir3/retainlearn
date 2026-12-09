@@ -14,17 +14,6 @@ DOMPurify.addHook("afterSanitizeAttributes", (node) => {
   }
 });
 
-export function getTextFromHTML(html) {
-  if (!html) return "";
-  const sanitizedHtml = DOMPurify.sanitize(html, {
-    USE_PROFILES: { html: true },
-    RETURN_DOM: true,
-  });
-
-  // DOMPurify 3.5 may answer null for a DOM it won't return.
-  return sanitizedHtml?.textContent || "";
-}
-
 export function sanitizeHTML(html) {
   return DOMPurify.sanitize(html);
 }

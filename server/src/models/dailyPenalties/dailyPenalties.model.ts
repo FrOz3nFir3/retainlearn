@@ -74,7 +74,8 @@ export async function penaltiesTable(arena: string, day: Day, userId: string | n
       $facet: {
         top: [
           { $limit: TABLE_ROWS },
-          { $lookup: { from: "users", localField: "userId", foreignField: "_id", as: "u" } },
+          // Only the public name leaves the users collection (PLAN 14.11, MongoDB rule 5).
+          { $lookup: { from: "users", localField: "userId", foreignField: "_id", pipeline: [{ $project: { _id: 0, username: 1, name: 1 } }], as: "u" } },
           { $project: { userId: 1, score: 1, goals: 1, username: { $arrayElemAt: ["$u.username", 0] }, name: { $arrayElemAt: ["$u.name", 0] } } },
         ],
         players: [{ $count: "n" }],

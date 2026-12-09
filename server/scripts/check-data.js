@@ -8,12 +8,12 @@
 // lists what the migrations this version brings will do when it starts (a dry run: src/migrations). It prints
 // counts, never anyone's details. Exit code 1 if something would break.
 import mongoose from "mongoose";
-import env from "../src/config/env.js";
-import { runMigrations } from "../src/migrations/runner.js";
-import Users from "../src/models/users/users.mongo.js";
-import StudySet from "../src/models/studySets/studySets.mongo.ts";
-import { listedFilter, studySetContent, subjectsPage } from "../src/models/studySets/studySets.model.ts";
-import { userDetailsProjection } from "../src/utils/constants.js";
+import env from "#config/env.js";
+import { runMigrations } from "#migrations/runner.js";
+import Users from "#models/users/users.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
+import { listedFilter, studySetContent, subjectsPage } from "#models/studySets/studySets.model.ts";
+import { userDetailsProjection } from "#utils/constants.js";
 
 const where = (uri) => (uri || "(no MONGO_URI set)").replace(/\/\/[^@/]*@/, "//").split("?")[0];
 let problems = 0;
@@ -36,7 +36,6 @@ try {
   // --- Accounts
   const accounts = await Users.countDocuments();
   console.log(`Accounts: ${accounts}`);
-  check((await Users.countDocuments(notArray("studying"))) === 0, "every account has a studying list (sign-in counts it)");
   check((await Users.countDocuments({ email: { $not: { $type: "string" } } })) === 0, "every account has an email");
   const [{ n: unnormalised = 0 } = {}] = await Users.aggregate([
     { $match: { email: { $type: "string" } } },

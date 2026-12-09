@@ -115,9 +115,10 @@ export const storedOf = (set: EditableSet) => ({
 type Shown = { username?: string; name?: string } | null | undefined;
 const shown = (p: Shown) => (p?.username ? { username: p.username, name: p.name || p.username } : null);
 const iso = (d: Date | undefined) => (d ? new Date(d).toISOString() : null);
-// Who made a set and who changed it last, looked up in the same round trip, as their public name only.
+// Who made a set and who changed it last, looked up in the same round trip, as their public name only. Only those two
+// fields leave the users collection (PLAN 14.11, MongoDB rule 5): the whole account was read, password hash included.
 const person = (field: string) => [
-  { $lookup: { from: "users", localField: field, foreignField: "_id", as: field } },
+  { $lookup: { from: "users", localField: field, foreignField: "_id", pipeline: [{ $project: { _id: 0, username: 1, name: 1 } }], as: field } },
   { $set: { [field]: { $let: { vars: { p: { $arrayElemAt: [`$${field}`, 0] } }, in: { username: "$$p.username", name: "$$p.name" } } } } },
 ];
 

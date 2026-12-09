@@ -12,6 +12,7 @@ import cors from "cors";
 import { ddosLimiter, globalApiLimiter } from "./middleware/rateLimiter.middleware.js";
 import { attachTokenIfAuthenticated } from "./middleware/auth.middleware.js";
 import { redirectToHttps } from "./middleware/https.middleware.js";
+import { jsonErrors } from "./middleware/routeHelpers.ts";
 
 const app = express();
 const __dirname = import.meta.dirname;
@@ -66,18 +67,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Compression for static files
-app.use((req, res, next) => {
-  // commented as personal server require all caching
-  // if (req.path.startsWith("/api")) {
-  //   return next();
-  // }
-
-  compression({
-    level: 9,
-    threshold: 1024, // Only compress files > 1KB
-  })(req, res, next);
-});
+// Responses over 1 KB compressed, the API's included. One compressor for the app, at the default level: it was made
+// again for every request, at the slowest level (9), which costs CPU for a few bytes.
+app.use(compression({ threshold: 1024 }));
 
 // Essential middleware
 // Request bodies up to 1 MB (P0-12). The biggest study set's flashcards and questions together come to about 200 KB.
@@ -106,8 +98,8 @@ const corsOptions = {
       return callback(null, true);
     }
 
-    // Block everyone else
-    return callback(new Error('Not allowed by CORS'));
+    // Block everyone else (403, from the error handler at the end)
+    return callback(Object.assign(new Error("Not allowed by CORS"), { status: 403 }));
   },
   credentials: true, // Needed for cookies/authorization headers
   optionsSuccessStatus: 200,
@@ -140,6 +132,22 @@ app.use((req, res, next) => {
   } else {
     res.status(404).json({ error: "API endpoint not found" });
   }
+});
+
+// The last stop for an error, so every answer is JSON like the rest of the API (Express's own is an HTML page, with
+// the stack trace outside production). A request refused before any route keeps its status: a body that isn't JSON
+// (400) or is over 1 MB (413), an origin that CORS doesn't allow (403). Anything else is a 500, its details in the log.
+const REFUSED = {
+  400: "The request couldn't be read.",
+  403: "Not allowed.",
+  413: "The request is too large.",
+};
+app.use((error, req, res, next) => {
+  const status = Number(error?.status ?? error?.statusCode);
+  if (status >= 400 && status < 500 && !res.headersSent) {
+    return res.status(status).json({ error: REFUSED[status] ?? "The request couldn't be handled." });
+  }
+  jsonErrors(error, req, res, next);
 });
 
 export default app;
