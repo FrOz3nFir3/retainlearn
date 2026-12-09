@@ -1,6 +1,5 @@
 // A path as its pages show it, worked out from the path's view (GET /api/paths/:id) by core's rules (paths.ts): where
-// you are along it, each step's name and counts, what its editors should fix, and a picked step's own class. The
-// prototype's PathPanel.jsx and data/paths.js.
+// you are along it, each step's name and counts, what its editors should fix, and a picked step's own class.
 import { pathProgress, stepItems, testedOutKey } from "@retainlearn/core";
 import type { PathProgress, PathStepView, PathView, StepProgress, StepState, When } from "@retainlearn/core";
 import { classPath } from "#features/classes/modes.ts";
@@ -39,7 +38,7 @@ export function stepCounts(step: Pick<PathStepView, "flashcardIds" | "set">): st
   return `${cards}, ${plural(questions.length, "quiz question")}`;
 }
 
-// The step's state as its chip says it (the prototype's STATE): "Test passed" when you tested out.
+// The step's state as its chip says it: "Test passed" when you tested out.
 export const STATE_CHIP: Record<StepState, { label: string; tone: ChipTone }> = {
   done: { label: "Mastered", tone: "mint" },
   current: { label: "Current step", tone: "brand" },
@@ -86,8 +85,8 @@ export function parseStep(param: string | null): { pathId: string; stepId: strin
   return match ? { pathId: match[1] as string, stepId: match[2] as string } : null;
 }
 
-// A subject's rooms in the order of the path you follow (the prototype's inPathOrder): its steps' sets first, as the
-// path orders them, then the others as they were.
+// A subject's rooms in the order of the path you follow: its steps' sets first, as the path orders them, then the
+// others as they were.
 export function inPathOrder<T extends { set: { _id: string } }>(rooms: readonly T[], path: PathProgress | null): T[] {
   if (!path) return [...rooms];
   const at = new Map<string, number>();

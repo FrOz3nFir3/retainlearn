@@ -1,23 +1,24 @@
-// The pitch in 3D (the prototype's ArenaScene.jsx, in its kit look): a match, the daily penalties or training, in the
-// campus's stadium (Venue.tsx), lit by the time of day where you are (floodlit after dark), as on your campus. A match:
-// both sides' supporters mixed in the stands, the LED boards with the score, each side's goal with its keeper and two
-// defenders, every card played flying out and landing as a player who brings the ball up the pitch on the answer clock
-// (CardPlay.tsx), a referee who follows the play and whistles each call, sparks and confetti. The penalties: the camera
-// behind the taker, no defenders, the keeper and one taker at a time. Training: an empty stadium, your fading cards'
-// players on the touchline and one at a time on a drill (Drills.tsx). Questions stay in the page's panel. The board's
-// badges, the player's label and the referee's call are the page's own elements, kept over the scene (anchors). The
-// scene says as each ending lands (onImpact), so the board can count it then. Loaded when first shown, with three.js.
+// The pitch in 3D: a match, the daily penalties or training, in the campus's stadium (Venue.tsx), lit by the time of
+// day where you are (floodlit after dark), as on your campus. A match: both sides' supporters mixed in the stands, the
+// LED boards with the score, each side's goal with its keeper and two defenders, every card played flying out and
+// landing as a player who brings the ball up the pitch on the answer clock (CardPlay.tsx), a referee who follows the
+// play and whistles each call, sparks and confetti. The penalties: the camera behind the taker, no defenders, the
+// keeper and one taker at a time. Training: an empty stadium, your fading cards' players on the touchline and one at a
+// time on a drill (Drills.tsx). Questions stay in the page's panel. The board's badges, the player's label and the
+// referee's call are the page's own elements, kept over the scene (anchors). The scene says as each ending lands
+// (onImpact), so the board can count it then. Loaded when first shown, with three.js.
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Side } from "@retainlearn/core";
-import { browserTimeZone, campusApi } from "#features/campus/campusApi.ts";
+import { campusApi } from "#features/campus/campusApi.ts";
 import { skyHour, useLocalHour } from "#features/campus/daytime.ts";
 import { skyAt } from "#features/campus/scene/daylight.ts";
 import type { SkyState } from "#features/campus/scene/daylight.ts";
-import type { Stage } from "../Board.tsx";
-import type { Call } from "../PenaltiesSkeleton.tsx";
+import type { Stage } from "#features/stadium/Board.tsx";
+import type { Call } from "#features/stadium/PenaltiesSkeleton.tsx";
+import { browserTimeZone } from "#utils/format.ts";
 import { CardPlay } from "./CardPlay.tsx";
 import { Crowd } from "./Crowd.tsx";
 import { Drills } from "./Drills.tsx";

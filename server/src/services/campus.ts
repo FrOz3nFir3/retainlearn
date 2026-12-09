@@ -41,7 +41,7 @@ export async function subjectSummary(userId: string, category: string, when: Whe
   return summaryOf(category, sets.filter((s) => s.category === category), bySet(progress), when);
 }
 
-// How many of your player cards in these sets started fading since a day: fading now, and not then (the prototype's).
+// How many of your player cards in these sets started fading since a day: fading now, and not then.
 function fadedSince(sets: readonly CountedSet[], progress: ReturnType<typeof bySet>, when: When, since: Day): number {
   const then: When = { today: since, timeZone: when.timeZone };
   return sets.reduce((n, set) => n + Object.values(progress[set._id]?.questions ?? {}).filter((q) => isFading(q, when) && !isFading(q, then)).length, 0);

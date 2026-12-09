@@ -36,7 +36,6 @@ export const StudySetOrder = z.object({
     .refine((ids) => new Set(ids).size === ids.length, "Name each flashcard once.")
     .nullable(),
 });
-export type StudySetOrderBody = z.input<typeof StudySetOrder>;
 
 // PATCH /api/campus/settings?tz=…: some of your settings, the ones sent: what the classroom shows of each round (its
 // review and its quiz, or one of them), and the colour scheme (as your device has it, or light or dark).
@@ -347,7 +346,8 @@ export const SignInBody = z.object({
 export const SignUpBody = z
   .object({ name: AccountName, username: Username, email: Email, password: NewPassword, confirmPassword: z.string() })
   .refine((body) => body.password === body.confirmPassword, { message: "The two passwords don't match.", path: ["confirmPassword"] });
-export const ProfileDetails = z.object({ name: AccountName, username: Username, email: Email });
+export type SignInBody = z.input<typeof SignInBody>;
+export type SignUpBody = z.input<typeof SignUpBody>;
 // Who's signed in, as the session check (POST /api/user/authed), signing in and signing up answer, with a fresh CSRF
 // token for the changes you ask for (the session itself is in the cookies). joinedAt: when the account was made.
 export type SessionUser = { name: string; username: string; email: string; googleId?: string | null; joinedAt?: string };

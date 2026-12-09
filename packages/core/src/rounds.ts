@@ -1,5 +1,5 @@
-// A study set in rounds: a few flashcards in a row, reviewed and then quizzed. Ported from the prototype's
-// data/rounds.js, reading progress as the server stores it (PLAN 14.3b).
+// A study set in rounds: a few flashcards in a row, reviewed and then quizzed. It reads your progress as the server
+// stores it (PLAN 14.3b).
 // A round closes at about ROUND quiz questions or ROUND_POINTS recall points (a flashcard reviewed whole counts as
 // WHOLE_LOAD), so each class takes a few minutes, and the quiz asks about exactly what the review covered. The rounds
 // follow your own flashcard order when you've set one, the author's otherwise. What a round shows comes from your

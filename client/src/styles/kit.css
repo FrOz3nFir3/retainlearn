@@ -1,5 +1,5 @@
 /* The new screens' design system (PLAN 14.13): colour roles, and the CSS the building blocks in components/ui need
-   that utility classes can't say. Ported from the prototype's styles.css, built to the modern web guidance.
+   that utility classes can't say. Built to the modern web guidance.
 
    Colour by role, each a light and a dark value in one place (light-dark()): color-scheme picks which, and every role
    follows, with the browser's own scrollbars and form controls. ink: text and lines (faint fills at low opacity).
@@ -48,11 +48,10 @@
   --color-danger: light-dark(#e11d48, #f43f5e);
   --color-danger-deep: light-dark(#be123c, #e11d48);
 
-  --font-display: "Fraunces Variable", ui-serif, Georgia, serif;
+  --font-display: "Fraunces Variable", "Fraunces Fallback", ui-serif, Georgia, serif;
 }
 
-/* User-written content (components/ui/RichText.tsx): flashcards' and questions' HTML, with code coloured in the
-   prototype's palette. */
+/* User-written content (components/ui/RichText.tsx): flashcards' and questions' HTML, with code coloured. */
 .rich {
   font-size: 15px;
   line-height: 1.65;
@@ -265,8 +264,8 @@ dialog.kit-dialog[open] {
 }
 
 /* A dialog as a speech box at the foot of the screen (the coach's: placement="bottom"), within the phone's safe area,
-   rising into place as it opens. The campus stays in plain sight behind it, as the prototype's did (the 3D campus
-   frames the two of you talking); a tap on it still ends the talk. */
+   rising into place as it opens. The campus stays in plain sight behind it (the 3D campus frames the two of you
+   talking); a tap on it still ends the talk. */
 dialog.kit-dialog.kit-dialog-bottom::backdrop {
   background-color: transparent;
   backdrop-filter: none;
@@ -285,10 +284,10 @@ dialog.kit-dialog.kit-dialog-bottom {
   }
 }
 
-/* A dialog's content says when there's more of it (the prototype's ScrollArea: in testing, people didn't notice a
-   panel could scroll). A shadow at each edge with more beyond it, drawn by the scroller's own ::before and ::after,
-   and "More below" (.kit-more, its last child) while there's more below. Shown by scroll-state queries, else by a
-   scroll-driven animation (guide: scrollability affordance hints). No listeners, nothing when it all fits. */
+/* A dialog's content says when there's more of it (in testing, people didn't notice a panel could scroll). A shadow at
+   each edge with more beyond it, drawn by the scroller's own ::before and ::after, and "More below" (.kit-more, its
+   last child) while there's more below. Shown by scroll-state queries, else by a scroll-driven animation (guide:
+   scrollability affordance hints). No listeners, nothing when it all fits. */
 .kit-scroll {
   container-type: scroll-state;
 
@@ -360,40 +359,6 @@ dialog.kit-dialog.kit-dialog-bottom {
   to {
     opacity: 1;
     visibility: visible;
-  }
-}
-
-/* Sheet (components/ui/Sheet.tsx): a panel you keep working beside, in the top layer (popover="manual"). A bottom
-   sheet on phones, a side panel from the md breakpoint. Display only while open, so a closed one stays hidden. */
-.kit-sheet[popover] {
-  inset: auto 0 0 0;
-  width: auto;
-  max-height: 78dvh;
-  margin: 0;
-  padding: 0;
-  border-radius: 20px 20px 0 0;
-  color: var(--color-ink);
-}
-.kit-sheet[popover]:popover-open {
-  display: flex;
-  flex-direction: column;
-}
-@media (min-width: 48rem) {
-  .kit-sheet[popover] {
-    inset: 5rem 1.5rem 1rem auto;
-    width: var(--kit-sheet-width, 380px);
-    height: auto; /* the popover default (fit-content) would stop it short of the bottom */
-    max-height: none;
-    border-radius: 20px;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .kit-sheet[popover]:popover-open {
-    transition: translate 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
-
-    @starting-style {
-      translate: 0 1.5rem;
-    }
   }
 }
 

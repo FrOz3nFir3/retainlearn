@@ -25,7 +25,7 @@ import type { MapCommand } from "./view.ts";
 export const SUBJECTS_HEADING = "mb-3 font-display text-xl font-semibold";
 export const SUBJECTS_GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3";
 
-// Today's timetable's look: a section of the 2D page ("page"), or the 3D campus's slim bar ("slim", the prototype's),
+// Today's timetable's look: a section of the 2D page ("page"), or the 3D campus's slim bar ("slim"),
 // its period buttons in its header and its lines cut short to keep it low.
 export const TIMETABLE_LOOK = {
   page: {
@@ -80,7 +80,7 @@ export const HUD_CONTROLS = "absolute top-[4.25rem] right-3 flex flex-col items-
 const HUD_TIMETABLE =
   "panel pointer-events-auto absolute inset-x-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] p-3 md:right-auto md:bottom-4 md:left-5 md:w-[min(460px,calc(100vw-2.5rem))]";
 
-// The campus as you see it: 3D or the 2D map, on the campus itself in both (the prototype's CampusControls).
+// The campus as you see it: 3D or the 2D map, on the campus itself in both.
 const VIEWS = [
   { value: true, label: "3D", icon: "cube" },
   { value: false, label: "2D map", icon: "grid" },

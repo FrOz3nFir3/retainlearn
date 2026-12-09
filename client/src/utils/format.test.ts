@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayName, fullDate, ordinal, pct, plural } from "./format.ts";
+import { dayName, daysAgoInWords, fullDate, ordinal, pct, plural } from "./format.ts";
 
 test("a count says its noun, one or many, with its thousands", () => {
   assert.deepEqual([plural(1, "card"), plural(3, "card"), plural(0, "card"), plural(1204, "flashcard"), plural(2, "quiz", "quizzes")], ["1 card", "3 cards", "0 cards", "1,204 flashcards", "2 quizzes"]);
@@ -18,4 +18,8 @@ test("a place reads 1st, 2nd, 3rd, then th, the teens included", () => {
 test("a day is its date in words, whatever the time zone", () => {
   assert.equal(dayName("2026-11-29"), "Sunday, November 29");
   assert.equal(dayName("2027-01-01"), "Friday, January 1");
+});
+
+test("days ago in words: days, then weeks, months and years", () => {
+  assert.deepEqual([0, 1, 3, 7, 20, 45, 400].map(daysAgoInWords), ["today", "yesterday", "3 days ago", "last week", "2 weeks ago", "last month", "last year"]);
 });

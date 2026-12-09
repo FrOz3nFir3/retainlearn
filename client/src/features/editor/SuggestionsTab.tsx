@@ -1,9 +1,9 @@
-// Suggestions (PLAN 14.14; the prototype's QueueTab, one suggestion per person): changes from people who can't edit the
-// set, the latest sent first, each with who sent it, when, their note and when it lapses. The set's editors decide
-// change by change: each shown before and after, all accepted to begin with; a change that needs another (a question
-// linked to a new flashcard) follows it either way, and one whose item someone changed since is said (accepting it
-// can't apply it). Their note goes to whoever sent it. Anyone else sees their own: waiting, with Withdraw; or decided,
-// change by change, with the reviewer's note, until it goes.
+// Suggestions (PLAN 14.14; one suggestion per person): changes from people who can't edit the set, the latest sent
+// first, each with who sent it, when, their note and when it lapses. The set's editors decide change by change: each
+// shown before and after, all accepted to begin with; a change that needs another (a question linked to a new
+// flashcard) follows it either way, and one whose item someone changed since is said (accepting it can't apply it).
+// Their note goes to whoever sent it. Anyone else sees their own: waiting, with Withdraw; or decided, change by change,
+// with the reviewer's note, until it goes.
 import { useId, useMemo, useState } from "react";
 import { EDITING, applyChanges } from "@retainlearn/core";
 import type { EditableSet, SuggestedChange, SuggestionView } from "@retainlearn/core";
@@ -17,12 +17,11 @@ import { inputClass } from "#components/ui/Field.tsx";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
 import { toast } from "#components/ui/Toast.tsx";
 import { cx } from "#utils/cx.ts";
-import { plural } from "#utils/format.ts";
+import { daysAgo, plural } from "#utils/format.ts";
 import { describeChange } from "./changeText.ts";
 import { ChangeView } from "./ChangeView.tsx";
 import { useReviewSuggestionMutation } from "./editorApi.ts";
 import { CHECKBOX_LABEL } from "./ItemRow.tsx";
-import { daysAgo } from "./shared.ts";
 import type { Access } from "./shared.ts";
 
 type Props = {

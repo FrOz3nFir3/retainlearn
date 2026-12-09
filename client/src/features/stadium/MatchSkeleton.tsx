@@ -5,14 +5,15 @@
 // what the deal decides waits (what it will ask, the clocks, who goes first).
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ANSWER_TIME, BOTS, BOT_LEVELS, MATCH, TEMPERAMENTS, answerSeconds, examinerBot, meetBots, reasonsOf } from "@retainlearn/core";
+import { ANSWER_TIME, BOTS, BOT_LEVELS, BotSeed, MATCH, TEMPERAMENTS, answerSeconds, examinerBot, meetBots, reasonsOf } from "@retainlearn/core";
 import type { Bot, BotLevel, MatchStart, OpponentReason } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
-import { browserTimeZone, campusApi } from "#features/campus/campusApi.ts";
+import { campusApi } from "#features/campus/campusApi.ts";
 import { useMedia } from "#hooks/useMedia.ts";
 import { cx } from "#utils/cx.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { Board } from "./Board.tsx";
 import { REASONS } from "./stadiumView.ts";
@@ -35,11 +36,11 @@ export function FrameMessage({ title, message, back, backLabel, signIn }: { titl
           <p className="mt-1 font-semibold">{message}</p>
           <div className="mt-3 flex justify-center gap-2">
             {signIn && (
-              <Link to="/sign-in" state={{ returnTo: signIn }} className={cx(buttonClass("primary"), "bg-bell! text-night!")}>
+              <Link to="/sign-in" state={{ returnTo: signIn }} className={buttonClass("amber")}>
                 Sign in
               </Link>
             )}
-            <Link to={back} className={cx(buttonClass("quiet"), "bg-surface! text-ink!")}>
+            <Link to={back} className={buttonClass("surface")}>
               {backLabel}
             </Link>
           </div>
@@ -136,7 +137,7 @@ export function matchAsked(params: URLSearchParams): { exam: string | null; leve
   return {
     exam: params.get("exam"),
     level: (BOT_LEVELS as readonly string[]).includes(level) ? (level as BotLevel) : "rookie",
-    seed: /^[a-z0-9]{1,16}$/.test(seed) ? seed : "a",
+    seed: BotSeed.test(seed) ? seed : "a",
     place: { subject: params.get("subject") ?? "", topic: params.get("topic") ?? "", set: params.get("set"), path: params.get("path") },
   };
 }
@@ -154,7 +155,7 @@ export function MatchIntro({
 }: {
   bot: Bot;
   on: string;
-  deal: Pick<MatchStart, "theirs"> | null;
+  deal: Pick<MatchStart, "theirs" | "mine"> | null;
   relaxed: boolean;
   extraTime: boolean;
   onRelaxed?: (relaxed: boolean) => void;
@@ -162,6 +163,9 @@ export function MatchIntro({
 }) {
   const counts = deal ? (Object.entries(reasonsOf(deal.theirs)).filter(([, n]) => n > 0) as [OpponentReason, number][]) : [];
   const times = deal ? deal.theirs.map((c) => answerSeconds(c.seconds, extraTime)) : [];
+  // Your own cards are among them only when the pool is too small without them (core's opponentCards).
+  const mine = new Set(deal?.mine.map((c) => c.id));
+  const asksYours = deal?.theirs.some((c) => mine.has(c.id)) ?? false;
   const doubleFrom = MATCH.turns - MATCH.doubleFrom + 1;
   const chip = "rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold";
   return (
@@ -197,7 +201,7 @@ export function MatchIntro({
         {deal ? (
           <p className="mt-1.5 text-xs leading-relaxed text-white/60">
             {deal.theirs.length} questions from {on}: ones you missed, ones fading, then the ones you've answered least.{" "}
-            {deal.theirs.length < MATCH.deck + 4 ? "With so few here, some may be your own cards." : "Your own cards are left out."}
+            {asksYours ? "With so few here, some are your own cards." : "Your own cards are left out."}
           </p>
         ) : (
           <div className="mt-1.5 text-xs leading-relaxed">
@@ -271,9 +275,6 @@ export function MatchIntro({
     </div>
   );
 }
-
-// "Kick off": its look, and its place in the skeleton.
-export const KICK_OFF = "ml-auto rounded-xl bg-bell px-4 py-2 text-sm font-semibold text-night hover:bg-amber-400 disabled:opacity-60";
 
 export function MatchSkeleton() {
   const [params] = useSearchParams();

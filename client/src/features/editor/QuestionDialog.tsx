@@ -1,9 +1,8 @@
-// A quiz question in a dialog, new or changed (the prototype's QuizEditor): the question, its correct answer, the wrong
-// options (one to seven; a class shows the answer with up to three of them, shuffled), its difficulty (Auto, worked
-// out from its content, or picked) with the time it gives in matches and the player card's cost, and why the answer
-// is right: the flashcard that teaches it (suggested from the set's words) and an explanation. A new question needs one
-// of the two. What's done here goes into your changes (the bar saves or suggests them). A guest sees it, with a way to
-// sign in.
+// A quiz question in a dialog, new or changed: the question, its correct answer, the wrong options (one to seven; a
+// class shows the answer with up to three of them, shuffled), its difficulty (Auto, worked out from its content, or
+// picked) with the time it gives in matches and the player card's cost, and why the answer is right: the flashcard that
+// teaches it (suggested from the set's words) and an explanation. A new question needs one of the two. What's done here
+// goes into your changes (the bar saves or suggests them). A guest sees it, with a way to sign in.
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { DIFFICULTIES, DIFFICULTY, EDITING, closestFlashcards, costOf, difficultyOf, timeParts } from "@retainlearn/core";

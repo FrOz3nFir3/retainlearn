@@ -1,5 +1,5 @@
-// Paths on a subject's page (the prototype's lobby): the path you follow when it's this subject's, where you're up to
-// and a bar of its steps (done, your current one), opening the path; and the subject's other paths, as links.
+// Paths on a subject's page: the path you follow when it's this subject's, where you're up to and a bar of its steps
+// (done, your current one), opening the path; and the subject's other paths, as links.
 import { Link } from "react-router-dom";
 import type { PathProgress, PathView } from "@retainlearn/core";
 import { useGetPathsQuery } from "./pathsApi.ts";

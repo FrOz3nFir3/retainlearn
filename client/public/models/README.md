@@ -4,7 +4,7 @@ All three packs are by Kenney (kenney.nl) and released under **CC0 1.0** (public
 use, no credit required. See `buildings/License.txt` and `nature/License.txt`.
 
 - `buildings/pieces.gltf` (+ `.bin`, `Textures/colormap.png`): 14 pieces from **Modular Buildings** (v2.1),
-  merged into one file. The campus recolours the palette at runtime (`src/scene/kit.jsx`).
+  merged into one file. The campus recolours the palette at runtime (`src/features/campus/scene/kit.tsx`).
 - `people/character-*.gltf` (+ `.bin`, `Textures/colormap.png`): the 12 characters from **Mini Characters**
   (v1.0). Only `character-male-a` keeps animations, the ten the campus and stadium use (idle, walk, sprint,
   sit, emote-yes, jump, fall, crouch, attack-kick-right, interact-right); all twelve share its bones. Vertex

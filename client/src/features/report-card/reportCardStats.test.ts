@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReportCard, ReportCardSet } from "@retainlearn/core";
-import { hasQuizRecord, daysAgoInWords, matchesSearch, overview, quizStanding, quizTotals, studiedSets } from "./reportCardStats.ts";
+import { hasQuizRecord, matchesSearch, overview, quizStanding, quizTotals, studiedSets } from "./reportCardStats.ts";
 
 const when = { today: "2026-11-24", timeZone: "UTC" };
 const set = (over: Partial<ReportCardSet>): ReportCardSet => ({
@@ -90,8 +90,4 @@ test("a quiz report's questions: a player card you missed is one to retry too, a
     { card: false, retry: false },
   ]);
   assert.deepEqual(quizTotals(standings), { cards: 2, retry: 2, open: 1 });
-});
-
-test("when you last studied, in words", () => {
-  assert.deepEqual([0, 1, 3, 7, 20, 45, 400].map(daysAgoInWords), ["today", "yesterday", "3 days ago", "last week", "2 weeks ago", "last month", "last year"]);
 });

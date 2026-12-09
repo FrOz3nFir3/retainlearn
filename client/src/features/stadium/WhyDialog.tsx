@@ -1,4 +1,4 @@
-// "Why?" in the stadium (the prototype's WhyModal), the same in a match, the daily penalties and training: the question,
+// "Why?" in the stadium, the same in a match, the daily penalties and training: the question,
 // what was picked when it was wrong, the answer, and why: its editors' explanation, shown at once, or the part of its
 // flashcard that explains it (its set read when it opens). waits and back: what the screen behind does while you read,
 // and the way back to it.

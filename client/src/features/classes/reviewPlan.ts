@@ -1,19 +1,23 @@
-// What a review asks (the prototype's ReviewClass buildSession):
+// What a review asks:
 // - a round: the one asked for (?round=n) or the next with flashcards you haven't seen; of its flashcards, the ones
 //   you haven't seen, else all of them again;
 // - your pick (?ids=…): the flashcards you chose in the classroom, in your order;
 // - going over what you missed (the reviewMissed class): up to 4 flashcards you didn't recall all of, each asking only
 //   the recall points you missed last time (all of them when it has no record of its points);
-// - a path's step of picked flashcards (?step=, the prototype's): its flashcards you haven't seen, else all of them, in
-//   your order, up to STEP_MAX of them and about STEP_POINTS recall points; going over what you missed keeps to the
-//   step's flashcards.
+// - a path's step of picked flashcards (?step=): its flashcards you haven't seen, else all of them, in your order, up
+//   to STEP_MAX of them and about STEP_POINTS recall points; going over what you missed keeps to the step's flashcards.
 // And a class carried on (keptReview): its flashcards as they were asked, and how the ones done before you left went.
-// How a flashcard went is worked out here too (pointsResult, wholeResult). A flashcard with fewer than MIN_POINTS
-// points is reviewed whole. Plain functions with the recall points passed in (they read the answer's HTML in a
-// browser, with its editors' overrides), so they're tested without one (reviewPlan.test.ts).
-import { MIN_POINTS, dayKey, knewFlashcard, nextReview, orderedFlashcards, reviewLoad, roundState, setRounds } from "@retainlearn/core";
-import type { ClassInProgress, FlashcardProgress, ProgressView, StudySetContent, When } from "@retainlearn/core";
+// How a flashcard went is worked out here too (pointsResult, wholeResult), and what the end offers next (reviewEnd).
+// A flashcard with fewer than MIN_POINTS points is reviewed whole.
+// Plain functions with the recall points passed in (they read the answer's HTML in a browser, with its editors'
+// overrides), so they're tested without one (reviewPlan.test.ts).
+import { MIN_POINTS, dayKey, knewFlashcard, nextReview, orderedFlashcards, placeQuestions, quizDone, reviewLoad, roundState, setRounds, upNext } from "@retainlearn/core";
+import type { ClassInProgress, ClassMode, FlashcardProgress, ProgressView, StudySetContent, When } from "@retainlearn/core";
+import { plural } from "#utils/format.ts";
+import { classPath } from "./modes.ts";
+import { RETRY_MAX } from "./quizPlan.ts";
 import type { RecallPoint } from "./recallPoints.ts";
+import { shortTitle } from "./recallPoints.ts";
 
 export type ReviewFlashcard = StudySetContent["flashcards"][number] & { points: RecallPoint[]; focused: boolean };
 export type ReviewPlan = { title: string | null; flashcards: ReviewFlashcard[]; round: number | null; again: boolean; picked: boolean };
@@ -24,7 +28,7 @@ export type FlashcardResult = { id: string; knew: boolean; points: { key: string
 type PointsOf = (flashcard: StudySetContent["flashcards"][number]) => RecallPoint[];
 
 const MISSED_MAX = 4;
-// A step's class: about 5 minutes (the prototype's).
+// A step's class: about 5 minutes.
 const STEP_MAX = 4;
 const STEP_POINTS = 20;
 
@@ -81,8 +85,8 @@ export function planReview(
 }
 
 // A flashcard reviewed point by point, from the points you marked: known from 80% of them (core's knewFlashcard), and
-// the ones you missed, each named with its part when it has one ("Hoisting › var", as the prototype said them; a
-// part's own text is named by the part's title, once).
+// the ones you missed, each named with its part when it has one ("Hoisting › var"; a part's own text is named by the
+// part's title, once).
 export function pointsResult(flashcard: ReviewFlashcard, marks: Readonly<Record<string, boolean>>): FlashcardResult {
   const points = flashcard.points.map((p) => ({ key: p.key, knew: marks[p.key] === true }));
   return {
@@ -91,7 +95,7 @@ export function pointsResult(flashcard: ReviewFlashcard, marks: Readonly<Record<
     points,
     known: points.filter((p) => p.knew).length,
     weight: points.length,
-    missed: flashcard.points.filter((p) => !marks[p.key]).map((p) => (p.section && p.kind !== "section" ? `${p.section.split(/\s[-–—]\s/)[0]} › ${p.label}` : p.label)),
+    missed: flashcard.points.filter((p) => !marks[p.key]).map((p) => (p.section && p.kind !== "section" ? `${shortTitle(p.section)} › ${p.label}` : p.label)),
   };
 }
 
@@ -139,4 +143,58 @@ export function keptReview(
   const keys = new Set(now && byPoints(now) ? now.points.map((p) => p.key) : []);
   const marks = new Map((left.marks ?? []).filter((m) => keys.has(m.key)).map((m) => [m.key, m.knew]));
   return { flashcards, done, marks: marks.size < keys.size ? Object.fromEntries(marks) : {} };
+}
+
+// What a review's end offers next (its "Next:"), with the set's rounds as they stand now and this round's (for the
+// round's panel):
+// - after going over what you missed: the quiz questions you missed, to retry;
+// - after a round: its quiz while that isn't done; once it's done, the round's questions you missed, to retry; else
+//   what's up next in the order you study (the classroom's Up next), unless the round has misses still to retry;
+// - after your pick: the quiz questions on those flashcards (linked to them, or linked to none and closest to them);
+// - a path's step: nothing, as the path says what comes after it.
+// mine: your flashcards' progress now.
+export type ReviewNext = { to: string; title: string; body: string };
+export function reviewEnd(input: {
+  set: StudySetContent;
+  progress: ProgressView | null;
+  mine: Record<string, FlashcardProgress>;
+  when: When;
+  mode: ClassMode;
+  plan: Pick<ReviewPlan, "flashcards" | "round" | "picked">;
+  pointsOf: PointsOf;
+}) {
+  const { set, progress, mine, when, mode, plan, pointsOf } = input;
+  const after: ProgressView = { setId: set._id, order: progress?.order ?? null, flashcards: mine, questions: progress?.questions ?? {}, quiz: progress?.quiz ?? { started: 0, finished: 0 }, classInProgress: null, lastAt: null };
+  const rounds = setRounds(set, progress?.order, (f) => reviewLoad(pointsOf(f).length));
+  const states = rounds.map((r) => roundState(r, after, when));
+  const at = plan.round ? rounds.findIndex((r) => r.n === plan.round) : -1;
+  const round = rounds[at];
+  const here = states[at];
+  const missedQuestions = Object.values(progress?.questions ?? {}).filter((q) => q.missedOn != null).length;
+  const missedInRound = round ? round.questions.filter((q) => progress?.questions[q._id]?.missedOn != null).map((q) => q._id) : [];
+  const { byFlashcard } = placeQuestions(set);
+  const quizIds = plan.flashcards.flatMap((c) => byFlashcard.get(c._id) ?? []).map((q) => q._id);
+  const onward = round && here ? (round.questions.length && !quizDone(here) ? { round, mode: "quiz" as const } : missedInRound.length ? null : upNext(rounds, states)) : null;
+  let next: ReviewNext | null = null;
+  if (mode === "reviewMissed") {
+    if (missedQuestions > 0) {
+      next = { to: classPath(set._id, "retryMissed"), title: `Next: retry ${plural(Math.min(RETRY_MAX, missedQuestions), "quiz question")} you missed`, body: "The quiz questions you got wrong, now that you've gone over them." };
+    }
+  } else if (round) {
+    if (missedInRound.length && here && quizDone(here)) {
+      next = { to: `${classPath(set._id, "retryMissed")}?ids=${missedInRound.join(",")}`, title: `Next: retry ${plural(missedInRound.length, "quiz question")} you missed`, body: "The ones in this round, now that you've gone over it." };
+    } else if (onward) {
+      next = {
+        to: `${classPath(set._id, onward.mode)}?round=${onward.round.n}`,
+        title: `Next: ${onward.mode === "review" ? "review" : "quiz"} round ${onward.round.n}`,
+        body:
+          onward.mode === "quiz"
+            ? `${plural(onward.round.questions.length, "quiz question")}${onward.round.n === plan.round ? " on what you just reviewed, while it's fresh" : ""}. Each one you get right becomes a player card.`
+            : `${plural(onward.round.flashcards.length, "flashcard")}, about ${onward.round.load} recall points.`,
+      };
+    }
+  } else if (plan.picked && quizIds.length > 0) {
+    next = { to: `${classPath(set._id, "quiz")}?ids=${quizIds.join(",")}`, title: `Next: ${plural(quizIds.length, "quiz question")} on these flashcards`, body: "On what you just reviewed, while it's fresh. Each one you get right becomes a player card." };
+  }
+  return { rounds, states, round, here, next };
 }

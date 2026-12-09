@@ -1,7 +1,6 @@
 {
-  // Type-checks the client's TypeScript (the new screens), and builds nothing: Vite turns it into JavaScript. The old
-  // JavaScript is read, so TypeScript can import it, but not checked: it's replaced, never converted (PLAN 14.15).
-  // The same rules as the server and packages/core, so code reads the same everywhere: erasable syntax only (no enums),
+  // Type-checks the client, all TypeScript since its last JavaScript files were converted (2026-12-09, PLAN 14.15), and
+  // builds nothing: Vite turns it into JavaScript. The same rules as the server and packages/core, so code reads the same everywhere: erasable syntax only (no enums),
   // `import type` for types, and imports with their extension (`#components/ui/Button.tsx`).
   "compilerOptions": {
     "target": "es2023",
@@ -11,8 +10,6 @@
     "jsx": "react-jsx",
     "types": ["vite/client"],
     "noEmit": true,
-    "allowJs": true,
-    "checkJs": false,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,

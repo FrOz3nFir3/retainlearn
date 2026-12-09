@@ -1,6 +1,6 @@
-// Small pieces the quiz question screens share (the prototype's QuizMeta): whether a question has a "why" (the flashcard
-// that teaches it, or an explanation) for the people who miss it, its difficulty and answer time as a chip and in words,
-// and the flashcards most likely to teach it, linked with one tap.
+// Small pieces the quiz question screens share: whether a question has a "why" (the flashcard that teaches it, or an
+// explanation) for the people who miss it, its difficulty and answer time as a chip and in words, and the flashcards
+// most likely to teach it, linked with one tap.
 import { ANSWER_TIME, DIFFICULTY, WEAK_MATCH, timeParts } from "@retainlearn/core";
 import type { Difficulty, QuestionContent } from "@retainlearn/core";
 import { Chip } from "#components/ui/Chip.tsx";

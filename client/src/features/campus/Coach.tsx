@@ -1,17 +1,16 @@
-// Your coach on the 2D campus (the prototype's 2D coach card and speech box, hud/Coach.jsx): a card with their face,
-// which says when they have something to tell you; a tap on it, or arriving with news, brings their speech box. The
-// box: who's talking, one line typed out as they say it (tap it for the whole line; at once with reduced motion), and
-// what you can do: the line's action (or the tour's Next, or Thanks), "Later" (no coming over again today), and under
-// the line everything else they have for you, each a named one-tap option. Esc or a tap outside ends the talk. What
-// you've heard, a day of Later and the tour are kept on your player (PATCH /api/campus/coach), so a refresh or another
-// device doesn't bring them back.
+// Your coach on the 2D campus: a card with their face, which says when they have something to tell you; a tap on it, or
+// arriving with news, brings their speech box. The box: who's talking, one line typed out as they say it (tap it for
+// the whole line; at once with reduced motion), and what you can do: the line's action (or the tour's Next, or Thanks),
+// "Later" (no coming over again today), and under the line everything else they have for you, each a named one-tap
+// option. Esc or a tap outside ends the talk. What you've heard, a day of Later and the tour are kept on your player
+// (PATCH /api/campus/coach), so a refresh or another device doesn't bring them back.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Campus } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
-import { Icon } from "#components/ui/Icon.tsx";
 import { cx } from "#utils/cx.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { useSaveCoachMutation } from "./campusApi.ts";
 import { COACH_CARD } from "./CampusSkeleton.tsx";
 import { coachFor, coachLines, isNews } from "./coach.ts";
@@ -153,11 +152,10 @@ export function CoachTalk({ who, line, lines, onNext, onDone, onGo }: TalkProps)
 }
 
 // A line typed out as it's said, about 70 characters a second; finish() shows it all. At once with reduced motion.
-const still = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 function useTyped(text: string, key: string) {
-  const [n, setN] = useState(() => (still() ? text.length : 0));
+  const [n, setN] = useState(() => (prefersReducedMotion() ? text.length : 0));
   useEffect(() => {
-    if (still()) return setN(text.length);
+    if (prefersReducedMotion()) return setN(text.length);
     setN(0);
     const start = performance.now();
     let frame = 0;

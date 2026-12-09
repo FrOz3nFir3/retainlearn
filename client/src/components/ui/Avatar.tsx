@@ -1,5 +1,4 @@
-// A person as their initials in a circle (the prototype's Avatar). Decorative: their name is given beside it or in
-// its button's label.
+// A person as their initials in a circle. Decorative: their name is given beside it or in its button's label.
 import { cx } from "#utils/cx.ts";
 
 const initialsOf = (name: string): string =>

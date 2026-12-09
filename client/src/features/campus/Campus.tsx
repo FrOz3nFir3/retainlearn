@@ -1,5 +1,5 @@
 // The campus (/), for a signed-in player: in 3D (drawn by the app's frame, WorldHost.tsx) or as the 2D page, by your pick
-// on its switch or, until you pick, what the device suits (view.ts). The 2D page (the prototype's World2D): your coach
+// on its switch or, until you pick, what the device suits (view.ts). The 2D page: your coach
 // (Coach.tsx), today's timetable, then each subject you study as a card (how warm it is, what you missed, what's fading,
 // your mastery), the stadium, skill paths, your report card, and a way to add a subject (the same tiles before your
 // first subject, under a line saying how the campus fills up). With today's timetable done, the last bell rings here
@@ -101,7 +101,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
             <StadiumTile match={todaysMatch?.kind === "match" ? todaysMatch : null} />
           </li>
           <li>
-            {/* Skill paths (the prototype's noticeboard, as a tile): and the path you follow, how far along it you are. */}
+            {/* Skill paths (the 3D campus's noticeboard, as a tile): and the path you follow, how far along it you are. */}
             <article className={cardClass}>
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
                 <Icon name="path" className="size-5 shrink-0 text-brand" />
@@ -143,7 +143,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
 }
 
 // The stadium (the 3D campus's stadium, as a tile): matches and the daily penalties, and the day's match when the
-// timetable has one (its own topic, not any: the prototype said "done" for a daily in any topic).
+// timetable has one (in its own topic: a daily played in another topic doesn't make it done).
 function StadiumTile({ match }: { match: MatchPeriod | null }) {
   const today = match && (match.mode === "match" ? `Today's match in ${match.topic}` : `Today's penalties in ${match.topic}`);
   return (

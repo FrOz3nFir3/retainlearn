@@ -1,5 +1,5 @@
-// The kit's icons, from the prototype: line drawings on a 24 by 24 grid, drawn in the text's colour. Decorative, so
-// hidden from screen readers: a button with only an icon names itself (IconButton's label).
+// The kit's icons: line drawings on a 24 by 24 grid, drawn in the text's colour. Decorative, so hidden from screen
+// readers: a button with only an icon names itself (IconButton's label).
 import type { ReactNode } from "react";
 
 const PATHS = {

@@ -1,20 +1,20 @@
-// Inside a subject's building (the prototype's Building.jsx Interior, Room, AddRoom, Lobby and EmptyRoom): the same
-// kit building with its front half taken away (KitShell open), the lobby on the ground floor, then this page of the
-// subject's study sets in classrooms, 3 to a floor (subjectProgress.ts roomsPage, the lobby panel's lift). On the first
-// page that's the building you saw outside; a later page, or a search, shows the floors it needs. Each room shows how
-// you're doing with its set: the lights on once you've started, a yellow sticky note on the board for each thing you
-// missed (up to 5), a trophy on the teacher's desk once it's mastered, and classmates at the desks when you've studied
-// it in the last few days. A tap on a room opens its classroom; its label is its link, for the keyboard and screen
-// readers. A tap anywhere on the building stays with it: nothing behind it answers.
+// Inside a subject's building: the same kit building with its front half taken away (KitShell open), the lobby on
+// the ground floor, then this page of the subject's study sets in classrooms, 3 to a floor (subjectProgress.ts
+// roomsPage, the lobby panel's lift). On the first page that's the building you saw outside; a later page, or a
+// search, shows the floors it needs. Each room shows how you're doing with its set: the lights on once you've
+// started, a yellow sticky note on the board for each thing you missed (up to 5), a trophy on the teacher's desk
+// once it's mastered, and classmates at the desks when you've studied it in the last few days. A tap on a room
+// opens its classroom; its label is its link, for the keyboard and screen readers. A tap anywhere on the building
+// stays with it: nothing behind it answers.
 import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
 import { Chip } from "#components/ui/Chip.tsx";
+import { SET_STATUS_TONE } from "#features/campus/subjects.ts";
 import { setPath } from "#features/classes/modes.ts";
-import { SETS_PER_PAGE } from "#features/subjects/subjectProgress.ts";
+import { FLOORS_PER_PAGE } from "#features/subjects/subjectProgress.ts";
 import type { Room as RoomData, RoomsPage } from "#features/subjects/subjectProgress.ts";
-import { SET_STATUS_TONE } from "../subjects.ts";
 import { BASE, KitShell, OPEN_WALL, STOREY, roofHeight } from "./kit.tsx";
 import { Label, PlaceLink } from "./Label.tsx";
 import { StepBadge } from "#features/paths/StepBadge.tsx";
@@ -52,7 +52,6 @@ const mat = {
 export type Inside = { page: RoomsPage; roomId: string | null; onOpen: (setId: string) => void; onNew: () => void; newHref: string; badges?: ReadonlyMap<string, StepBadgeInfo> };
 export type ShellLook = { cols: number; lit: number; state: "warm" | "cooling" | "cold"; style: number };
 
-const FLOORS_PER_PAGE = SETS_PER_PAGE / ROOMS_PER_FLOOR;
 
 // How many floors this page of the building shows: the lobby, then a floor for each 3 rooms (with the new set's room).
 export const floorsInside = (page: RoomsPage): number => storeys(page.items.length + (page.newRoom ? 1 : 0));

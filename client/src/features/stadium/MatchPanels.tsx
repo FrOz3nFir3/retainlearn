@@ -1,12 +1,13 @@
-// A match's panels (the prototype's Battle.jsx): your hand, a card of yours read, the card in play (answering it, the
-// bot answering yours, the reveal and its Why), the story so far, the result and its recap, and the quick emotes (the
-// intro before kick-off is in MatchSkeleton.tsx, which shows it while the match is dealt). Match.tsx puts them on the
-// screen and runs the match.
+// A match's panels: your hand, a card of yours read, the card in play (answering it, the bot answering yours, the reveal
+// and its Why), the story so far, the result and its recap, and the quick emotes (the intro before kick-off is in
+// MatchSkeleton.tsx, which shows it while the match is dealt). Match.tsx puts them on the screen and runs the match.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ANSWER_TIME, BOTS, plainText, roleOf, timeParts } from "@retainlearn/core";
+import { ANSWER_TIME, BOTS, STAR_LEVEL, plainText, roleOf, timeParts } from "@retainlearn/core";
 import type { AnswerPick, Bot, MatchQuestion, MatchResult, MatchStart, PlayerCardView, Side } from "@retainlearn/core";
+import { Button } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
+import { Menu, MenuButton, MenuCheckbox, MenuSeparator } from "#components/ui/Menu.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { Why } from "#features/classes/Why.tsx";
 import { whySource } from "#features/classes/why.ts";
@@ -15,8 +16,9 @@ import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { EMOTES, EMOTE_COOL_DOWN_MS } from "./botLines.ts";
 import { CardDetails, PlayerCard, clip } from "./PlayerCard.tsx";
-import { COST_COLOR, LETTERS, REASONS } from "./stadiumView.ts";
+import { COST_COLOR, LETTERS, REASONS, focusOnMount } from "./stadiumView.ts";
 import type { Shown } from "./stadiumView.ts";
+import { AnswerButton, Answers, NextBar } from "./Turn.tsx";
 
 // What happened on a turn, for the story so far and the recap.
 export type Entry = { turn: number; by: Side; card: MatchQuestion | null; picked: AnswerPick; result: "pass" | "stop" | "goal"; points: number; shown: Shown[] };
@@ -25,7 +27,7 @@ const excerpt = (html: string, n: number) => clip(plainText(html), n);
 // A match card as "Your card" shows it.
 export const cardView = (c: MatchQuestion): PlayerCardView => {
   const time = timeParts(c);
-  return { ...c, heldLevel: c.level, fading: c.fading ?? false, role: roleOf(c.cost), star: c.level >= 4, difficulty: time.level, tagged: time.tagged, seconds: c.seconds };
+  return { ...c, heldLevel: c.level, fading: c.fading ?? false, role: roleOf(c.cost), star: c.level >= STAR_LEVEL, difficulty: time.level, tagged: time.tagged, seconds: c.seconds };
 };
 
 // Your hand. On your turn: tap to read a card, tap again (or Play) to play it. On the bot's it's dimmed but readable,
@@ -141,15 +143,15 @@ export function PreviewActions({ card, myTurn, canPlay, peek, onPeek, onPlay, on
   }, [card.id, canPlay]);
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button ref={play} type="button" className="rounded-xl bg-bell px-4 py-2 text-sm font-semibold text-night hover:bg-amber-400 disabled:opacity-45" disabled={!canPlay} onClick={onPlay}>
+      <Button ref={play} tone="amber" disabled={!canPlay} onClick={onPlay}>
         {myTurn ? `Play for ${card.cost} energy` : "Your turn next"}
-      </button>
-      <button type="button" className="flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20" onClick={onPeek} aria-pressed={peek}>
-        <Icon name="eye" className="size-4" /> {peek ? "Hide answer" : "Show answer"}
-      </button>
-      <button type="button" className="ml-auto rounded-xl px-2 py-2 text-sm font-semibold text-white/70 hover:bg-white/10" onClick={onPutBack}>
+      </Button>
+      <Button tone="dark" icon="eye" aria-pressed={peek} onClick={onPeek}>
+        {peek ? "Hide answer" : "Show answer"}
+      </Button>
+      <Button tone="dark" className="ml-auto" onClick={onPutBack}>
         Put back
-      </button>
+      </Button>
     </div>
   );
 }
@@ -199,7 +201,7 @@ export function Question({
       {answering && <p className="mb-2 text-xs font-semibold text-bell">{relaxed ? `No clock: the ${role} waits at halfway until you answer.` : `Answer before the ${role} reaches your goal.`}</p>}
       <div className="rounded-3xl bg-surface p-4 text-ink shadow-2xl">
         <RichText html={card.question} className="text-base font-medium" />
-        <div className="mt-3 grid gap-2" role="group" aria-label="Answers">
+        <Answers>
           {shown.map((o) => {
             const i = entry.shown.indexOf(o);
             const picked = reveal && o.pick === entry.picked;
@@ -208,50 +210,35 @@ export function Question({
             const looked = phase === "answer" && byMe && looking === o.pick;
             const keyed = key && phase === "answer" && byMe && o.pick === "answer";
             return (
-              <button
+              <AnswerButton
                 key={String(o.pick)}
-                type="button"
+                index={i}
+                html={o.html}
+                look={right ? "right" : wrong ? "wrong" : keyed ? "keyed" : looked ? "looked" : reveal ? "faded" : "plain"}
+                className={keyed && looked ? "ring-2 ring-brand/25" : undefined}
                 disabled={!answering}
-                onClick={() => onAnswer(o.pick)}
-                className={cx(
-                  "flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm transition-colors",
-                  right
-                    ? "border-mint/60 bg-mint-wash"
-                    : wrong
-                      ? "border-rose-400 bg-rose-wash"
-                      : keyed
-                        ? cx("border-mint/50 bg-mint-wash/70", looked && "ring-2 ring-brand/25")
-                        : looked
-                          ? "border-brand bg-brand/5 ring-2 ring-brand/25"
-                          : reveal
-                            ? "border-ink/5 opacity-50"
-                            : "border-ink/10 enabled:hover:border-brand/60",
-                )}
+                onPick={() => onAnswer(o.pick)}
               >
-                <span className={cx("mt-px grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold", right ? "bg-mint text-white" : wrong ? "bg-rose-500 text-white" : "bg-ink/6 text-ink/55")} aria-hidden="true">
-                  {LETTERS[i]}
-                </span>
-                <RichText html={o.html} className="min-w-0 flex-1 text-sm" />
                 {picked && <span className="shrink-0 self-center rounded-full bg-night px-2 py-0.5 text-[10px] font-bold text-white">{byMe ? `${botName} picked` : "You picked"}</span>}
                 {looked && <span className="shrink-0 self-center text-[10px] font-semibold text-brand">{botName}?</span>}
                 {keyed && <span className="shrink-0 self-center text-[10px] font-semibold text-mint-ink">Answer</span>}
                 {right && !picked && <span className="sr-only">The right answer</span>}
-              </button>
+              </AnswerButton>
             );
           })}
-        </div>
+        </Answers>
         {phase === "answer" && byMe && (
-          <button type="button" className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline" onClick={() => setKey(!key)} aria-pressed={key}>
+          <Button tone="link" className="mt-2.5 inline-flex items-center gap-1.5 text-xs" onClick={() => setKey(!key)} aria-pressed={key}>
             <Icon name="eye" className="size-3.5" /> {key ? "Hide the answer" : "Show the answer (it's your card)"}
-          </button>
+          </Button>
         )}
         {reveal && (entry.picked === null || shown.length < entry.shown.length) && (
           <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {entry.picked === null && <span className="font-semibold text-rose-ink">{byMe ? `${botName} ran out of time.` : "Time ran out."}</span>}
             {shown.length < entry.shown.length && (
-              <button type="button" className="font-semibold text-brand hover:underline" onClick={() => setAllShown(true)}>
+              <Button tone="link" onClick={() => setAllShown(true)}>
                 Show all {entry.shown.length} answers
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -293,7 +280,8 @@ function WhyTeaser({ entry, card, onOpen }: { entry: Entry; card: MatchQuestion;
 }
 
 // Under the card in play: your clock (and your one time-out), the bot thinking, or after the answer what came of it,
-// Why?, Continue, and the countdown to the next turn ("Why? pauses it").
+// Why?, Continue, and the countdown to the next turn ("Why? pauses it"). What came of it is said by a status that's in
+// the page from the question on, empty until then, so it's read out as it comes (guide: toast).
 export function QuestionFooter({
   entry,
   phase,
@@ -319,48 +307,42 @@ export function QuestionFooter({
   onWhy: () => void;
   onContinue: () => void;
 }) {
-  if (phase === "answer") {
-    if (entry.by === "me") return <Thinking name={botName} since={thinkingSince} />;
-    return clock ? <Timer clock={clock} timeOuts={timeOuts} onTimeOut={onTimeOut} /> : <p className="pb-1 text-xs text-white/55">No clock in a relaxed match. Pick an answer, or press 1 to 4.</p>;
-  }
   const byMe = entry.by === "me";
-  const chip = !entry.card ? null : entry.result === "goal" ? (byMe ? `Goal! You +${entry.points}` : `Goal! ${botName} +${entry.points}`) : byMe ? `Stopped: ${botName} knew it` : "Stopped! +1 energy";
+  const reveal = phase === "reveal";
+  const chip = !reveal || !entry.card ? null : entry.result === "goal" ? (byMe ? `Goal! You +${entry.points}` : `Goal! ${botName} +${entry.points}`) : byMe ? `Stopped: ${botName} knew it` : "Stopped! +1 energy";
   return (
     <div>
-      {revealLeft != null && (
-        <div className="mb-2 flex items-center gap-2 text-[11px] text-white/55">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-            <div className="h-full rounded-full bg-white/45 transition-[width] duration-1000 ease-linear" style={{ width: `${(revealLeft / revealTotal) * 100}%` }} />
-          </div>
-          <span className="shrink-0 tabular-nums">
+      {!reveal ? (
+        byMe ? (
+          <Thinking name={botName} since={thinkingSince} />
+        ) : clock ? (
+          <Timer clock={clock} timeOuts={timeOuts} onTimeOut={onTimeOut} />
+        ) : (
+          <p className="pb-1 text-xs text-white/55">No clock in a relaxed match. Pick an answer, or press 1 to {entry.shown.length}.</p>
+        )
+      ) : (
+        revealLeft != null && (
+          <NextBar left={revealLeft} total={revealTotal}>
             Next turn in {revealLeft}s{entry.card ? ", Why? pauses it" : ""}
-          </span>
-        </div>
+          </NextBar>
+        )
       )}
       <div className="flex items-center gap-2.5">
-        {chip && (
-          <span role="status" className={cx("truncate rounded-full px-3 py-1 text-sm font-bold", entry.result === "goal" ? (byMe ? "bg-mint" : "bg-rose-500") : "bg-sky-500")}>
-            {chip}
-          </span>
-        )}
-        {entry.card && (
-          <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" onClick={onWhy}>
+        <span role="status" className={chip ? cx("truncate rounded-full px-3 py-1 text-sm font-bold", entry.result === "goal" ? (byMe ? "bg-mint" : "bg-rose-500") : "bg-sky-500") : "sr-only"}>
+          {chip}
+        </span>
+        {reveal && entry.card && (
+          <Button tone="dark" className="shrink-0" onClick={onWhy}>
             Why?
-          </button>
+          </Button>
         )}
-        <ContinueButton onContinue={onContinue} />
+        {reveal && (
+          <Button ref={focusOnMount} tone="surface" className="ml-auto shrink-0" onClick={onContinue}>
+            Continue
+          </Button>
+        )}
       </div>
     </div>
-  );
-}
-
-function ContinueButton({ onContinue }: { onContinue: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <button ref={ref} type="button" className="ml-auto shrink-0 rounded-xl bg-surface px-4 py-2 text-sm font-semibold text-ink" onClick={onContinue}>
-      Continue
-    </button>
   );
 }
 
@@ -395,50 +377,42 @@ function Timer({ clock, timeOuts, onTimeOut }: { clock: { limit: number; left: n
         {clock.left === 10 || clock.left === 5 ? `${clock.left} seconds left` : ""}
       </span>
       {timeOuts > 0 && (
-        <button type="button" className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs font-semibold hover:bg-white/20" onClick={onTimeOut}>
+        <Button tone="dark" size="sm" className="shrink-0" onClick={onTimeOut}>
           Time-out +{ANSWER_TIME.timeOut}s
-        </button>
+        </Button>
       )}
     </div>
   );
 }
 
-// Quick emotes (as in Clash Royale): a few fixed reactions, a short cool-down, and the bot's can be muted.
+// Quick emotes (as in Clash Royale): a few fixed reactions, a short cool-down, and the bot's can be muted. The kit's menu
+// (guide: menu): the emotes are its commands, disabled while the last one cools down, and muting the bot is a check box.
 export function EmoteMenu({ muted, onEmote, onMute }: { muted: boolean; onEmote: (text: string) => void; onMute: () => void }) {
-  const [open, setOpen] = useState(false);
   const [cool, setCool] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const send = (text: string) => {
     if (cool) return;
     onEmote(text);
-    setOpen(false);
     setCool(true);
-    setTimeout(() => setCool(false), EMOTE_COOL_DOWN_MS);
+    timer.current = setTimeout(() => setCool(false), EMOTE_COOL_DOWN_MS);
   };
   return (
-    <div className="relative">
-      <button type="button" className="grid size-10 place-items-center rounded-xl text-lg hover:bg-white/10" aria-label="Send a quick emote" aria-expanded={open} onClick={() => setOpen(!open)}>
-        😊
-      </button>
-      {open && (
-        <div className="absolute top-full right-0 z-30 mt-1 w-48 rounded-2xl bg-surface p-1.5 text-ink shadow-2xl">
-          {EMOTES.map((e) => (
-            <button key={e} type="button" disabled={cool} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-ink/5 disabled:opacity-40" onClick={() => send(e)}>
-              {e}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="mt-1 block w-full border-t border-ink/6 px-3 pt-2 pb-1.5 text-left text-xs text-ink/55 hover:text-ink"
-            onClick={() => {
-              onMute();
-              setOpen(false);
-            }}
-          >
-            {muted ? "Unmute the bot" : "Mute the bot"}
-          </button>
-        </div>
-      )}
-    </div>
+    <Menu
+      label="Send a quick emote"
+      trigger="😊"
+      triggerClassName="grid size-10 place-items-center rounded-xl text-lg hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-expanded:bg-white/10"
+    >
+      {EMOTES.map((e) => (
+        <MenuButton key={e} disabled={cool} onSelect={() => send(e)}>
+          {e}
+        </MenuButton>
+      ))}
+      <MenuSeparator />
+      <MenuCheckbox checked={muted} onToggle={onMute}>
+        Mute the bot
+      </MenuCheckbox>
+    </Menu>
   );
 }
 

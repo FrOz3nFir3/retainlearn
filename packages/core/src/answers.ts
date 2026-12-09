@@ -1,7 +1,7 @@
 // What an answer or a review changes in your progress. This is the only file that changes progress: progress.ts only
-// reads it. Ported from the prototype store's recordClass. Each function takes one item's progress (or nothing, for an
-// item you've never answered) and returns its new progress, leaving the one it was given alone. The server saves what
-// they return (P1-07), and the client shows it straight away.
+// reads it. Each function takes one item's progress (or nothing, for an item you've never answered) and returns its new
+// progress, leaving the one it was given alone. The server saves what they return (P1-07), and the client shows it
+// straight away.
 import { dayKey, daysSince } from "./days.ts";
 import { MAX_LEVEL, isPlayerCard } from "./playerCards.ts";
 import { knewFlashcard, xpForFlashcard, xpForQuestion } from "./rewards.ts";

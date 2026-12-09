@@ -1,8 +1,7 @@
-// The set's reviewers (the prototype's ReviewersTab), for the reviewers themselves: who can change the set directly and
-// decide on suggestions, a way to add someone (found by name, username or exact email), and to take someone off. The
-// author is always one, and can't be taken off: marked Author, with no Remove (the server refuses it too). What each
-// action did shows as a toast.
-import { useDeferredValue, useState } from "react";
+// The set's reviewers, for the reviewers themselves: who can change the set directly and decide on suggestions, a way
+// to add someone (found by name, username or exact email), and to take someone off. The author is always one, and can't
+// be taken off: marked Author, with no Remove (the server refuses it too). What each action did shows as a toast.
+import { useState } from "react";
 import { useMyUsername } from "#app/hooks.ts";
 import { problemOf } from "#api/problem.ts";
 import { Avatar } from "#components/ui/Avatar.tsx";
@@ -10,6 +9,7 @@ import { Button } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
+import { useDebounced } from "#hooks/useDebounced.ts";
 import { toast } from "#components/ui/Toast.tsx";
 import { useAddReviewerMutation, useFindPeopleQuery, useRemoveReviewerMutation } from "./editorApi.ts";
 import type { Reviewer } from "./editorApi.ts";
@@ -20,7 +20,7 @@ type Props = { setId: string; reviewers: Reviewer[] };
 export function ReviewersTab({ setId, reviewers }: Props) {
   const me = useMyUsername();
   const [search, setSearch] = useState("");
-  const term = useDeferredValue(search.trim());
+  const term = useDebounced(search.trim());
   const found = useFindPeopleQuery({ setId, search: term }, { skip: term.length < 2 });
   const [add, adding] = useAddReviewerMutation();
   const [remove] = useRemoveReviewerMutation();

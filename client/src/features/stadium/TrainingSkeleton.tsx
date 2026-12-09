@@ -69,9 +69,6 @@ export function TrainingIntro({ topic, count, squad }: { topic: string; count: n
   );
 }
 
-// "Start training": its look, and its place in the skeleton.
-export const START = "ml-auto flex items-center gap-1.5 rounded-xl bg-bell px-4 py-2 text-sm font-semibold text-night hover:bg-amber-400";
-
 export function TrainingSkeleton() {
   const [params] = useSearchParams();
   const topic = params.get("topic") ?? "";

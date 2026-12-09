@@ -1,8 +1,7 @@
 // User-written content (a flashcard's or a question's HTML), shown safely: sanitized in the browser before it's in
 // the page (utils/safeHtml.ts), links marked as user content that search engines don't follow, and code coloured.
-// Code longer than FOLD_LINES lines folds to its first lines, with a button to show it all (the prototype's). onReady:
-// called with the content once it's in, for a view that marks it up further (Note.tsx). The "rich" styles are in
-// styles/kit.css.
+// Code longer than FOLD_LINES lines folds to its first lines, with a button to show it all. onReady: called with the
+// content once it's in, for a view that marks it up further (Note.tsx). The "rich" styles are in styles/kit.css.
 import { useLayoutEffect, useRef } from "react";
 import { cx } from "#utils/cx.ts";
 import { highlightCode } from "#utils/highlight.ts";

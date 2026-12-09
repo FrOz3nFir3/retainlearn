@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { cx } from "#utils/cx.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { Button } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
@@ -22,11 +23,12 @@ type Props = {
   onMark: (key: string, knew: boolean) => void;
   onNext: () => void; // every point marked: on to the next flashcard, or the class's end
   notice?: ReactNode;
+  questionRef?: (el: HTMLElement | null) => void; // takes the focus handed on from the flashcard before (ReviewRun)
 };
 
 const toneOf = (share: number) => (share >= 0.8 ? "text-mint" : share >= 0.5 ? "text-bell" : "text-danger");
 
-export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext, notice }: Props) {
+export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext, notice, questionRef }: Props) {
   const [revealed, setRevealed] = useState(false);
   const [justMarked, setJustMarked] = useState<string | null>(null);
   const active = flashcard.points.findIndex((p) => marks[p.key] === undefined);
@@ -78,7 +80,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
   });
 
   useEffect(() => {
-    document.getElementById(finished ? "flashcard-result" : `point-${active}`)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    document.getElementById(finished ? "flashcard-result" : `point-${active}`)?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
   }, [active, finished]);
 
   let lastSection: string | null = null;
@@ -107,7 +109,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
       }
     >
       {notice}
-      <div className="panel bg-surface p-5">
+      <div ref={questionRef} tabIndex={-1} className="panel bg-surface p-5">
         <p className="text-xs font-semibold text-brand">Question</p>
         <RichText html={flashcard.question} className="mt-1 text-[17px] font-medium text-ink" />
         <p className="mt-3 text-sm text-ink/55">

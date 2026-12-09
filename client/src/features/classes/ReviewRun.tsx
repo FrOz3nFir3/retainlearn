@@ -1,33 +1,29 @@
-// A review under way (the prototype's ReviewRun): its flashcards one at a time, point by point (PointsFlashcard) or whole
-// (WholeFlashcard), with every recall point in the header's track. Each flashcard is saved as it's done (its last point
-// marked, or rated whole), with the points you marked, and each point marked before that says where the class stands
-// (useClassSaver), so leaving loses nothing: carried on, the class opens on the same flashcard with the same points
-// marked, and the flashcards done before count in its track and at its end. The last flashcard finishes the class as
-// it's done, so leaving before its end still counts it (the streak, the timetable). The end (the prototype's): the
-// share of recall points you knew on a ring, the flashcards with points missed before and after, the round's panel with
-// every round to jump to, the next class (after a round: its quiz, else the questions you missed in it, else what's up
-// next; after your pick: the questions on it; after going over what you missed: the questions you missed), what comes
-// back sooner, and the XP, streak and timetable.
+// A review under way: its flashcards one at a time, point by point (PointsFlashcard) or whole (WholeFlashcard), with
+// every recall point in the header's track. Each flashcard is saved as it's done (its last point marked, or rated
+// whole), with the points you marked, and each point marked before that says where the class stands (useClassSaver),
+// so leaving loses nothing: carried on, the class opens on the same flashcard with the same points marked, and the
+// flashcards done before count in its track and at its end. The last flashcard finishes the class as it's done, so
+// leaving before its end still counts it (the streak, the timetable). The end: the share of recall points you knew on a
+// ring, the flashcards with points missed before and after, the round's panel with every round to jump to, the next
+// class (reviewEnd, reviewPlan.ts), what comes back sooner, and the XP, streak and timetable.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { placeQuestions, quizDone, reviewFlashcard, reviewLoad, roundState, setRounds, studySetStats, upNext } from "@retainlearn/core";
+import { MAX_RECALL_POINTS, reviewFlashcard, studySetStats } from "@retainlearn/core";
 import type { FlashcardProgress, ProgressView, SavedAnswers, StudySetContent, When } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
-import { plural } from "#utils/format.ts";
-import { ClassShell, Resumed, SAVE_FAILED, useReturnTo } from "./ClassShell.tsx";
+import { ClassShell, Resumed, useFocusHandOff, useReturnTo } from "./ClassShell.tsx";
 import { classPath } from "./modes.ts";
 import { PointsFlashcard } from "./PointsFlashcard.tsx";
 import { PointTrack } from "./PointTrack.tsx";
 import type { PointState } from "./PointTrack.tsx";
-import { RETRY_MAX } from "./quizPlan.ts";
 import { recallPoints } from "./recallPoints.ts";
 import { RoundStrip } from "./RoundStrip.tsx";
-import { byPoints, pointsResult } from "./reviewPlan.ts";
+import { byPoints, pointsResult, reviewEnd } from "./reviewPlan.ts";
 import type { FlashcardResult, ReviewFlashcard, ReviewPlan } from "./reviewPlan.ts";
 import { Ring } from "./Ring.tsx";
 import { Summary, useWasCold } from "./Summary.tsx";
-import { useClassSaver, useSaveFailed } from "./useClassSaver.ts";
+import { useClassSaver, useSaveProblem } from "./useClassSaver.ts";
 import { WholeFlashcard } from "./WholeFlashcard.tsx";
 
 const MAX_MS = 3_600_000;
@@ -50,12 +46,17 @@ type Props = {
   onRestart?: () => void;
 };
 
+// The marks sent for a flashcard: its latest MAX_RECALL_POINTS, the most it keeps (core's reviewFlashcard keeps the
+// latest), and the most the API takes. A long answer can have more points; sending them all would have the batch
+// refused, and the class's finish with it.
+const latest = <T,>(marks: T[]): T[] => marks.slice(-MAX_RECALL_POINTS);
+
 export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, marks: markedBefore, resume, onRestart }: Props) {
   const wasCold = useWasCold(set.category);
   const flashcards = plan.flashcards;
   const start = done.length;
   const saver = useClassSaver(set._id, mode, keyRound, resume);
-  const problem = useSaveFailed(saver) ? SAVE_FAILED : null;
+  const problem = useSaveProblem(saver);
   const [index, setIndex] = useState(start);
   const [marks, setMarks] = useState<Record<string, boolean>>(markedBefore);
   const [results, setResults] = useState<(FlashcardResult | null)[]>(() => [...done]); // by each flashcard's place
@@ -67,6 +68,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
   const xp = useRef(0);
   const shownAt = useRef(performance.now());
   const returnTo = useReturnTo(set._id);
+  const focus = useFocusHandOff(); // from one flashcard to the next (each is new), at the end to the summary
 
   useEffect(() => {
     saver.onSaved = (reply) => {
@@ -79,7 +81,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
     if (results[index]) return;
     setMine((m) => ({ ...m, [flashcard._id]: reviewFlashcard(m[flashcard._id], result.knew, { at: new Date(), timeZone: when.timeZone, points: result.points }) }));
     const ms = Math.min(MAX_MS, Math.round(performance.now() - shownAt.current));
-    saver.record({ kind: "flashcard", itemId: flashcard._id, knew: result.knew, points: result.points, ms }, { ids: flashcards.map((c) => c._id), index: index + 1 });
+    saver.record({ kind: "flashcard", itemId: flashcard._id, knew: result.knew, points: latest(result.points), ms }, { ids: flashcards.map((c) => c._id), index: index + 1 });
     setResults((r) => [...r.slice(0, index), result]);
     if (index + 1 < flashcards.length) return;
     void saver
@@ -94,11 +96,12 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
     const now = { ...marks, [key]: knew };
     setMarks(now);
     if (flashcard.points.every((p) => now[p.key] !== undefined)) answer(flashcard, pointsResult(flashcard, now));
-    else saver.standAt({ ids: flashcards.map((c) => c._id), index, marks: Object.entries(now).map(([k, v]) => ({ key: k, knew: v })) });
+    else saver.standAt({ ids: flashcards.map((c) => c._id), index, marks: latest(Object.entries(now).map(([k, v]) => ({ key: k, knew: v }))) });
   };
 
   // On to the next flashcard, or the class's end.
   const goOn = () => {
+    focus.handOff();
     if (index + 1 >= flashcards.length) {
       setAtEnd(true);
       return;
@@ -118,44 +121,8 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
     const comeBack = all.filter((r) => !r.knew);
     const missedNow = Object.values(mine).filter((f) => f.missedOn != null).length;
     const missedBefore = Object.values(progress?.flashcards ?? {}).filter((f) => f.missedOn != null).length;
-    const missedQuestions = Object.values(progress?.questions ?? {}).filter((q) => q.missedOn != null).length;
-    // The quiz on these flashcards: the questions linked to them, and those linked to none that they're closest to.
-    const { byFlashcard } = placeQuestions(set);
-    const quizIds = plan.flashcards.flatMap((c) => byFlashcard.get(c._id) ?? []).map((q) => q._id);
-    // The set's rounds as they stand now, for the round's panel and what's next.
-    const after = { setId: set._id, order: progress?.order ?? null, flashcards: mine, questions: progress?.questions ?? {}, quiz: progress?.quiz ?? { started: 0, finished: 0 }, classInProgress: null, lastAt: null };
-    const rounds = setRounds(set, progress?.order, (f) => reviewLoad(recallPoints(f).length));
-    const states = rounds.map((r) => roundState(r, after, when));
-    const at = plan.round ? rounds.findIndex((r) => r.n === plan.round) : -1;
-    const round = rounds[at];
-    const here = states[at];
-    const missedInRound = round ? round.questions.filter((q) => progress?.questions[q._id]?.missedOn != null).map((q) => q._id) : [];
-    const onward = round && here ? (round.questions.length && !quizDone(here) ? { round, mode: "quiz" as const } : missedInRound.length ? null : upNext(rounds, states)) : null;
-    // A path's step offers nothing next: the path says what comes after it.
-    const next =
-      mode === "reviewMissed"
-        ? missedQuestions > 0 && {
-            to: classPath(set._id, "retryMissed"),
-            title: `Next: retry ${plural(Math.min(RETRY_MAX, missedQuestions), "quiz question")} you missed`,
-            body: "The quiz questions you got wrong, now that you've gone over them.",
-          }
-        : round
-          ? missedInRound.length && here && quizDone(here)
-            ? { to: `${classPath(set._id, "retryMissed")}?ids=${missedInRound.join(",")}`, title: `Next: retry ${plural(missedInRound.length, "quiz question")} you missed`, body: "The ones in this round, now that you've gone over it." }
-            : onward && {
-                to: `${classPath(set._id, onward.mode)}?round=${onward.round.n}`,
-                title: `Next: ${onward.mode === "review" ? "review" : "quiz"} round ${onward.round.n}`,
-                body:
-                  onward.mode === "quiz"
-                    ? `${plural(onward.round.questions.length, "quiz question")}${onward.round.n === plan.round ? " on what you just reviewed, while it's fresh" : ""}. Each one you get right becomes a player card.`
-                    : `${plural(onward.round.flashcards.length, "flashcard")}, about ${onward.round.load} recall points.`,
-              }
-          : plan.picked &&
-            quizIds.length > 0 && {
-              to: `${classPath(set._id, "quiz")}?ids=${quizIds.join(",")}`,
-              title: `Next: ${plural(quizIds.length, "quiz question")} on these flashcards`,
-              body: "On what you just reviewed, while it's fresh. Each one you get right becomes a player card.",
-            };
+    // The set's rounds as they stand now (the round's panel), and the class that comes next.
+    const { rounds, states, round, here, next } = reviewEnd({ set, progress, mine, when, mode, plan, pointsOf: recallPoints });
     const result = saved && {
       xp: saved.xp,
       streak: saved.finished?.streak,
@@ -168,6 +135,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
       <ClassShell {...shellBase} progress={1}>
         {result ? (
           <Summary
+            headingRef={focus.takeFocus}
             setId={set._id}
             category={set.category}
             warmAgain={wasCold}
@@ -267,10 +235,11 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
   const notice = resumed ? <Resumed text={`Picking up where you left off: flashcard ${index + 1} of ${flashcards.length}, ${donePoints} of ${totalPoints} points done.`} onRestart={onRestart} /> : undefined;
 
   return byPoints(flashcard) ? (
-    <PointsFlashcard key={flashcard._id} shell={shell} flashcard={flashcard} last={index + 1 >= flashcards.length} marks={marks} onMark={(key, knew) => mark(flashcard, key, knew)} onNext={goOn} notice={notice} />
+    <PointsFlashcard key={flashcard._id} questionRef={focus.takeFocus} shell={shell} flashcard={flashcard} last={index + 1 >= flashcards.length} marks={marks} onMark={(key, knew) => mark(flashcard, key, knew)} onNext={goOn} notice={notice} />
   ) : (
     <WholeFlashcard
       key={flashcard._id}
+      questionRef={focus.takeFocus}
       shell={shell}
       flashcard={flashcard}
       onDone={(result) => {

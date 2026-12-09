@@ -1,9 +1,11 @@
-// Where the campus's fixed things stand (the prototype's data/campus.js), for the props that draw them (Props.tsx,
+// Where the campus's fixed things stand, for the props that draw them (Props.tsx,
 // Stadium.tsx) and the paths you walk round them (nav.ts): the coach's office, the noticeboard, the stadium, the street
 // lamps, the fountain, the trees and the bus stop. x and z in metres from the clock tower, in the middle.
 export type XZ = readonly [number, number];
-const polar = (deg: number, r: number): XZ => [Math.round(Math.cos((deg * Math.PI) / 180) * r * 10) / 10, Math.round(Math.sin((deg * Math.PI) / 180) * r * 10) / 10];
-const BASE_HALF = 42; // half the lot's width with the first two rings
+// A point deg degrees round the clock tower and r metres out (to the nearest 10 cm), as the plots' rings are placed too
+// (layout.ts), from the same middle.
+export const polar = (deg: number, r: number): XZ => [Math.round(Math.cos((deg * Math.PI) / 180) * r * 10) / 10, Math.round(Math.sin((deg * Math.PI) / 180) * r * 10) / 10];
+export const BASE_HALF = 42; // half the lot's width with the first two rings (layout.ts grows it a ring at a time)
 
 // Your coach's office, just off the quad on the left as you come in: door, where you stand to go in; coach, where they
 // wait beside it. Plots never come closer than 21 m from the middle, so it stays clear of any subject added later.

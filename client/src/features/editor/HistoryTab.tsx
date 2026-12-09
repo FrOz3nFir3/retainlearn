@@ -3,7 +3,7 @@
 // searchable by what each says. The set's editors can undo a save: its opposite is saved as a new save, and an item
 // someone changed since stays as it is (and is said). Entries from before the editing API are shown as they were
 // written.
-import { useDeferredValue, useState } from "react";
+import { useState } from "react";
 import type { Change, EditableSet, HistoryEntryView } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { Button } from "#components/ui/Button.tsx";
@@ -11,13 +11,13 @@ import { Chip } from "#components/ui/Chip.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
+import { useDebounced } from "#hooks/useDebounced.ts";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { plural } from "#utils/format.ts";
+import { daysAgo, plural } from "#utils/format.ts";
 import { describeChange } from "./changeText.ts";
 import { ChangeView } from "./ChangeView.tsx";
 import { useGetHistoryInfiniteQuery, useUndoSaveMutation } from "./editorApi.ts";
-import { daysAgo } from "./shared.ts";
 
 type Props = {
   setId: string;
@@ -34,7 +34,7 @@ const canUndo = (entry: HistoryEntryView) => entry.v === 2 && entry.kind !== "cr
 export function HistoryTab({ setId, editor, base, unsaved }: Props) {
   const [search, setSearch] = useState("");
   const [undoing, setUndoing] = useState<HistoryEntryView | null>(null);
-  const term = useDeferredValue(search.trim());
+  const term = useDebounced(search.trim());
   const history = useGetHistoryInfiniteQuery({ setId, search: term });
   const [undoSave] = useUndoSaveMutation();
   const entries = history.data?.pages.flatMap((page) => page.entries) ?? [];

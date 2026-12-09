@@ -1,8 +1,7 @@
-// Skill paths (/paths, the prototype's Directory "Paths" tab): study sets in order that add up to a skill. Search, a
-// subject's (?subject=, from a subject's page), yours (?mine=1, signed in), 12 a page; each path's card says what it
-// holds and, signed in, how far along it you are. The search, the filter and the page are in the address, as the
-// subjects list's are. In 3D, a panel over the campus (D-20), as the subjects list.
-import { useEffect, useState } from "react";
+// Skill paths (/paths): study sets in order that add up to a skill. Search, a subject's (?subject=, from a subject's
+// page), yours (?mine=1, signed in), 12 a page; each path's card says what it holds and, signed in, how far along it
+// you are. The search, the filter and the page are in the address, as the subjects list's are. In 3D, a panel over the
+// campus (D-20), as the subjects list.
 import { Link, useSearchParams } from "react-router-dom";
 import type { PathListing } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
@@ -18,6 +17,7 @@ import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
 import { useWorld } from "#features/campus/view.ts";
 import { DirectoryTabs } from "#features/subjects/DirectoryTabs.tsx";
+import { useAddressSearch } from "#hooks/useAddressSearch.ts";
 import { LIST_HEADING, SEARCH_BOX, SUBJECTS_GRID, TOOLBAR } from "#features/subjects/SubjectsSkeleton.tsx";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
@@ -70,16 +70,7 @@ export default function Paths() {
   const overWorld = world.shown && world.view.kind === "paths";
   const heading = usePageHeading(asked.page);
 
-  // The box leads while you type, and follows the address when it changes from elsewhere; what's typed goes into the
-  // address after a pause, back on page 1 (as the subjects list's search).
-  const [typed, setTyped] = useState(asked.search);
-  useEffect(() => setTyped((t) => (t.trim() === asked.search ? t : asked.search)), [asked.search]);
-  useEffect(() => {
-    if (typed.trim() === asked.search) return;
-    const timer = setTimeout(() => setParams(listParams({ ...asked, search: typed.trim(), page: 1 }), { replace: true }), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the typing, against the address's search
-  }, [typed, asked.search]);
+  const [typed, setTyped] = useAddressSearch(asked.search, (text) => setParams(listParams({ ...asked, search: text, page: 1 }), { replace: true }));
 
   const data = list.data;
   const title = pathsHeading(asked);

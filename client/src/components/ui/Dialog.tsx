@@ -9,6 +9,7 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import type { PointerEvent, ReactNode } from "react";
 import { cx } from "#utils/cx.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { Icon } from "./Icon.tsx";
 import { IconButton } from "./IconButton.tsx";
 
@@ -83,7 +84,7 @@ export function Dialog({ title, eyebrow, onClose, onCloseRequest, children, foot
             tabIndex={-1}
             onClick={(e) => {
               const box = e.currentTarget.parentElement;
-              box?.scrollBy({ top: box.clientHeight * 0.7, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+              box?.scrollBy({ top: box.clientHeight * 0.7, behavior: prefersReducedMotion() ? "auto" : "smooth" });
             }}
             className="kit-more cursor-pointer items-center gap-1 rounded-full bg-night/85 px-3 text-xs font-semibold text-white shadow-lg ring-1 ring-white/20 hover:bg-night"
           >

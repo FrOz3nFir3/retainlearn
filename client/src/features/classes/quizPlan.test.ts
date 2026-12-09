@@ -2,8 +2,9 @@
 // and each question's options. Each test is a rule written as an example.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { answerQuestion } from "@retainlearn/core";
 import type { ProgressView, StudySetContent } from "@retainlearn/core";
-import { MAX_OPTIONS, answerOptions, planQuiz } from "./quizPlan.ts";
+import { MAX_OPTIONS, answerOptions, planQuiz, quizEnd } from "./quizPlan.ts";
 
 const when = { today: "2026-11-24", timeZone: "Asia/Kolkata" };
 const fixed = () => 0;
@@ -71,4 +72,30 @@ test("a path's step: a round's worth of its questions, the ones you don't hold f
   assert.deepEqual([test.title, ids(test.questions)], ["Skip test", ["q1", "q2", "q3", "q4", "q5", "q6", "q7"]]);
   const missed = progress({ q1: { level: 0, refreshedAt: null, missedOn: "2026-11-23" }, q8: { level: 0, refreshedAt: null, missedOn: "2026-11-23" } });
   assert.deepEqual(ids(planQuiz(set, missed, true, when, { step }, whole, fixed).questions), ["q1"]);
+});
+
+test("a round's end: the round as it stands, its quiz's next round, the cards won, the flashcards behind the misses", () => {
+  const at = { at: new Date("2026-11-24T10:00:00Z"), timeZone: when.timeZone };
+  const mine = { q1: answerQuestion(undefined, true, at), q2: answerQuestion(undefined, true, at), q3: answerQuestion(undefined, false, at), q4: answerQuestion(undefined, true, at) };
+  const reward = (kind: "new" | "none" | "kept") => ({ kind, from: 0, to: 0 });
+  const answers = [
+    { id: "q1", correct: true, reward: reward("new") },
+    { id: "q2", correct: true, reward: reward("new") },
+    { id: "q3", correct: false, reward: reward("none") },
+    { id: "q4", correct: true, reward: reward("kept") },
+  ];
+  const end = quizEnd({ set, progress: null, mine, when, round: 1, quizOnly: true, answers });
+  assert.equal(end.rounds.length, 2);
+  assert.deepEqual([end.here?.right, end.here?.total], [3, 4]);
+  assert.deepEqual(end.onward && [end.onward.round.n, end.onward.mode], [2, "quiz"]);
+  assert.deepEqual([end.won.length, end.fresh, end.missedNow], [2, 2, 1]);
+  assert.deepEqual(end.behind, ["f3"]);
+  assert.ok(end.mastery.after > end.mastery.before);
+});
+
+test("a quiz that isn't a round (a retry, your pick) has no round's panel and no next round", () => {
+  const end = quizEnd({ set, progress: null, mine: {}, when, round: null, quizOnly: true, answers: [] });
+  assert.equal(end.here, undefined);
+  assert.equal(end.onward, null);
+  assert.deepEqual(end.behind, []);
 });

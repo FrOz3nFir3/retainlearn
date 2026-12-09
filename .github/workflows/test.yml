@@ -68,6 +68,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run typecheck
+      # React's rules for hooks (client/.oxlintrc.json).
+      - run: npm run lint
       - run: npm test
 
   core:

@@ -4,15 +4,12 @@
 // the steps' heading, and the footer with its buttons.
 import { useParams } from "react-router-dom";
 import { buttonClass } from "#components/ui/Button.tsx";
-import { Page, PageSkeleton } from "#components/ui/Page.tsx";
+import { Page, PageSkeleton, pageFooterClass } from "#components/ui/Page.tsx";
 import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { cx } from "#utils/cx.ts";
 import { PATH_WIDTH } from "./PathSkeleton.tsx";
 
 export const EDITOR_FIELDS = "space-y-4 rounded-2xl border border-ink/[0.07] bg-surface p-4 sm:p-5";
-// Stays at the bottom of the screen while the path scrolls: above the phone's tab bar, clear of the safe area.
-export const EDITOR_FOOTER =
-  "sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-ink/[0.06] bg-mist/95 px-4 py-3 backdrop-blur max-md:bottom-[calc(3.75rem+max(0.25rem,env(safe-area-inset-bottom,0px)))] sm:-mx-6 sm:px-6 md:pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]";
 
 const LABEL = "mb-1.5 text-sm font-semibold";
 const HINT = "mt-1 text-xs";
@@ -51,7 +48,7 @@ export function PathEditorSkeleton() {
         <p className="flex-1 font-display text-lg font-semibold">Steps</p>
       </div>
       <SkeletonBlock className="h-40 w-full rounded-2xl" />
-      <div className={EDITOR_FOOTER}>
+      <div className={pageFooterClass}>
         <span className={cx(buttonClass("quiet"), "ml-auto sm:order-3 sm:ml-0")}>Cancel</span>
         <span className={cx(buttonClass("primary"), "sm:order-4")}>{id ? "Save path" : "Create path"}</span>
       </div>

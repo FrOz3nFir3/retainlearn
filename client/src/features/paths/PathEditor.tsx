@@ -1,49 +1,36 @@
-// The path editor (/paths/new and /paths/:id/edit, the prototype's PathEditor): a path's title, subject, description,
-// who can see it, its final exam, and its steps in order, each a whole study set or flashcards picked from one. Its
-// author and editors save it; anyone else signed in suggests changes (or copies it), and its editors decide. A page of
-// its own, never over the world. Leaving with changes not saved asks first (any way out: the router's blocker, and the
-// browser's for a reload or a closed tab). Errors show once you've tried to save, the first problem focused
+// The path editor (/paths/new and /paths/:id/edit): a path's title, subject, description, who can see it, its final
+// exam, and its steps in order, each a whole study set or flashcards picked from one (StepPicker). Its author and
+// editors (PathEditors) save it; anyone else signed in suggests changes (or copies it), and its editors decide. A page
+// of its own, never over the world. Leaving with changes not saved asks first (any way out: the router's blocker, and
+// the browser's for a reload or a closed tab). Errors show once you've tried to save, the first problem focused
 // (guide: required-field-feedback); a step's own problems (its set gone, nothing left in it) show at once.
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MouseEvent } from "react";
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { PATH_LIMITS, PathContent, checkStep, cleanStep, pathChanges, stepItems } from "@retainlearn/core";
-import type { PathStep, PathVersion, PathView, StepSet, StudySetContent } from "@retainlearn/core";
+import type { PathStep, PathVersion, PathView, StepSet } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useAppDispatch } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
-import { Avatar } from "#components/ui/Avatar.tsx";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
-import { Dialog } from "#components/ui/Dialog.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
 import { Field, inputClass } from "#components/ui/Field.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { IconButton } from "#components/ui/IconButton.tsx";
-import { Page } from "#components/ui/Page.tsx";
+import { Page, pageFooterClass } from "#components/ui/Page.tsx";
 import { PickList } from "#components/ui/PickList.tsx";
-import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
-import { subjectsApi, useGetSubjectQuery } from "#features/subjects/subjectsApi.ts";
-import { textOf } from "#utils/safeHtml.ts";
+import { subjectsApi } from "#features/subjects/subjectsApi.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { pathPath } from "./pathView.ts";
 import { PATH_WIDTH } from "./PathSkeleton.tsx";
-import { EDITOR_FIELDS, EDITOR_FOOTER, PathEditorSkeleton } from "./PathEditorSkeleton.tsx";
-import {
-  useAddPathEditorMutation,
-  useCopyPathMutation,
-  useCreatePathMutation,
-  useDeletePathMutation,
-  useGetPathQuery,
-  useRemovePathEditorMutation,
-  useSavePathMutation,
-  useSuggestPathChangeMutation,
-} from "./pathsApi.ts";
+import { EDITOR_FIELDS, PathEditorSkeleton } from "./PathEditorSkeleton.tsx";
+import { useCopyPathMutation, useCreatePathMutation, useDeletePathMutation, useGetPathQuery, useSavePathMutation, useSuggestPathChangeMutation } from "./pathsApi.ts";
+import { PathEditors } from "./PathEditors.tsx";
+import { StepPicker } from "./StepPicker.tsx";
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
@@ -58,15 +45,6 @@ const draftOf = (view: PathView): PathVersion => ({
 });
 // A new step's id (core's StepId): kept as the path changes.
 const newStepId = () => `s${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
-// A set's content as the rules take it (StepSet).
-const stepSetOf = (set: StudySetContent): StepSet => ({
-  _id: set._id,
-  title: set.subtopic,
-  topic: set.topic,
-  category: set.category,
-  flashcards: set.flashcards.map((f) => ({ _id: f._id })),
-  questions: set.questions.map((q) => ({ _id: q._id, flashcardId: q.flashcardId })),
-});
 // Picked flashcards no longer in their set.
 const droppedOf = (step: PathStep, set: StepSet | undefined) => (set && step.flashcardIds ? step.flashcardIds.length - (cleanStep(step, set).flashcardIds?.length ?? 0) : 0);
 
@@ -96,10 +74,14 @@ function problemsOf(draft: PathVersion, sets: ReadonlyMap<string, StepSet>): Pro
 }
 const countOf = (p: Problems) => [p.title, p.category, p.description, p.steps].filter(Boolean).length + Object.keys(p.step).length;
 
-// Every subject with something to study (for the Subject field), a page of the subjects list at a time.
-function useSubjectNames(): string[] | null {
+// Every subject with something to study (for the Subject field), a page of the subjects list at a time. failed: a page
+// didn't load, which the field says, with Try again (retry).
+// lean-ctx: a request a page of 12 (one today); upgrade to a names endpoint when the subjects fill more than a few pages.
+function useSubjectNames(): { names: string[] | null; failed: boolean; retry: () => void } {
   const dispatch = useAppDispatch();
   const [names, setNames] = useState<string[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     void (async () => {
@@ -115,12 +97,16 @@ function useSubjectNames(): string[] | null {
         }
       }
       if (live) setNames(out.toSorted((a, b) => a.localeCompare(b)));
-    })().catch(() => live && setNames([]));
+    })().catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [dispatch]);
-  return names;
+  }, [dispatch, attempt]);
+  const retry = () => {
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  };
+  return { names, failed, retry };
 }
 
 export default function PathEditor() {
@@ -162,6 +148,9 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
   const [params] = useSearchParams();
   const subjects = useSubjectNames();
   const [initial] = useState<PathVersion>(() => (view ? draftOf(view) : blank(params.get("subject") ?? "")));
+  // The version the draft started from, sent with the save: the path refetched meanwhile (another editor saved) keeps
+  // your draft, and the save is then refused as a clash rather than writing over their changes.
+  const [startedFrom] = useState(() => view?.version ?? ""); // a new path has none, and sends none
   const [draft, setDraft] = useState(initial);
   const [sets, setSets] = useState(() => new Map((view?.steps ?? []).flatMap((s) => (s.set ? [[s.set._id, s.set] as const] : []))));
   const [tried, setTried] = useState(false);
@@ -226,11 +215,11 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
     };
     try {
       if (view && suggesting) {
-        await suggest({ id: view._id, path: body, version: view.version }).unwrap();
+        await suggest({ id: view._id, path: body, version: startedFrom }).unwrap();
         toast(`Suggestion sent. @${view.author?.username ?? "Its author"} will review it`);
         go(pathPath(view._id));
       } else if (view) {
-        await save({ id: view._id, path: body, version: view.version }).unwrap();
+        await save({ id: view._id, path: body, version: startedFrom }).unwrap();
         toast("Path saved");
         go(pathPath(view._id));
       } else {
@@ -263,7 +252,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
     }
   };
 
-  const options = [...new Set([draft.category, ...(subjects ?? [])].filter(Boolean))].map((name) => ({ value: name, label: name }));
+  const options = [...new Set([draft.category, ...(subjects.names ?? [])].filter(Boolean))].map((name) => ({ value: name, label: name }));
   return (
     <Page title={suggesting && view ? `Suggest changes: ${clip(view.title, 40)}` : view ? `Edit: ${clip(view.title, 50)}` : "New path"} eyebrow="Skill path" back={back} width={PATH_WIDTH} noindex>
       <div className="space-y-5">
@@ -273,9 +262,9 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
             <p className="min-w-0 flex-1 text-ink/75">
               <span className="font-semibold text-ink">You're suggesting changes.</span>
               {` @${view.author?.username ?? "Its author"} and this path's editors review them, and nothing changes until they accept. `}
-              <button type="button" onClick={() => void copyInstead()} className="cursor-pointer font-semibold text-brand hover:underline">
+              <Button tone="link" onClick={() => void copyInstead()}>
                 Make your own copy instead
-              </button>
+              </Button>
             </p>
           </div>
         )}
@@ -300,10 +289,19 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
           </Field>
           <Field
             label="Subject"
-            error={tried ? problems.category : undefined}
+            error={subjects.failed ? "The subjects didn't load. Check your connection, then try again." : tried ? problems.category : undefined}
             hint={draft.steps.length ? "Steps come from this subject's study sets. Remove them all to switch subjects." : "Steps come from this subject's study sets."}
           >
-            {({ id, describedBy }) => <PickList id={id} aria-describedby={describedBy} value={draft.category} options={options} onChange={(category) => update({ category })} disabled={draft.steps.length > 0} placeholder="Type to find a subject" />}
+            {({ id, describedBy }) => (
+              <div className="flex gap-2">
+                <PickList id={id} aria-describedby={describedBy} value={draft.category} options={options} onChange={(category) => update({ category })} disabled={draft.steps.length > 0} placeholder="Type to find a subject" />
+                {subjects.failed && (
+                  <Button className="shrink-0" onClick={subjects.retry}>
+                    Try again
+                  </Button>
+                )}
+              </div>
+            )}
           </Field>
           <Field label="What it's for" error={tried ? problems.description : undefined} hint="Optional. One or two sentences on who it's for and what they'll be able to do.">
             {({ id, describedBy }) => (
@@ -398,16 +396,16 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
               What you're suggesting
             </h2>
             <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-sm text-ink/70">
-              {preview.map((line) => (
-                <li key={line}>{line}</li>
+              {preview.map((line, i) => (
+                <li key={i}>{line}</li>
               ))}
             </ul>
           </section>
         )}
 
-        {!suggesting && view && <Editors view={view} />}
+        {!suggesting && view && <PathEditors view={view} />}
 
-        <div className={EDITOR_FOOTER}>
+        <div className={pageFooterClass}>
           <p role={failure ? "alert" : "status"} className={cx("basis-full text-xs sm:order-2 sm:mr-auto sm:basis-auto", failure ? "font-medium text-rose-ink" : "text-ink/50")}>
             {failure ?? status}
           </p>
@@ -542,302 +540,5 @@ function EditorStep({ step, set, index, count, problem, onRename, onMove, onPick
         <IconButton icon="trash" label={`Remove step ${index + 1}`} size="sm" onClick={onRemove} className="hover:bg-rose-wash hover:text-rose-ink" />
       </div>
     </li>
-  );
-}
-
-// Adding a step (choose one of the subject's study sets, then the whole set or some of its flashcards), or changing a
-// step's flashcards. The flashcards: search by their question or their number, a run by its numbers, shift-click for a
-// run, select all (or all shown), clear; each with how many quiz questions are linked to it (they come along).
-type PickerProps = { category: string; step: PathStep | null; onClose: () => void; onDone: (fields: Pick<PathStep, "setId" | "flashcardIds">, set: StepSet) => void };
-function StepPicker({ category, step, onClose, onDone }: PickerProps) {
-  const subject = useGetSubjectQuery(step ? skipToken : category);
-  const [setId, setSetId] = useState<string | null>(step?.setId ?? null);
-  const content = useGetStudySetQuery(setId ?? skipToken);
-  const [whole, setWhole] = useState(step ? step.flashcardIds == null : true);
-  const [picked, setPicked] = useState(() => new Set(step?.flashcardIds ?? []));
-  const [setSearch, setSetSearch] = useState("");
-  const [query, setQuery] = useState("");
-  const [anchor, setAnchor] = useState<string | null>(null);
-  const [range, setRange] = useState({ from: "", to: "" });
-  const [error, setError] = useState<string | null>(null);
-
-  const set = setId ? (content.data ?? null) : null;
-  const cards = useMemo(() => set?.flashcards ?? [], [set]);
-  const rows = useMemo(() => cards.map((c, i) => ({ id: c._id, n: i + 1, text: textOf(c.question) })), [cards]);
-  const needle = query.trim().toLowerCase();
-  const shown = rows.filter((r) => !needle || r.text.toLowerCase().includes(needle) || String(r.n) === needle);
-  const linked = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const q of set?.questions ?? []) if (q.flashcardId) counts.set(q.flashcardId, (counts.get(q.flashcardId) ?? 0) + 1);
-    return counts;
-  }, [set]);
-
-  // A flashcard's row, clicked (its box, its text, or Space on its box): shift held, the run from the last one clicked.
-  const toggle = (row: { id: string }, e: MouseEvent<HTMLLabelElement>) => {
-    e.preventDefault(); // the box follows what's picked
-    const on = !picked.has(row.id);
-    const next = new Set(picked);
-    const a = e.shiftKey && anchor ? shown.findIndex((r) => r.id === anchor) : -1;
-    const b = shown.findIndex((r) => r.id === row.id);
-    const span = a >= 0 ? shown.slice(Math.min(a, b), Math.max(a, b) + 1) : [row];
-    for (const r of span) {
-      if (on) next.add(r.id);
-      else next.delete(r.id);
-    }
-    setPicked(next);
-    setAnchor(row.id);
-    setError(null);
-  };
-  const pickRange = () => {
-    const from = Number(range.from);
-    const to = Number(range.to);
-    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to > cards.length || from > to) {
-      setError(`Use two numbers from 1 to ${cards.length}, the first no bigger than the second.`);
-      return;
-    }
-    setPicked(new Set([...picked, ...cards.slice(from - 1, to).map((c) => c._id)]));
-    setError(null);
-  };
-  const done = () => {
-    if (!set) return;
-    if (!whole && !picked.size) return setError("Pick at least one flashcard, or use the whole set.");
-    onDone({ setId: set._id, flashcardIds: whole ? null : cards.filter((c) => picked.has(c._id)).map((c) => c._id) }, stepSetOf(set));
-  };
-
-  const sets = (subject.data?.sets ?? []).filter((s) => s.flashcards + s.questions > 0);
-  const term = setSearch.trim().toLowerCase();
-  const matching = sets.filter((s) => !term || `${s.topic} ${s.subtopic}`.toLowerCase().includes(term));
-  return (
-    <Dialog
-      title={step ? "Choose flashcards" : setId ? "Add a step" : "Add a step: choose a study set"}
-      eyebrow={set ? `${set.category} › ${set.topic} › ${set.subtopic}` : category}
-      onClose={onClose}
-      wide
-      footer={
-        setId && (
-          <>
-            {!step && (
-              <Button
-                icon="arrowLeft"
-                className="mr-auto"
-                onClick={() => {
-                  setSetId(null);
-                  setPicked(new Set());
-                  setWhole(true);
-                }}
-              >
-                Other set
-              </Button>
-            )}
-            <Button onClick={onClose}>Cancel</Button>
-            <Button tone="primary" disabled={!set} onClick={done}>
-              {step ? "Update step" : "Add step"}
-            </Button>
-          </>
-        )
-      }
-    >
-      {!setId ? (
-        <div className="space-y-3">
-          <SearchInput label={`Search study sets in ${category}`} value={setSearch} onChange={setSetSearch} />
-          {subject.isFetching && !subject.data ? (
-            <p className="text-sm text-ink/55">Loading the study sets…</p>
-          ) : matching.length ? (
-            <ul className="space-y-1.5">
-              {matching.map((s) => (
-                <li key={s._id}>
-                  <button type="button" onClick={() => setSetId(s._id)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-ink/8 px-3 py-2.5 text-left hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-brand">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{s.subtopic}</span>
-                      <span className="block text-xs text-ink/50">{`${s.topic} · ${plural(s.flashcards, "flashcard")}, ${plural(s.questions, "quiz question")}`}</span>
-                    </span>
-                    <Icon name="chevronRight" className="size-4 text-ink/30" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty icon="search" title={sets.length ? "No study set matches" : `No study sets in ${category} yet`} />
-          )}
-        </div>
-      ) : !set ? (
-        <p className="text-sm text-ink/55">{content.isError ? "This study set didn't load. Check your connection, then try again." : "Loading its flashcards…"}</p>
-      ) : (
-        <div className="space-y-4">
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(
-              [
-                [true, "Whole set", `All ${plural(cards.length, "flashcard")}, and new ones as the set grows.`],
-                [false, "Pick flashcards", "Only the ones you choose. Quiz questions linked to them come along."],
-              ] as const
-            ).map(([value, label, hint]) => (
-              <label
-                key={label}
-                className={cx(
-                  "flex gap-2.5 rounded-xl border p-3 text-sm",
-                  !value && !cards.length ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                  whole === value ? "border-brand bg-brand/4" : "border-ink/10 hover:border-ink/25",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="step-scope"
-                  className="mt-0.5 accent-brand"
-                  checked={whole === value}
-                  disabled={!value && !cards.length}
-                  onChange={() => {
-                    setWhole(value);
-                    setError(null);
-                  }}
-                />
-                <span>
-                  <span className="font-semibold">{label}</span>
-                  <span className="block text-xs text-ink/55">{hint}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-
-          {!whole && (
-            <div className="space-y-3">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                <div className="sm:flex-1">
-                  <SearchInput label="Search questions, or type a number" value={query} onChange={setQuery} />
-                </div>
-                <div className="flex items-end gap-1.5 text-sm">
-                  <label className="text-xs text-ink/55">
-                    From
-                    <input className={cx(inputClass, "mt-0.5 w-16!")} inputMode="numeric" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} aria-label="From flashcard number" />
-                  </label>
-                  <label className="text-xs text-ink/55">
-                    to
-                    <input className={cx(inputClass, "mt-0.5 w-16!")} inputMode="numeric" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} aria-label="To flashcard number" />
-                  </label>
-                  <Button onClick={pickRange}>Select</Button>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-ink/55">
-                <span className="font-semibold text-ink" role="status">{`${picked.size} selected`}</span>
-                <button type="button" onClick={() => setPicked(new Set([...picked, ...shown.map((r) => r.id)]))} className="cursor-pointer font-semibold text-brand hover:underline">
-                  {needle ? "Select shown" : "Select all"}
-                </button>
-                <button type="button" onClick={() => setPicked(new Set())} className="cursor-pointer font-semibold text-brand hover:underline">
-                  Clear
-                </button>
-                <span className="hidden sm:inline">Shift-click to select a run of flashcards.</span>
-              </div>
-              {shown.length ? (
-                <ul className="divide-y divide-ink/6 rounded-xl border border-ink/8">
-                  {shown.map((r) => {
-                    const on = picked.has(r.id);
-                    const links = linked.get(r.id) ?? 0;
-                    return (
-                      <li key={r.id}>
-                        <label onClick={(e) => toggle(r, e)} className={cx("flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm select-none", on ? "bg-brand/5" : "hover:bg-ink/3")}>
-                          <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={on} onChange={() => {}} />
-                          <span className="w-7 shrink-0 text-xs font-semibold text-ink/40 tabular-nums">{r.n}</span>
-                          <span className="min-w-0 flex-1">
-                            <span className="line-clamp-2">{r.text || "Untitled flashcard"}</span>
-                            <span className="text-xs text-ink/45">{links ? plural(links, "linked quiz question") : "No linked quiz questions"}</span>
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : (
-                <Empty icon="search" title="No flashcard matches" />
-              )}
-            </div>
-          )}
-          {error && (
-            <p role="alert" className="text-sm font-medium text-rose-ink">
-              {error}
-            </p>
-          )}
-        </div>
-      )}
-    </Dialog>
-  );
-}
-
-// The path's editors (decision 2, as a study set's reviewers): its author always, and those any editor adds by their
-// username. They change it directly and decide on suggestions; only its author deletes it or changes who sees it.
-function Editors({ view }: { view: PathView }) {
-  const [add, adding] = useAddPathEditorMutation();
-  const [take, taking] = useRemovePathEditorMutation();
-  const [username, setUsername] = useState("");
-  const [note, setNote] = useState<{ text: string; tone: "done" | "failed" } | null>(null);
-  const addIt = async () => {
-    const name = username.trim().replace(/^@/, "");
-    if (!name) return;
-    try {
-      await add({ id: view._id, username: name }).unwrap();
-      setNote({ text: `@${name} is an editor now: their changes apply at once, and they decide on suggestions.`, tone: "done" });
-      setUsername("");
-    } catch (error) {
-      setNote({ text: problemOf(error, "That didn't go through. Check your connection and try again."), tone: "failed" });
-    }
-  };
-  const takeOff = async (person: { _id: string; username: string }) => {
-    try {
-      await take({ id: view._id, userId: person._id }).unwrap();
-      setNote({ text: `@${person.username} is no longer an editor.`, tone: "done" });
-    } catch (error) {
-      setNote({ text: problemOf(error, "That didn't go through. Check your connection and try again."), tone: "failed" });
-    }
-  };
-  return (
-    <section aria-labelledby="path-editors" className="space-y-2">
-      <h2 id="path-editors" className="font-display text-lg font-semibold">
-        Editors
-      </h2>
-      <p className="text-xs text-pretty text-ink/55">They change the path directly, and accept or decline what others suggest. Only its author can delete it or change who sees it.</p>
-      <ul className="divide-y divide-ink/6 rounded-2xl border border-ink/[0.07] bg-surface">
-        {view.author && (
-          <li className="flex items-center gap-3 px-3 py-2.5">
-            <Avatar name={view.author.name} className="size-8" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{view.author.name}</p>
-              <p className="truncate text-xs text-ink/50">{`@${view.author.username}`}</p>
-            </div>
-            <Chip tone="mint">Author</Chip>
-          </li>
-        )}
-        {view.editors.map((e) => (
-          <li key={e._id} className="flex items-center gap-3 px-3 py-2.5">
-            <Avatar name={e.name} className="size-8" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{e.name}</p>
-              <p className="truncate text-xs text-ink/50">{`@${e.username}`}</p>
-            </div>
-            <Button size="sm" disabled={taking.isLoading} onClick={() => void takeOff(e)}>
-              Take off
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void addIt();
-        }}
-      >
-        <Field label="Add an editor" hint="Their username, as on their profile.">
-          {({ id, describedBy }) => (
-            <div className="flex flex-wrap gap-2">
-              <input id={id} aria-describedby={describedBy} value={username} onChange={(e) => setUsername(e.target.value)} maxLength={31} autoComplete="off" placeholder="username" className={cx(inputClass, "h-10 min-w-0 flex-1 basis-48")} />
-              <Button type="submit" disabled={adding.isLoading || !username.trim()}>
-                {adding.isLoading ? "Adding…" : "Add"}
-              </Button>
-            </div>
-          )}
-        </Field>
-      </form>
-      <p role="status" className="empty:hidden">
-        {note && <span className={cx("block rounded-2xl px-3.5 py-2.5 text-sm", note.tone === "done" ? "bg-mint-wash text-mint-ink" : "bg-rose-wash text-rose-ink")}>{note.text}</span>}
-      </p>
-    </section>
   );
 }

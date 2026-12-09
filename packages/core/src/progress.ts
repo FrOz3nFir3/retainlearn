@@ -1,5 +1,5 @@
 // Your progress in a study set and in a subject, and the one status a study set shows. It only reads progress
-// (answers.ts changes it). Ported from the prototype's data/progress.js, reading the new progress documents (PLAN 14.3b).
+// (answers.ts changes it), from the new progress documents (PLAN 14.3b).
 //
 // A study set comes either with its content or counted (types.ts). With content, only items still in the set count.
 // Counted, progress is taken as it is: items deleted from a set leave its progress when the progress's setInfo is
@@ -11,8 +11,8 @@ import type { DateLike, Id, ItemMap, Progress, StudySet, When } from "./types.ts
 export const MASTERED = 0.75; // a study set counts as mastered from here
 
 // How mastery weighs reviewing against quizzing, in a set that has both. A set with only one kind is measured on that
-// alone. (The prototype always used both weights, so a set with only flashcards topped out at 70%, and one with only
-// questions at 30%: neither could ever be mastered.)
+// alone. (With both weights always used, a set with only flashcards would top out at 70%, and one with only questions
+// at 30%: neither could ever be mastered.)
 const WEIGHT = { review: 0.7, quiz: 0.3 };
 // How much what you missed in a review holds it back: everything reviewed with a quarter of it missed counts as 85%.
 const MISSED_PENALTY = 0.6;
@@ -166,7 +166,7 @@ export type SubjectStats = {
 };
 
 // A subject (a building on your campus): its study sets together, each counting by its size, flashcards plus
-// questions. (The prototype weighed sets by their flashcards alone, so a set of only questions counted for nothing.)
+// questions. (With sets weighed by their flashcards alone, a set of only questions would count for nothing.)
 export function subjectStats(sets: readonly StudySet[], progress: ProgressBySet, when: When): SubjectStats {
   const stats = sets.map((set) => studySetStats(set, progress[idOf(set)], when));
   const started = stats.filter((s) => s.started);
@@ -203,8 +203,8 @@ export function subjectStats(sets: readonly StudySet[], progress: ProgressBySet,
 
 export type StudySetStatus = { key: "empty" | "new" | "missed" | "fading" | "mastered" | "inProgress"; label: string };
 
-// A study set's one status, in priority order, so it never shows two badges that disagree (the prototype once showed
-// a finished path step's tick next to "11 to focus"). fading: how many of its player cards are fading (fadingCount).
+// A study set's one status, in priority order, so it never shows two badges that disagree (such as a finished path
+// step's tick next to "11 to focus"). fading: how many of its player cards are fading (fadingCount).
 export function studySetStatus(st: StudySetStats, fading = 0): StudySetStatus {
   if (st.empty) return { key: "empty", label: "Nothing to study yet" };
   if (!st.started) return { key: "new", label: "Not started" };

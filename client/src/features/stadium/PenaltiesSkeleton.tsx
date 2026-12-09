@@ -2,7 +2,6 @@
 // shows it the moment it's opened, while the session is checked and while today's five load. It's the screen's own
 // frame: the header (the topic, the day, the five spots), the pitch, and the panel with the intro (beside the pitch on
 // a wide screen, under it on a phone); the topic is in the address, so only today's clocks wait.
-import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PENALTIES } from "@retainlearn/core";
@@ -84,24 +83,6 @@ export function SkeletonPitch() {
   );
 }
 
-// After a penalty or a training card (Penalties.tsx, Training.tsx): on to the next (or the end), focused so Enter or
-// Space takes you there. Until the call (onNext null) it's dimmed and does nothing, but keeps the focus (aria-disabled,
-// not disabled), ready for it.
-export function NextButton({ onNext, children }: { onNext: (() => void) | null; children: ReactNode }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-disabled={!onNext || undefined}
-      className="ml-auto shrink-0 rounded-xl bg-surface px-4 py-2 text-sm font-semibold text-ink aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-      onClick={() => onNext?.()}
-    >
-      {children}
-    </button>
-  );
-}
 const BALL: Record<Call, string> = {
   goal: "-translate-y-24 scale-75",
   save: "-translate-y-12",
@@ -162,9 +143,6 @@ export function PenaltiesIntro({ topic, count, clocks, signedIn, problem = null 
     </div>
   );
 }
-
-// "Take the first penalty": its look, and its place in the skeleton.
-export const TAKE_FIRST = "ml-auto flex items-center gap-1.5 rounded-xl bg-bell px-4 py-2 text-sm font-semibold text-night hover:bg-amber-400 disabled:opacity-60";
 
 export function PenaltiesSkeleton() {
   const [params] = useSearchParams();

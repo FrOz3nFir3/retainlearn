@@ -1,7 +1,7 @@
-// Signing in and signing up (/sign-in, /sign-up; the prototype's Login), in their frame (SignInSkeleton.tsx). The
-// address says which form, so each can be linked. Google's button signs in with Google; the forms check what's typed
-// with the shared rules (@retainlearn/core), the server's own (guide: forms: errors once you leave a field, focus to
-// the first wrong one on submit), and say what the server says when it refuses. After three refusals, how to get help.
+// Signing in and signing up (/sign-in, /sign-up), in their frame (SignInSkeleton.tsx). The address says which form, so
+// each can be linked. Google's button signs in with Google; the forms check what's typed with the shared rules
+// (@retainlearn/core), the server's own (guide: forms: errors once you leave a field, focus to the first wrong one on
+// submit), and say what the server says when it refuses. After three refusals, how to get help.
 // Signed in, you go where the link that asked for it said (a returnTo in its state, this site's pages only), else to
 // your campus; someone already signed in goes straight there. A class tried as a guest is saved to the account on the
 // way in (features/classes/guestClasses.ts).
@@ -11,16 +11,17 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AccountName, Email, NewPassword, PASSWORD_HINT, SignInBody, Username } from "@retainlearn/core";
 import type { SessionAnswer } from "@retainlearn/core";
 import { useAppDispatch, useSignedIn } from "#app/hooks.ts";
-import { usePostGoogleLoginMutation, usePostLoginUserMutation, usePostRegisterUserMutation } from "#api/apiSlice.js";
+import { usePostGoogleLoginMutation, usePostLoginUserMutation, usePostRegisterUserMutation } from "#api/apiSlice.ts";
 import { problemOf } from "#api/problem.ts";
 import { Button } from "#components/ui/Button.tsx";
 import { Field, inputClass, schemaRule, useFieldErrors } from "#components/ui/Field.tsx";
 import { PasswordInput } from "#components/ui/PasswordInput.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { initialUser, setCsrfToken } from "#app/authSlice.ts";
+import { setCsrfToken } from "#app/authSlice.ts";
+import { startSession } from "#app/session.ts";
 import { keptClasses } from "#features/classes/guestClasses.ts";
 import { sendKeptClasses } from "#features/classes/useClassSaver.ts";
-import { setSessionStatus } from "#utils/session.js";
+import { setSessionStatus } from "#utils/session.ts";
 import { GoogleSignIn } from "./GoogleSignIn.tsx";
 import { SignInFrame, keptInWords } from "./SignInSkeleton.tsx";
 import type { SignInMode } from "./SignInSkeleton.tsx";
@@ -57,7 +58,7 @@ export default function SignIn({ mode }: { mode: SignInMode }) {
       went = await sendKeptClasses(dispatch);
     }
     const sent = keptInWords(went);
-    dispatch(initialUser(answer));
+    startSession(dispatch, answer);
     setSessionStatus(true);
     toast(sent ? `Signed in. ${sent.charAt(0).toUpperCase()}${sent.slice(1)} is in your account now.` : "Signed in. Your progress is saved.");
   };
@@ -164,9 +165,9 @@ function SignInForm({ onEnter, onRefused }: FormProps) {
         {({ id, describedBy }) => <PasswordInput id={id} aria-describedby={describedBy} {...form.field("password")} required autoComplete="current-password" enterKeyHint="go" />}
       </Field>
       <div className="-mt-1 text-sm">
-        <button type="button" aria-expanded={forgot} onClick={() => setForgot((f) => !f)} className="cursor-pointer font-semibold text-brand hover:underline">
+        <Button tone="link" aria-expanded={forgot} onClick={() => setForgot((f) => !f)}>
           Forgot your password?
-        </button>
+        </Button>
         {forgot && <p className="mt-1 text-ink/60">Email hello@retainlearn.com from your account's address and we'll set you up again. Or continue with Google, if it's the same email.</p>}
       </div>
       <Refusal text={problem} />

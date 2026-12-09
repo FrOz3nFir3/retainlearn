@@ -3,9 +3,9 @@ import type { PayloadAction } from "@reduxjs/toolkit";
 import type { SessionAnswer, SessionUser } from "@retainlearn/core";
 
 // Who's signed in on this browser (null: nobody), and the CSRF token sent with every change asked of the API. The
-// session check fills it as the app opens (session.ts); signing in and out, a session refresh (apiSlice.js) and the
+// session check fills it as the app opens (session.ts); signing in and out, a session refresh (apiSlice.ts) and the
 // profile keep it current.
-type AuthState = { user: SessionUser | null; csrfToken: string | null };
+export type AuthState = { user: SessionUser | null; csrfToken: string | null };
 const initialState: AuthState = { user: null, csrfToken: null };
 
 const authSlice = createSlice({

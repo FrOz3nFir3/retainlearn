@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Changes, applyChanges, changeNeeds, diffSets, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
+import { Changes, answerText, applyChanges, changeNeeds, diffSets, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
 import type { Change, EditableSet, Flashcard, Question } from "@retainlearn/core";
 
 // Ids as MongoDB makes them: 24 hexadecimal digits.
@@ -108,6 +108,12 @@ test("a link to a flashcard that's gone clashes; what's wrong with the result is
   assert.deepEqual(same.problems, ["Question 1's wrong answers must all be different."]);
   const empty = applyChanges(base(), [{ kind: "editFlashcard", id: id(1), before: { question: "<p>Flashcard 1?</p>" }, after: { question: "<p> </p>" } }]);
   assert.deepEqual(empty.problems, ["Flashcard 1 needs a question."]);
+});
+
+test("answers are compared by their text in any case, the same in every browser", () => {
+  assert.equal(answerText("<p><strong>TITLE</strong> case</p>"), "title case");
+  assert.equal(answerText("<p>Title case</p>"), answerText("<p>title <em>CASE</em></p>"));
+  assert.notEqual(answerText("<p>Title</p>"), answerText("<p>Titles</p>"));
 });
 
 test("the details: applied from what the editor saw, clashing when someone changed them", () => {

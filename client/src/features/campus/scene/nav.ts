@@ -1,4 +1,4 @@
-// Where you can walk on the campus (the prototype's scene/nav.js): a 1 m grid over the lot, with the buildings, the
+// Where you can walk on the campus: a 1 m grid over the lot, with the buildings, the
 // clock tower, the fountain, the trees, the lamps, the coach's office, the noticeboard and the stadium blocked. A*
 // finds a route on the grid; the route is then pulled straight wherever nothing is in the way, so you walk in lines and
 // round corners instead of zig-zagging from cell to cell.

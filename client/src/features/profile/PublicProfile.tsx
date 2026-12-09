@@ -1,6 +1,6 @@
-// Someone's public profile (/profile/:username; the prototype's PublicProfile): who they are, the subjects they make
-// study sets in, and the study sets they made, a page at a time. Your own shows how others see it, with the way to
-// edit it. A username that isn't anyone's (changed, or the account deleted) says so.
+// Someone's public profile (/profile/:username): who they are, the subjects they make study sets in, and the study sets
+// they made, a page at a time. Your own shows how others see it, with the way to edit it. A username that isn't
+// anyone's (changed, or the account deleted) says so.
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "#app/hooks.ts";
 import { Button, buttonClass } from "#components/ui/Button.tsx";

@@ -1,5 +1,5 @@
-// A match's board (the prototype's Arena.jsx): in 3D where the stadium is played in 3D (useStadium3d: your campus in 3D,
-// motion not reduced), else drawn flat, as it is when the 3D pitch doesn't start. Beside each goal its side's badge:
+// A match's board: in 3D where the stadium is played in 3D (useStadium3d: your campus in 3D, motion not reduced), else
+// drawn flat, as it is when the 3D pitch doesn't start. Beside each goal its side's badge:
 // points (counting up: first to 20 wins), how many it still needs, its energy, what just happened, an emote and a hot
 // streak; the card in play crosses on its clock (your answer clock, or the bot's visible thinking) under what it plays
 // as; the referee calls each outcome. In 3D (scene/PitchScene.tsx) the badges, the label and the call are kept over the
@@ -150,7 +150,9 @@ function Board3d({ turn, phase, active, doubled, goldenGoal, points, energy, ans
         {stage && !stage.pass && <UnitLabel stage={stage} color={team[stage.by]} className="-translate-x-1/2 -translate-y-full pb-1" />}
       </div>
       <div ref={referee} className={cx(pinned, "invisible z-10")}>
-        <div className="-translate-x-1/2 -translate-y-full">{call && <RefCall pop={call} names={names} />}</div>
+        <div className="-translate-x-1/2 -translate-y-full">
+          <RefCall pop={call} names={names} />
+        </div>
       </div>
     </div>
   );
@@ -163,27 +165,34 @@ function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answeri
   const lost = (side: Side) => points[other(side)] >= MATCH.points || winner === other(side);
   const names: Record<Side, string> = { me: "You", bot: bot.name };
   const dot = useRef<HTMLDivElement>(null);
-  // The dot crosses on the card's clock (halfway, waiting, without one), and rests in the goal a moment after a goal.
+  // The dot crosses on the card's clock (halfway, waiting, without one), and rests in the goal a moment after a goal. It
+  // moves by its transform, not its place in the layout, and frame by frame only while it's moving (guide: motion).
   useEffect(() => {
+    const el = dot.current;
+    if (!el) return;
+    const from = stage?.by === "me" ? 86 : 14; // how far down the pitch (%) it sets off; it lands at 100 - from
+    const at = (p: number | null) => {
+      el.style.opacity = p === null ? "0" : "1";
+      if (p !== null) el.style.translate = `0 ${from + (100 - 2 * from) * p}%`;
+    };
+    if (!stage || stage.pass || (stage.resolvedAt && stage.result !== "goal")) return at(null);
+    if (stage.resolvedAt) {
+      const left = 700 - (performance.now() - stage.resolvedAt);
+      if (left <= 0) return at(null);
+      at(1);
+      const t = setTimeout(() => at(null), left);
+      return () => clearTimeout(t);
+    }
+    const { start, end } = stage;
+    const cap = end ? 1 : 0.5;
+    const span = end ? end - start : 12_000;
     let frame = 0;
     const tick = () => {
-      const el = dot.current;
-      if (el) {
-        let p: number | null = null;
-        if (stage && !stage.pass) {
-          const since = performance.now() - (stage.resolvedAt ?? 0);
-          if (!stage.resolvedAt) p = Math.min(stage.end ? 1 : 0.5, (performance.now() - stage.start) / (stage.end ? stage.end - stage.start : 12_000));
-          else if (stage.result === "goal" && since < 700) p = 1;
-        }
-        el.style.opacity = p === null ? "0" : "1";
-        if (p !== null && stage) {
-          const from = stage.by === "me" ? 86 : 14;
-          el.style.top = `${from + ((stage.by === "me" ? 14 : 86) - from) * p}%`;
-        }
-      }
-      frame = requestAnimationFrame(tick);
+      const p = Math.min(cap, (performance.now() - start) / span);
+      at(p);
+      if (p < cap) frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
+    tick();
     return () => cancelAnimationFrame(frame);
   }, [stage]);
 
@@ -212,7 +221,9 @@ function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answeri
             style={{ background: `${team[side]}40` }}
           />
         ))}
-        <div className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2">{pop && <RefCall pop={pop} names={names} />}</div>
+        <div className="absolute top-1/2 left-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
+          <RefCall pop={pop} names={names} />
+        </div>
         <div className="absolute top-1/2 left-1/2 size-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/80" />
         {(
           [
@@ -230,9 +241,12 @@ function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answeri
             </div>
           </div>
         ))}
-        <div ref={dot} className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0">
-          <span className="block size-5 rounded-full shadow-[0_0_14px_5px_rgba(255,255,255,0.65)] ring-2 ring-white" style={{ background: stage && !stage.pass ? team[stage.by] : undefined }} />
-          {stage && !stage.pass && <UnitLabel stage={stage} color={team[stage.by]} />}
+        {/* As big as the pitch, so moving it down a share of its own height moves the dot that far down the pitch. */}
+        <div ref={dot} className="pointer-events-none absolute inset-0 opacity-0">
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
+            <span className="block size-5 rounded-full shadow-[0_0_14px_5px_rgba(255,255,255,0.65)] ring-2 ring-white" style={{ background: stage && !stage.pass ? team[stage.by] : undefined }} />
+            {stage && !stage.pass && <UnitLabel stage={stage} color={team[stage.by]} />}
+          </div>
         </div>
       </div>
     </div>
@@ -240,17 +254,26 @@ function FlatBoard({ phase, active, doubled, goldenGoal, points, energy, answeri
 }
 
 // The referee's call after each answer: a goal and the points it scores, or the ball won back (in 3D, saved when the
-// keeper caught it).
-function RefCall({ pop, names }: { pop: Pop; names: Record<Side, string> }) {
-  if (pop.kind === "pass") return null;
-  const goal = pop.kind === "goal"; // pop.side: who conceded it, or who stopped it
-  const text = goal ? `Goal! ${names[other(pop.side)]} +${pop.points}` : `${names[pop.side]} ${pop.how === "save" ? "saved it" : "won the ball"}, +1 energy`;
-  const tone = !goal ? "bg-surface text-ink" : pop.side === "me" ? "bg-rose-500 text-white" : "bg-mint text-white";
+// keeper caught it); none for a pass. Its status is in the page from the start, empty between calls, so each call is read
+// out as it comes (guide: toast); the chip in it is new with each call, so it rises in each time.
+function RefCall({ pop, names }: { pop: Pop | null; names: Record<Side, string> }) {
+  const call = pop?.kind === "pass" ? null : pop;
+  const goal = call?.kind === "goal"; // call.side: who conceded it, or who stopped it
   return (
-    <span key={pop.key} role="status" className={cx("flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap shadow-lg ring-2 ring-white motion-safe:animate-[kit-rise_0.3s_ease-out_both]", tone)}>
-      <span className="size-3 shrink-0 rounded-full bg-[repeating-linear-gradient(90deg,#1E1B4B_0_2px,#fff_2px_4px)] ring-1 ring-ink/40" aria-hidden="true" />
-      {text}
-    </span>
+    <div role="status">
+      {call && (
+        <span
+          key={call.key}
+          className={cx(
+            "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap shadow-lg ring-2 ring-white motion-safe:animate-[kit-rise_0.3s_ease-out_both]",
+            !goal ? "bg-surface text-ink" : call.side === "me" ? "bg-rose-500 text-white" : "bg-mint text-white",
+          )}
+        >
+          <span className="size-3 shrink-0 rounded-full bg-[repeating-linear-gradient(90deg,#1E1B4B_0_2px,#fff_2px_4px)] ring-1 ring-ink/40" aria-hidden="true" />
+          {goal ? `Goal! ${names[other(call.side)]} +${call.points}` : `${names[call.side]} ${call.how === "save" ? "saved it" : "won the ball"}, +1 energy`}
+        </span>
+      )}
+    </div>
   );
 }
 

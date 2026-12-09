@@ -1,4 +1,4 @@
-// What a bot says at a moment of a match (the prototype's botLine), and the quick emotes you can send: a few fixed
+// What a bot says at a moment of a match, and the quick emotes you can send: a few fixed
 // reactions, so nothing to moderate (PLAN 5.5, 5.11). Looks only: they're drawn with Math.random, never with the
 // match's seed, so they can't change what the bot does.
 export type BotMoment = "blocked" | "hitBy" | "hits" | "youBlock" | "wins" | "loses" | "reply";

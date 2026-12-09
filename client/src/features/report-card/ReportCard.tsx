@@ -1,7 +1,7 @@
-// The report card (/report-card, the prototype's ReportCard): how you stand overall, then every study set you've
-// started, with search. A set's row opens its classroom, where "Up next" is (working that out needs the set's content,
-// which the report card doesn't read), and its quiz report lists each question as you stand on it, with a reset.
-// Someone signed out is asked to sign in, and comes back here after; while the session is being checked, the skeleton.
+// The report card (/report-card): how you stand overall, then every study set you've started, with search. A set's row
+// opens its classroom, where "Up next" is (working that out needs the set's content, which the report card doesn't
+// read), and its quiz report lists each question as you stand on it, with a reset. Someone signed out is asked to sign
+// in, and comes back here after; while the session is being checked, the skeleton.
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
 import { Link } from "react-router-dom";
@@ -16,17 +16,17 @@ import { Confirm } from "#components/ui/Confirm.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
-import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
+import { useCampus, useToday } from "#features/campus/campusApi.ts";
 import { SkillsSection } from "#features/paths/Skills.tsx";
 import { SET_STATUS_TONE } from "#features/campus/subjects.ts";
 import { cx } from "#utils/cx.ts";
-import { pct, plural } from "#utils/format.ts";
+import { browserTimeZone, daysAgoInWords, pct, plural } from "#utils/format.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { QuizReport } from "./QuizReport.tsx";
 import { Overview, ReportCardSkeleton, StudySetsHeading } from "./ReportCardSkeleton.tsx";
 import type { TileKey, TileValue } from "./ReportCardSkeleton.tsx";
 import { useReportCard, useResetQuizMutation } from "./reportCardApi.ts";
-import { daysAgoInWords, matchesSearch, overview, studiedSets } from "./reportCardStats.ts";
+import { matchesSearch, overview, studiedSets } from "./reportCardStats.ts";
 import type { StudiedSet } from "./reportCardStats.ts";
 
 const SHOWN = 10; // sets shown at first, and added by each "Show more"
@@ -79,8 +79,7 @@ function tileValues(card: ReportCardData, totals: ReturnType<typeof overview>): 
       note: totals.playerCards ? (totals.fading ? `${totals.fading.toLocaleString("en")} fading` : "All fresh") : undefined,
       warn: totals.fading > 0,
     },
-    // A server from before trophies (while a release is going out) has none to give.
-    trophies: { value: (card.trophies ?? 0).toLocaleString("en") },
+    trophies: { value: card.trophies.toLocaleString("en") },
     streak: { value: plural(card.streak.count, "day") },
     level: { value: card.level.toLocaleString("en"), note: `${card.xp.toLocaleString("en")} XP` },
   };

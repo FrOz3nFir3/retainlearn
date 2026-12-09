@@ -1,10 +1,11 @@
 // Paths (P2-07, TRACKER step 4): an ordered list of steps in one subject, each a whole study set or flashcards picked
-// from one, that adds up to a skill. The rules the server and the client share, ported from the prototype's
-// data/paths.js with the decisions agreed on 2026-11-27 (TRACKER step 4): what a path may hold, how far along one you
-// are, testing out of a step, and what changed between two versions of one (its history, and suggestions).
+// from one, that adds up to a skill. The rules the server and the client share, with the decisions agreed on 2026-11-27
+// (TRACKER step 4): what a path may hold, how far along one you are, testing out of a step, and what changed between
+// two versions of one (its history, and suggestions).
 import { z } from "zod";
 import { MASTERED, studySetStats } from "./progress.ts";
 import type { ProgressBySet, StudySetStats } from "./progress.ts";
+import { shuffled } from "./random.ts";
 import { ObjectIdHex, SubjectName } from "./schemas.ts";
 import type { ClassMode, PathPeriod } from "./timetable.ts";
 import type { FlashcardItem, QuestionItem, When } from "./types.ts";
@@ -145,20 +146,12 @@ export function pathProgress(input: {
 // ---------- Testing out of a step ----------
 
 // Up to 10 of the step's questions, one from each round before any round gets a second, and 80% right (rounded up)
-// counts the step as done. (Five random ones, in the prototype at first: someone who knew 70% of a step got through
-// about half the time, and a lucky draw could miss whole topics.) A step without questions has no test out.
+// counts the step as done. (With five random ones, someone who knew 70% of a step would get through about half the
+// time, and a lucky draw could miss whole topics.) A step without questions has no test out.
 export const TEST_OUT = { questions: 10, pass: 0.8 } as const;
 export const testOutSize = (questions: number): number => Math.min(TEST_OUT.questions, questions);
 export const testOutPass = (asked: number): number => Math.ceil(asked * TEST_OUT.pass);
 
-function shuffled<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j] as T, out[i] as T];
-  }
-  return out;
-}
 
 // The questions a test out asks, from the step's rounds (setRounds over its items, built where the recall points are
 // known): one from each round first, each round's in a random order, then all of them shuffled. random: Math.random,

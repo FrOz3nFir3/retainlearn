@@ -1,8 +1,8 @@
-// Your profile (/profile; the prototype's Profile): who you are and a link to how others see you, your details to
-// change (checked like signing up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky),
-// your Google account (linked from a token Google gives this app, which the server checks with Google), the study sets
-// you made, and your data and privacy. Your details come with the session; only the sets you made are fetched (and
-// your campus, which the top bar reads anyway). Signed out, the way to sign in, and back here after.
+// Your profile (/profile): who you are and a link to how others see you, your details to change (checked like signing
+// up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky), your Google account (linked
+// from a token Google gives this app, which the server checks with Google), the study sets you made, and your data and
+// privacy. Your details come with the session; only the sets you made are fetched (and your campus, which the top bar
+// reads anyway). Signed out, the way to sign in, and back here after.
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -28,7 +28,7 @@ import { PHASES } from "#features/campus/daytime.ts";
 import type { Phase } from "#features/campus/daytime.ts";
 import { shows3d, useBroken, usePickView } from "#features/campus/view.ts";
 import { GOOGLE_CLIENT_ID } from "#features/sign-in/GoogleSignIn.tsx";
-import useLogout from "#hooks/useLogout.js";
+import { useLogout } from "#hooks/useLogout.ts";
 import {
   AuthoredSetCard,
   AuthoredSetsSkeleton,

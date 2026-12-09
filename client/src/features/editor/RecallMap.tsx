@@ -1,7 +1,7 @@
-// A flashcard's answer part by part, as its recall points see it (the prototype's RecallMap): the titles, each point
-// (asked or not, its prompt, and where it came from), the sentence that prompts a list, and the parts no point asks,
-// each with "Make it a point". Nothing here changes the answer: its editors only choose what's asked, and how
-// (core's RecallOverrides, by key; recallPoints.ts applies them).
+// A flashcard's answer part by part, as its recall points see it: the titles, each point (asked or not, its prompt, and
+// where it came from), the sentence that prompts a list, and the parts no point asks, each with "Make it a point".
+// Nothing here changes the answer: its editors only choose what's asked, and how (core's RecallOverrides, by key;
+// recallPoints.ts applies them).
 import { EDITING } from "@retainlearn/core";
 import { Chip } from "#components/ui/Chip.tsx";
 import type { ChipTone } from "#components/ui/Chip.tsx";

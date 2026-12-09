@@ -3,8 +3,8 @@
 // question's difficulty (step 6, the editor); until then it's estimated from the content. On top of the thinking time
 // comes the time to read it: prose at about 200 words a minute, code by the line, and more per line when the question
 // asks you to trace the code ("what will be logged?"). Later, with enough answers, measured times replace the estimate.
-// Ported from the prototype's game/timing.js and game/cards.js. The server and the browser both time a question with
-// these, so the clock the server checks an answer against is the one the screen showed.
+// The server and the browser both time a question with these, so the clock the server checks an answer against is the
+// one the screen showed.
 import { effectiveLevel, isFading } from "./playerCards.ts";
 import { shortTopic } from "./rounds.ts";
 import type { QuestionProgress, When } from "./types.ts";
@@ -150,8 +150,8 @@ export const roleOf = (cost: number): Role => ROLES[Math.min(4, Math.max(1, Math
 export const STAR_LEVEL = 4;
 
 // A player card as the stadium shows it: its cost, the level it plays at (one lower while it's fading: the pips and the
-// words both say this one, where the prototype's words gave the other) and the level you hold it at, its power,
-// whether it's fading, its role and star, and its standard time and difficulty.
+// words both say this one, so they never disagree) and the level you hold it at, its power, whether it's fading, its
+// role and star, and its standard time and difficulty.
 export type PlayerCardStats = {
   cost: number;
   level: number;

@@ -1,4 +1,4 @@
-// The 3D pitch's bits of celebration (the prototype's Particles and Confetti): one pool of little pieces for every burst
+// The 3D pitch's bits of celebration: one pool of little pieces for every burst
 // (sparks on a goal, a card landing, a pass's glow, the referee's whistle), and confetti over the winner's half.
 import { useEffect, useMemo, useRef } from "react";
 import type { RefObject } from "react";

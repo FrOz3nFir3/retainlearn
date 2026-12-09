@@ -1,4 +1,4 @@
-// The stadium's Player cards tab (the prototype's Collection): your cards in what you play on (the "Questions from"
+// The stadium's Player cards tab: your cards in what you play on (the "Questions from"
 // bar: a study set's, a path's, or the whole topic's), 24 a page, the fading first, then the strongest. A search (in a
 // card's question and answer), and filters: All, Fading, or one cost. A card opens "Your card". The page is in the
 // address (?tab=cards&page=…), as the lists' pages are.
@@ -13,10 +13,9 @@ import { Pager } from "#components/ui/Pager.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
-import { plural } from "#utils/format.ts";
+import { browserTimeZone, plural } from "#utils/format.ts";
 import { stadiumHref } from "./addresses.ts";
 import { CardDialog, HowCardsWork, PlayerCard } from "./PlayerCard.tsx";
 import { useGetPlayerCardsQuery } from "./stadiumApi.ts";

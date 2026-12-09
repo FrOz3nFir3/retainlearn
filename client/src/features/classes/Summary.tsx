@@ -12,18 +12,17 @@ import { buttonClass } from "#components/ui/Button.tsx";
 import { toast } from "#components/ui/Toast.tsx";
 import type { ToastTone } from "#components/ui/Toast.tsx";
 import { pct, plural } from "#utils/format.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { useReturnTo } from "./ClassShell.tsx";
 
 // earned: the player cards a quiz won.
 export type ClassResult = { xp: number; streak?: number; firstToday?: boolean; timetableDone?: boolean; masteryBefore?: number; masteryAfter?: number; earned?: number };
 
-const stillMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
 // A number counting up from 0, quickly; straight to it with reduced motion.
 function CountUp({ to, ms = 900 }: { to: number; ms?: number }) {
-  const [n, setN] = useState(() => (stillMotion() ? to : 0));
+  const [n, setN] = useState(() => (prefersReducedMotion() ? to : 0));
   useEffect(() => {
-    if (stillMotion() || !to) {
+    if (prefersReducedMotion() || !to) {
       setN(to);
       return;
     }
@@ -67,9 +66,9 @@ function backTo(returnTo: string, signedIn: boolean): string {
   }
 }
 
-// Going back, the class's rewards follow you, one toast after another (the prototype's returnFromClass): the XP, the
-// player cards a quiz won, the subject warm again, the streak kept. Each is on the summary too, so a toast missed
-// loses nothing. Not a guest's: theirs come once they sign in.
+// Going back, the class's rewards follow you, one toast after another: the XP, the player cards a quiz won, the subject
+// warm again, the streak kept. Each is on the summary too, so a toast missed loses nothing. Not a guest's: theirs come
+// once they sign in.
 function cheer(result: ClassResult, category: string | undefined, warmAgain: boolean): void {
   const later = (ms: number, text: string, tone?: ToastTone) => window.setTimeout(() => toast(text, tone), ms);
   if (result.xp) later(300, `+${result.xp} XP`, "bell");
@@ -79,9 +78,21 @@ function cheer(result: ClassResult, category: string | undefined, warmAgain: boo
 }
 
 // category: the set's subject; back on the 3D campus, its building sparkles for the class just finished.
-type Props = { setId: string; category?: string; title?: string; result: ClassResult | null; warmAgain?: boolean; hero?: ReactNode; lines: readonly (readonly [string, ReactNode])[]; extra?: ReactNode; actions?: ReactNode };
+// headingRef: the class's focus, handed on from the keyboard (useFocusHandOff), lands on the title.
+type Props = {
+  setId: string;
+  category?: string;
+  title?: string;
+  result: ClassResult | null;
+  warmAgain?: boolean;
+  hero?: ReactNode;
+  lines: readonly (readonly [string, ReactNode])[];
+  extra?: ReactNode;
+  actions?: ReactNode;
+  headingRef?: (el: HTMLElement | null) => void;
+};
 
-export function Summary({ setId, category, title = "Class finished", result, warmAgain = false, hero, lines, extra, actions }: Props) {
+export function Summary({ setId, category, title = "Class finished", result, warmAgain = false, hero, lines, extra, actions, headingRef }: Props) {
   const signedIn = useSignedIn();
   const returnTo = useReturnTo(setId);
   const rows: (readonly [string, ReactNode])[] = [
@@ -93,7 +104,7 @@ export function Summary({ setId, category, title = "Class finished", result, war
       <div className="panel bg-surface p-5">
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h2 id="class-summary" className="font-display text-3xl font-semibold">
+            <h2 id="class-summary" ref={headingRef} tabIndex={-1} className="font-display text-3xl font-semibold">
               {title}
             </h2>
             {result?.firstToday && <p className="mt-1 text-sm font-semibold text-bell-ink">Streak kept: {result.streak} {result.streak === 1 ? "day" : "days"}</p>}

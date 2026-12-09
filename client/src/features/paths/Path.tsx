@@ -1,14 +1,14 @@
-// A path's page (/paths/:id, the prototype's PathPanel): where you are along it, its steps, following it, Up next for
-// its current step, testing out of a step, its skill, its suggestions and history. Editors edit it and decide on
-// suggestions; anyone else signed in suggests changes or copies it. In 3D, the side panel over the campus (D-20).
-// Decisions of 2026-11-27 (TRACKER step 4) where it differs from the prototype: a declined suggestion's note and
-// outcome shown to its suggester, and "Report this path". A path with a final exam earns its skill by winning the
-// exam's match in the stadium; one without, by claiming it once every step is done.
+// A path's page (/paths/:id): where you are along it, its steps, following it, Up next for its current step, testing
+// out of a step, its skill, its suggestions and history. Editors edit it and decide on suggestions; anyone else signed
+// in suggests changes or copies it. In 3D, the side panel over the campus (D-20).
+// Decisions of 2026-11-27 (TRACKER step 4): a declined suggestion's note and outcome shown to its suggester, and
+// "Report this path". A path with a final exam earns its skill by winning the exam's match in the stadium; one without,
+// by claiming it once every step is done.
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { TEST_OUT } from "@retainlearn/core";
 import type { PathSuggestion, PathView, StepProgress } from "@retainlearn/core";
-import { problemOf } from "#api/problem.ts";
+import { isGone, problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
@@ -20,17 +20,16 @@ import { Icon } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { Loading } from "#components/ui/Skeleton.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { browserTimeZone, useToday } from "#features/campus/campusApi.ts";
+import { useToday } from "#features/campus/campusApi.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { ReportDialog } from "#features/classroom/ReportDialog.tsx";
 import { UpNext, UpNextSkeleton } from "#features/classroom/UpNext.tsx";
 import type { UpNextView } from "#features/classroom/UpNext.tsx";
 import { useUpNext } from "#features/classroom/useNextClass.ts";
 import { setPath } from "#features/classes/modes.ts";
-import { daysAgo } from "#features/editor/shared.ts";
 import { examHref } from "#features/stadium/addresses.ts";
 import { cx } from "#utils/cx.ts";
-import { fullDate, plural } from "#utils/format.ts";
+import { browserTimeZone, daysAgo, fullDate, plural } from "#utils/format.ts";
 import { STATE_CHIP, along, fixText, pathEditPath, pickedClass, stepCounts, stepName, testOutHref } from "./pathView.ts";
 import {
   useAcceptPathSuggestionMutation,
@@ -55,9 +54,9 @@ export default function Path() {
   const session = useSession();
   const world = useWorld();
   const overWorld = world.shown && world.view.kind === "path";
-  if (path.isError) {
-    const gone = (path.error as { status?: unknown }).status === 404 || (path.error as { status?: unknown }).status === 400;
-    return gone ? <NotFound overWorld={overWorld} /> : <Failed overWorld={overWorld} retry={() => void path.refetch()} />;
+  // A path shown stays when a later fetch of it fails (after a class, say).
+  if (path.isError && !path.currentData) {
+    return isGone(path.error) ? <NotFound overWorld={overWorld} /> : <Failed overWorld={overWorld} retry={() => void path.refetch()} />;
   }
   if (!path.data || session === "checking") return <PathSkeleton />;
   return <PathPage view={path.data} signedIn={session === "in"} overWorld={overWorld} />;
@@ -210,6 +209,13 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
       toast(problemOf(error, "That didn't work. Check your connection, then try again."), "bell");
     }
   };
+  const stop = async () => {
+    try {
+      await unfollow(view._id).unwrap();
+    } catch (error) {
+      toast(problemOf(error, "You're still following it: that didn't go through. Check your connection, then try again."), "bell");
+    }
+  };
   return (
     <section aria-label="Your progress" className={PROGRESS_BLOCK}>
       <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -224,7 +230,7 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
               <Chip tone="brand">
                 <Icon name="check" className="size-3" /> Following
               </Chip>
-              <button type="button" disabled={unfollowing.isLoading} onClick={() => void unfollow(view._id)} className="cursor-pointer text-sm font-semibold text-ink/60 underline-offset-2 hover:text-ink hover:underline disabled:cursor-default">
+              <button type="button" disabled={unfollowing.isLoading} onClick={() => void stop()} className="cursor-pointer text-sm font-semibold text-ink/60 underline-offset-2 hover:text-ink hover:underline disabled:cursor-default">
                 Stop following
               </button>
             </div>
@@ -248,9 +254,9 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
   );
 }
 
-// Up next, for the path you follow: its current step's next class, as the classroom's Up next button shows it (the
-// prototype's). A whole set's is the class its classroom would start, worked out from its content and your progress,
-// fetched as the page opens (its skeleton until then); a picked step is studied as one class of its own (pickedClass).
+// Up next, for the path you follow: its current step's next class, as the classroom's Up next button shows it. A whole
+// set's is the class its classroom would start, worked out from its content and your progress, fetched as the page
+// opens (its skeleton until then); a picked step is studied as one class of its own (pickedClass).
 function StepUpNext({ view, entry, index }: { view: PathView; entry: StepProgress; index: number }) {
   const own = entry.step.flashcardIds != null ? pickedClass(view._id, entry) : null;
   const whole = useUpNext(own ? null : entry.set._id);
@@ -400,8 +406,8 @@ function Suggestions({ view }: { view: PathView }) {
           <li key={s._id} className="rounded-xl bg-surface p-3">
             <p className="text-xs text-ink/55">{`@${s.by?.username ?? "someone"} · ${daysAgo(s.at)}`}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
-              {s.summary.map((line) => (
-                <li key={line}>{line}</li>
+              {s.summary.map((line, i) => (
+                <li key={i}>{line}</li>
               ))}
             </ul>
             {s.stale && <p className="mt-2 text-xs text-pretty text-bell-ink">The path changed after this was suggested. Accepting applies just these changes to the current version.</p>}
@@ -477,8 +483,8 @@ function YourSuggestion({ pathId, suggestion }: { pathId: string; suggestion: Pa
         <Chip tone={status.tone}>{status.label}</Chip>
       </div>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
-        {suggestion.summary.map((line) => (
-          <li key={line}>{line}</li>
+        {suggestion.summary.map((line, i) => (
+          <li key={i}>{line}</li>
         ))}
       </ul>
       {suggestion.note && <p className="mt-2 rounded-xl bg-ink/[0.04] px-3 py-2 text-sm text-pretty">{`“${suggestion.note}”`}</p>}
@@ -514,9 +520,9 @@ function History({ pathId }: { pathId: string }) {
         {all && Array.from({ length: shown - 1 }, (_, i) => <HistoryPage key={i + 2} pathId={pathId} page={i + 2} line={line} />)}
       </ul>
       {!all && more > 0 && (
-        <button type="button" onClick={() => setAll(true)} className="mt-1.5 cursor-pointer text-sm font-semibold text-brand underline-offset-2 hover:underline">
+        <Button tone="link" onClick={() => setAll(true)} className="mt-1.5 text-sm">
           {`and ${plural(more, "earlier change")}: show them`}
-        </button>
+        </Button>
       )}
       {all && shown < data.pages && (
         <Button size="sm" onClick={() => setShown((n) => n + 1)} className="mt-2">

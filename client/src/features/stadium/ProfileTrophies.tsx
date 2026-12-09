@@ -6,8 +6,8 @@ import { BOTS, BOT_LEVELS } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { Icon } from "#components/ui/Icon.tsx";
 import { SkeletonBlock } from "#components/ui/Skeleton.tsx";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { SECTION, SECTION_TITLE } from "#features/profile/ProfileSkeleton.tsx";
+import { browserTimeZone } from "#utils/format.ts";
 import { stadiumHref } from "./addresses.ts";
 import { useGetStadiumQuery } from "./stadiumApi.ts";
 

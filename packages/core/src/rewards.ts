@@ -1,7 +1,7 @@
 // What studying earns: XP for each answer, a bonus for finishing the day's timetable, levels from XP, and the daily
-// streak. Ported from the prototype's store (recordClass, finishClass). The server works these out from the answers it
-// saves, never from an XP figure the client sends. Practice is marked in the browser (D-01), so what the server can't
-// check, such as how many recall points a review asked, is capped.
+// streak. The server works these out from the answers it saves, never from an XP figure the client sends.
+// Practice is marked in the browser (D-01), so what the server can't check, such as how many recall points
+// a review asked, is capped.
 import { daysBetween } from "./days.ts";
 import type { Day } from "./types.ts";
 
@@ -16,8 +16,8 @@ export const XP_POINTS = 8;
 export const xpForQuestion = (correct: boolean): number => (correct ? XP.questionRight : XP.questionWrong);
 export const xpForFlashcard = (points: number): number => XP.flashcard + XP.perPoint * Math.min(XP_POINTS, Math.max(1, points));
 
-// A flashcard counts as known when you recalled 80% of its recall points (the prototype's "perfect"). One reviewed
-// whole, with no points, is known or not as you marked it.
+// A flashcard counts as known when you recalled 80% of its recall points. One reviewed whole, with no points, is known
+// or not as you marked it.
 export const KNEW_SHARE = 0.8;
 export const knewFlashcard = (points: readonly { knew: boolean }[], knewWhole: boolean): boolean =>
   points.length ? points.filter((p) => p.knew).length / points.length >= KNEW_SHARE : knewWhole;

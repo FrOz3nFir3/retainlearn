@@ -1,7 +1,7 @@
 // Days as the player lives them (PLAN 14.3b). A day is the player's local day, kept as a "YYYY-MM-DD" key, and it
-// turns over at midnight where they are. Counted in UTC, as the prototype did, India's day would turn over at 5:30 in
-// the morning. The time zone is the browser's (Intl.DateTimeFormat().resolvedOptions().timeZone), saved in
-// players.settings.timeZone once isTimeZone has checked it.
+// turns over at midnight where they are. Counted in UTC, India's day would turn over at 5:30 in the morning. The time
+// zone is the browser's (Intl.DateTimeFormat().resolvedOptions().timeZone), saved in players.settings.timeZone once
+// isTimeZone has checked it.
 import type { DateLike, Day, When } from "./types.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

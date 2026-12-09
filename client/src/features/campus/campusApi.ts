@@ -4,10 +4,8 @@
 import { useMemo } from "react";
 import { dayKey } from "@retainlearn/core";
 import type { Campus, CoachPatchBody, SettingsPatchBody, When } from "@retainlearn/core";
-import { apiSlice } from "#api/apiSlice.js";
-
-// The browser's time zone, an IANA name such as "Asia/Kolkata".
-export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+import { apiSlice } from "#api/apiSlice.ts";
+import { browserTimeZone } from "#utils/format.ts";
 
 // Today where the player is, for a page's rules: worked out at each render (cheap), and the same object until the day
 // turns, so what's worked out from it is kept until then. A page open past midnight moves on at its next render (its
@@ -28,7 +26,7 @@ export const campusApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Campus"] }).
 });
 
 // The campus, for this browser's time zone, fetched again when the tab comes back into view (the listeners are set up
-// in app/configureStore.js). skip: until someone is signed in.
+// in app/configureStore.ts). skip: until someone is signed in.
 export const useCampus = (skip = false) => campusApi.useGetCampusQuery(browserTimeZone(), { skip, refetchOnFocus: true });
 
 // Some of your settings (what the classroom shows of each round, the colour scheme). Shown at once: the cached campus

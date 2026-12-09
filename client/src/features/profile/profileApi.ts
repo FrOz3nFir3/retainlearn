@@ -2,7 +2,7 @@
 // are today's endpoints (/api/users/:username, /api/users/:username/cards, PATCH /api/user), renamed with the rest of
 // the account's at the end; their answers are read into the new names here, so the screens use only those.
 import { AUTHORED_PER_PAGE } from "@retainlearn/core";
-import { apiSlice } from "#api/apiSlice.js";
+import { apiSlice } from "#api/apiSlice.ts";
 
 // subjects: of the study sets they made (older answers had none).
 export type PublicProfile = { name: string; username: string; subjects?: string[] };

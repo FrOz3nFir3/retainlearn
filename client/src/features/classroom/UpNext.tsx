@@ -1,8 +1,8 @@
-// The one next thing to do in a study set, as a big button (the prototype's UpNext), the same in the classroom, on the
-// subject page ("Up next here") and on your path: an icon, what it is and why, or, for a round in Both, its review and
-// its quiz side by side (the done one ticked, the one it starts lit). eyebrow: what it's for ("Up next", "Up next here ·
-// Fundamentals Part 2"). Its skeleton is the same frame, for a page still finding out which class it is. Loaded with the
-// app, as the classroom's skeleton shows it.
+// The one next thing to do in a study set, as a big button, the same in the classroom, on the subject page ("Up next
+// here") and on your path: an icon, what it is and why, or, for a round in Both, its review and its quiz side by side
+// (the done one ticked, the one it starts lit). eyebrow: what it's for ("Up next", "Up next here · Fundamentals
+// Part 2"). Its skeleton is the same frame, for a page still finding out which class it is. Loaded with the app, as the
+// classroom's skeleton shows it.
 import { Link } from "react-router-dom";
 import type { NextStep } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";

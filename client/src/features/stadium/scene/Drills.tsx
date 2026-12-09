@@ -1,4 +1,4 @@
-// Training in 3D (the prototype's TrainingGround): your fading cards' players wait on the touchline in grey training
+// Training in 3D: your fading cards' players wait on the touchline in grey training
 // bibs, and each card is one drill (Training.tsx picks it, never the same twice in a row): a cone dribble, a pass
 // through a gate, keepy-uppies, or a shot at a hoop in the top corner. Right, and the drill comes off (a goal, the hoop
 // lit) and the player is back in the full kit: back to full strength. A miss, and the ball clips a cone, drops, or

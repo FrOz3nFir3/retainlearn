@@ -1,7 +1,6 @@
-// A flashcard's recall points with its editors' changes on top (the prototype's data/points.js): what a review asks
-// once a point is renamed, left out, split into its bullets, or a part no point asked is made one. Working the points
-// out reads HTML in a browser, so these start from an answer already worked out. Each test is a rule written as an
-// example.
+// A flashcard's recall points with its editors' changes on top: what a review asks once a point is renamed, left out,
+// split into its bullets, or a part no point asked is made one. Working the points out reads HTML in a browser, so
+// these start from an answer already worked out. Each test is a rule written as an example.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AnswerAnalysis, AnswerBlock, RecallPoint } from "./recallPoints.ts";

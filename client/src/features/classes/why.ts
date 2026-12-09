@@ -1,24 +1,20 @@
-// The "why" behind a quiz question (the prototype's data/match.js): which flashcard teaches it, and which part of that
-// flashcard answers it, so "Why?" shows a few lines rather than a long answer whole. A question linked to a flashcard
-// uses it; one linked to none gets the closest flashcard, as a guess, when one comes close enough, unless its editors
-// wrote an explanation (that's its why, Why.tsx). The matching is core's (closestFlashcards.ts): the same guess puts a
-// question linked to no flashcard in that flashcard's round.
+// The "why" behind a quiz question: which flashcard teaches it, and which part of that flashcard answers it, so "Why?"
+// shows a few lines rather than a long answer whole. A question linked to a flashcard uses it; one linked to none gets
+// the closest flashcard, as a guess, when one comes close enough, unless its editors wrote an explanation (that's its
+// why, Why.tsx). The matching is core's (closestFlashcards.ts): the same guess puts a question linked to no flashcard
+// in that flashcard's round.
 // Splitting an answer into parts reads its HTML, which needs a browser (DOMParser): elsewhere an answer is one part.
 import { WEAK_MATCH, closestFlashcards, closestPart } from "@retainlearn/core";
 import { textOf } from "#utils/safeHtml.ts";
+import { looksLikeTitle } from "./recallPoints.ts";
 
 type Flashcard = { _id: string; question: string; answer: string };
 type Question = { question: string; answer: string; wrongAnswers: readonly string[]; flashcardId?: string | null; explanation?: string };
 
 const parser = typeof DOMParser === "undefined" ? null : new DOMParser();
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
-// A paragraph that's all (or nearly all) bold, and short: a part's title.
-const isTitle = (el: Element) => {
-  if (el.tagName !== "P") return false;
-  const text = clean(el.textContent ?? "");
-  const bold = clean([...el.querySelectorAll("strong, b")].map((s) => s.textContent ?? "").join(" "));
-  return text.length >= 3 && text.length <= 90 && bold.length >= text.length * 0.8;
-};
+// A part's title: a paragraph of 3 characters or more that looks like one (looksLikeTitle).
+const isTitle = (el: Element) => el.tagName === "P" && clean(el.textContent ?? "").length >= 3 && looksLikeTitle(el);
 
 export type Passage = { title: string | null; html: string };
 // An answer in parts: its bold-titled sections, or else paragraphs, each keeping the code block or list after it.

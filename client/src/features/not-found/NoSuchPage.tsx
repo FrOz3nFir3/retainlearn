@@ -1,7 +1,7 @@
-// A page that doesn't exist (any address the app doesn't know, or a study set's page it can't place; the prototype's
-// NotFound): what happened, and the two ways on. Kept out of search results. Loaded with the app: it's small, and an
-// old link should answer at once. Where the 3D world shows (signed in, in 3D: view.ts), it's a card over the campus, as
-// the prototype's was, said out at once (an alert) and fading in (growing too, with motion); otherwise a page of its own.
+// A page that doesn't exist (any address the app doesn't know, or a study set's page it can't place): what happened,
+// and the two ways on. Kept out of search results. Loaded with the app: it's small, and an old link should answer at
+// once. Where the 3D world shows (signed in, in 3D: view.ts), it's a card over the campus, said out at once (an alert)
+// and fading in (growing too, with motion); otherwise a page of its own.
 import { Link } from "react-router-dom";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { useSession } from "#app/session.ts";

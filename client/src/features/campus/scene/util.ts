@@ -1,6 +1,5 @@
-// What the 3D campus's pieces share (the prototype's scene/util.js): its colours, reduced motion, shapes, where a
-// building's front and door are, and signs drawn to a canvas (no font files or workers in the scene: the CSP allows
-// neither blob: nor WebAssembly).
+// What the 3D campus's pieces share: its colours, shapes, where a building's front and door are, and signs drawn to a
+// canvas (no font files or workers in the scene: the CSP allows neither blob: nor WebAssembly).
 import { useEffect, useState } from "react";
 import * as THREE from "three";
 
@@ -26,8 +25,6 @@ export const COLORS = {
   trunk: "#A3846F",
   leaf: ["#7CC99D", "#95D6AE", "#6BBE90"],
 } as const;
-
-export const prefersReducedMotion = (): boolean => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export function roundedRectShape(w: number, h: number, r: number): THREE.Shape {
   const s = new THREE.Shape();

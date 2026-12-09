@@ -1,9 +1,9 @@
 // Run with `npm test` in client/ (Node's built-in runner; no browser needed).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shareInFlight } from "./shareInFlight.js";
+import { shareInFlight } from "./shareInFlight.ts";
 
-const later = (value, ms = 10) => new Promise((resolve) => setTimeout(() => resolve(value), ms));
+const later = <T>(value: T, ms = 10): Promise<T> => new Promise((resolve) => setTimeout(() => resolve(value), ms));
 
 test("calls made while one is running share it", async () => {
   const share = shareInFlight();

@@ -1,6 +1,5 @@
 // What to do next in a study set, decided in one place for everywhere that suggests it: the classroom's Up next, the
-// subject page's "Up next here" and its sets (and the coach and paths, to come). Ported from the prototype's
-// data/next.js.
+// subject page's "Up next here" and its sets (and the coach and paths, to come).
 //
 // One next step, so nothing suggests two things at once:
 // 1. a class you left halfway today, carried on;
@@ -70,7 +69,7 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
   view: StudyView; // as chosen: what the set has decides in the end
   loadOf: (flashcard: C) => number; // a flashcard's recall points, as for setRounds
   // A match in the stadium is ready in the set's topic (its questions, and your cards there: matchReadiness): set, the
-  // set alone has enough for one. Offered once you hold player cards from this set, as the prototype.
+  // set alone has enough for one. Offered once you hold player cards from this set.
   stadium?: { set: boolean; topic: string } | null;
 }): StudyPlan {
   const { rounds, states, progress, when, loadOf } = input;

@@ -15,7 +15,7 @@ import type {
   TestOutAnswer,
   TestOutResult,
 } from "@retainlearn/core";
-import { apiSlice } from "#api/apiSlice.js";
+import { apiSlice } from "#api/apiSlice.ts";
 
 export type PathsQueryArgs = { search: string; subject: string | null; mine: boolean; page: number };
 const path = (id: string) => ({ type: "Path" as const, id });

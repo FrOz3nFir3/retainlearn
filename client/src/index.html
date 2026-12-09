@@ -5,19 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
     <script>try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark")document.querySelector('meta[name="color-scheme"]').content=s}catch(e){}</script>
-    <meta http-equiv="X-UA-Compatible" content="ie=edge" />
+    <title>RetainLearn - Master Your Learning with Smart Flashcards</title>
+    <!-- The home page's (features/landing/Landing.tsx), for every address until its page shows, and all that a link
+         preview sees, as previews don't run the app. data-rh: the head manager (Helmet) owns these, so each page
+         replaces them with its own, or drops them, instead of adding a second description. -->
     <meta
       name="description"
-      content="Master your learning with Retain Learn - an intelligent flashcard app that uses spaced repetition to help you memorize and retain information effectively. Create, study, and track your progress with personalized learning sessions."
+      content="Five minutes a day, and you remember it: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source."
+      data-rh="true"
+    />
+    <meta property="og:site_name" content="RetainLearn" data-rh="true" />
+    <meta property="og:type" content="website" data-rh="true" />
+    <meta property="og:title" content="RetainLearn - Master Your Learning with Smart Flashcards" data-rh="true" />
+    <meta
+      property="og:description"
+      content="Five minutes a day, and you remember it: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source."
+      data-rh="true"
     />
     <meta name="author" content="RetainLearn" />
     <link rel="icon" href="/images/favicon.ico" type="image/x-icon" />
     <link rel="preconnect" href="https://api.retainlearn.com" crossorigin />
     <link rel="dns-prefetch" href="https://api.retainlearn.com" />
-    <title>Retain Learn - Smart Flashcard Learning App</title>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/app/main.jsx"></script>
+    <script type="module" src="/app/main.tsx"></script>
   </body>
 </html>

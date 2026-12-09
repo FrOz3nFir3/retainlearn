@@ -1,7 +1,7 @@
-// A flashcard in a dialog, new or changed (the prototype's FlashcardEditor): its question and answer, how the answer is
-// reviewed (in recall points worked out from its bold labels, titles and lists, which its editors can rename, leave out,
-// split or add to, or as one card), and a preview as learners see it. What's done here goes into your changes (the
-// bar saves or suggests them). A guest sees it as learners do, with a way to sign in.
+// A flashcard in a dialog, new or changed: its question and answer, how the answer is reviewed (in recall points worked
+// out from its bold labels, titles and lists, which its editors can rename, leave out, split or add to, or as one
+// card), and a preview as learners see it. What's done here goes into your changes (the bar saves or suggests them). A
+// guest sees it as learners do, with a way to sign in.
 import { useId, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { EDITING } from "@retainlearn/core";

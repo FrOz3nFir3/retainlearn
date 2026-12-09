@@ -2,7 +2,7 @@
 // (Quizlet's and Anki's are tab-separated), or a document typed as blocks with a blank line between them. Read into
 // items, with what can't be read named by where it is. What's pasted is text, escaped into HTML here: any markup in
 // it shows as typed.
-import { EDITING, plainText } from "@retainlearn/core";
+import { EDITING, answerText } from "@retainlearn/core";
 import type { FlashcardFields, QuestionFields } from "@retainlearn/core";
 
 export type Pasted<T> = { items: T[]; problems: string[] };
@@ -86,8 +86,6 @@ function columnsOf(text: string): string[][] | null {
 }
 
 const tooLong = (...html: string[]) => html.some((h) => h.length > EDITING.html);
-// What two answers are compared by: their text, in any case.
-const plain = (html: string) => plainText(html).toLocaleLowerCase();
 
 // Flashcards: columns (the question, then its answer; more columns are left out), or blocks (the question on the first
 // line, its answer on the lines under it).
@@ -119,7 +117,7 @@ export function pasteQuestions(text: string): Pasted<QuestionFields> {
   const add = (where: string, cells: readonly string[]) => {
     const [question = "", answer = "", ...rest] = cells.map((c, i) => (i === 0 ? linesToHtml(c.split("\n")) : linesToHtml([c])));
     const wrongAnswers = rest.filter(Boolean);
-    const all = [answer, ...wrongAnswers].map(plain);
+    const all = [answer, ...wrongAnswers].map(answerText);
     if (!question) problems.push(`${where} has no question.`);
     else if (!answer) problems.push(`${where} has no right answer: ${tabs ? "put it in the next column" : "put it on the line under the question"}.`);
     else if (!wrongAnswers.length) problems.push(`${where} needs at least one wrong answer, ${tabs ? "in the columns after the right one" : "on the lines under the right one"}.`);

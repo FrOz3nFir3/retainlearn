@@ -1,4 +1,4 @@
-// Where everyone stands on the 3D pitch, and when things happen (the prototype's ArenaScene.jsx), for the scene's parts
+// Where everyone stands on the 3D pitch, and when things happen, for the scene's parts
 // (PitchScene.tsx): each side's goal, the spot a shot is struck from, the penalty spot and the taker's run, how long a
 // card flies and lands, the moments the parts tell each other about as they happen (Moments), and how the page's own
 // elements are kept over the scene (usePin). Your goal is at +z, the bot's at -z, so you attack toward -z.

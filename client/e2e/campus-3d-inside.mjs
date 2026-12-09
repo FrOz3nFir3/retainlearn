@@ -188,7 +188,7 @@ try {
   check((await page.getByText(/^Floors 4–4\. The lift shows the next 9 study sets\.$/).count()) === 1, "the lobby names the floors on show");
   await page.screenshot({ path: `${SHOTS}inside-lift.png` });
 
-  // ---- A subject off your campus: its list over the same world, as the prototype's (no building to go into) ----
+  // ---- A subject off your campus: its list over the same world (no building to go into) ----
   check((await call("DELETE", "/campus/subjects/Biology")) < 300, "Biology off the campus (not started)");
   const hold = async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
@@ -209,7 +209,7 @@ try {
   const list = await panelRect(page);
   check((await kept(page)) && !!list && list.left < 100 && list.width > 600, `a subject off your campus: its list, a wide panel over the same world (${JSON.stringify(list)})`);
   check((await places(page).getByRole("link", { name: /^Programming/ }).count()) === 1, "the campus behind it, no building opened (it has none)");
-  check((await page.getByText(/isn.t on your campus yet, so it shows as a list/).count()) === 1, "and its note says why, as the prototype's did");
+  check((await page.getByText(/isn.t on your campus yet, so it shows as a list/).count()) === 1, "and its note says why");
   await page.screenshot({ path: `${SHOTS}inside-offcampus.png` });
   const bioSet = page.getByRole("link", { name: "Basics", exact: true });
   const bioHref = await bioSet.getAttribute("href").catch(() => null);

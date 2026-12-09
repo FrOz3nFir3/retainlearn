@@ -1,7 +1,7 @@
-// The quiz questions with no "why", on one screen (PLAN 14.14, point 3; the prototype's WhySuggestions): each with the
-// flashcards most likely to teach it (core's closestFlashcards, from the words they share), linked with one tap, or
-// every one still unlinked to its best match at once, to check after. The list stays as it opened, so a question you
-// just linked keeps its place, with its link. Links go into your changes like any other edit.
+// The quiz questions with no "why", on one screen (PLAN 14.14, point 3): each with the flashcards most likely to teach
+// it (core's closestFlashcards, from the words they share), linked with one tap, or every one still unlinked to its
+// best match at once, to check after. The list stays as it opened, so a question you just linked keeps its place, with
+// its link. Links go into your changes like any other edit.
 import { useMemo, useState } from "react";
 import { WEAK_MATCH, closestFlashcards } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
@@ -107,9 +107,9 @@ export function LinkDialog({ draft, ids, eyebrow, onExplain, onClose }: Props) {
                     </span>
                   )}
                   <span className="flex-1" />
-                  <button type="button" className="min-h-6 cursor-pointer font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand" onClick={() => onExplain(question._id)}>
+                  <Button tone="link" className="min-h-6" onClick={() => onExplain(question._id)}>
                     {why.has ? "Edit the question" : "Write an explanation instead"}
-                  </button>
+                  </Button>
                 </div>
               </li>
             );

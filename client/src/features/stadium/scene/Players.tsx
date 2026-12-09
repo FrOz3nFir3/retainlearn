@@ -1,8 +1,8 @@
-// The people on the 3D pitch (the prototype's ArenaScene.jsx, in its kit look): the campus's characters (campus/scene/
-// kit.tsx) in team kits, moving with the kit's own clips. Each card played is a player in its side's kit, by what it
-// plays as (bigger for harder questions; a captain's armband, a star striker's gold boots) with a squad number on the
-// back, and a gold star over a card you know well. Each side has its goal with a keeper in front (you, as on your
-// campus; a bot, its look from its name, so Pip always looks like Pip) and two defenders; the referee follows the play.
+// The people on the 3D pitch: the campus's characters (campus/scene/kit.tsx) in team kits, moving with the kit's own
+// clips. Each card played is a player in its side's kit, by what it plays as (bigger for harder questions; a captain's
+// armband, a star striker's gold boots) with a squad number on the back, and a gold star over a card you know well.
+// Each side has its goal with a keeper in front (you, as on your campus; a bot, its look from its name, so Pip always
+// looks like Pip) and two defenders; the referee follows the play.
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { useFrame } from "@react-three/fiber";

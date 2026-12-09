@@ -1,4 +1,4 @@
-// "Questions from" (the prototype's BattleOnPicker): the one place to choose what a match asks, drilled down like the
+// "Questions from": the one place to choose what a match asks, drilled down like the
 // subjects pages, two levels deep: a topic opens to all of it, its paths and its study sets; a path to all of it or one
 // of its steps (the ones with too few questions say why). Nothing deeper: a flashcard has 1 to 3 questions, and a match
 // needs 12 or more. At the top, a search and a filter by type with counts. With no search, "All" shows a few topics
@@ -15,6 +15,7 @@ import { Icon } from "#components/ui/Icon.tsx";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
+import { Button } from "#components/ui/Button.tsx";
 import { useCampus } from "#features/campus/campusApi.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
@@ -209,9 +210,9 @@ export function ScopePicker({ arenas, scope, onPick, onClose }: { arenas: Stadiu
   return (
     <Dialog title="Questions from" eyebrow="What your opponents ask you in a match" onClose={onClose} wide>
       {view && (
-        <button type="button" className="mb-3 flex items-center gap-1 text-sm font-semibold text-brand hover:underline" onClick={back}>
+        <Button tone="link" className="mb-3 flex items-center gap-1 text-sm" onClick={back}>
           <Icon name="chevronLeft" className="size-4" /> {parent ? nameOf(parent) : "All topics and paths"}
-        </button>
+        </Button>
       )}
       {body}
     </Dialog>
@@ -270,9 +271,9 @@ function Group({ title, count, rows, more, onMore, children }: { title: string; 
       <h4 className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-ink/50">
         <span>{`${title}, ${count}`}</span>
         {more && (
-          <button type="button" className="font-semibold text-brand hover:underline" onClick={onMore}>
+          <Button tone="link" onClick={onMore}>
             {more}
-          </button>
+          </Button>
         )}
       </h4>
       {children ?? <Rows rows={rows ?? []} />}

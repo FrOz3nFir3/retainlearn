@@ -1,4 +1,4 @@
-// Your order of a set's topics (the prototype's OrderModal), in a wide dialog: a long list to rearrange needs room.
+// Your order of a set's topics, in a wide dialog: a long list to rearrange needs room.
 // Each topic is a flashcard, and its quiz questions move with it, so review and quiz rounds change together; "Round N"
 // marks where each round starts as you go. Progress stays with each flashcard, so nothing is lost; flashcards added
 // later go at the end. Saved for you alone (PUT /api/study-sets/:id/order); "Back to the author's order" undoes yours.
@@ -147,7 +147,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
           <>
             <span className="mr-auto self-center text-xs">{changed ? <span className="font-semibold text-bell-ink">Order changed</span> : <span className="text-ink/50">No changes yet</span>}</span>
             {!isAuthors && (
-              <Button size="sm" className="border-transparent bg-transparent text-brand hover:underline" onClick={() => setIds(authors)}>
+              <Button tone="link" className="px-2.5 text-xs" onClick={() => setIds(authors)}>
                 Back to the author's order
               </Button>
             )}

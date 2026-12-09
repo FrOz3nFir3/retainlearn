@@ -1,4 +1,4 @@
-// A subject's building (the prototype's scene/Building.jsx), from outside, or opened up while you're in it (Interior.tsx):
+// A subject's building, from outside, or opened up while you're in it (Interior.tsx):
 // the kit's walls, with a window lit for each share of your mastery, one at a time as it changes; its sign and its
 // pennant in the subject's colour; scaffolding while it has no study sets; a cloud raining on it once it's gone cold;
 // sparkles from its roof when you come back from a class finished here.
@@ -10,13 +10,14 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { ADD_SUBJECT_HREF, SUBJECT_STATUS, subjectPath } from "#features/campus/subjects.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { KitShell, BASE, STOREY, kitWindows, roofHeight } from "./kit.tsx";
-import { ADD_SUBJECT_HREF, SUBJECT_STATUS, subjectPath } from "../subjects.ts";
 import { Interior } from "./Interior.tsx";
 import type { Inside } from "./Interior.tsx";
 import { Label, PlaceLink } from "./Label.tsx";
 import type { CampusBuilding } from "./layout.ts";
-import { COLORS, facingCenter, prefersReducedMotion, roundedRectShape, useLabelTexture } from "./util.ts";
+import { COLORS, facingCenter, roundedRectShape, useLabelTexture } from "./util.ts";
 import { useHeadedTo } from "./you.ts";
 
 const mat = {

@@ -3,14 +3,16 @@
 // - The browser opens and closes it (the button's command="toggle-popover"), closes it on Esc or a tap outside, and
 //   puts focus back on the button.
 // - Arrow keys move between items: the browser's own focusgroup where it has one (Chrome 150 on), else a small
-//   fallback with the roles focusgroup would have inferred. Home and End go to the first and last item.
-// - Opened by keyboard, focus moves to the first item; opened by pointer, it stays on the button. Choosing an item
-//   closes it. Tab leaves it: focus moves on past the menu first, then the menu closes as focus has left it, so focus
-//   never lands in a menu that's fading out. Shift+Tab goes back to the button. The items are one tab stop (the
+//   fallback with the roles focusgroup would have inferred. Home and End go to the first and last item. Disabled items
+//   are passed over, as focusgroup passes them.
+// - Opened by keyboard, focus moves to the first enabled item; opened by pointer, it stays on the button. Choosing an
+//   item closes it. Tab leaves it: focus moves on past the menu first, then the menu closes as focus has left it, so
+//   focus never lands in a menu that's fading out. Shift+Tab goes back to the button. The items are one tab stop (the
 //   focusgroup's, or tabindex -1 in the fallback), so Tab doesn't step through them.
 import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { cx } from "#utils/cx.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./Icon.tsx";
 
@@ -28,7 +30,7 @@ export function Menu({ label, trigger, triggerClassName, children }: Props) {
   const menu = useRef<HTMLDivElement>(null);
   const enter = useRef(false); // opened by keyboard: focus goes to the first item
   const [open, setOpen] = useState(false);
-  const items = () => [...(menu.current?.querySelectorAll<HTMLElement>("[data-menu-item]") ?? [])];
+  const items = () => [...(menu.current?.querySelectorAll<HTMLElement>("[data-menu-item]:not(:disabled, [aria-disabled='true'])") ?? [])];
   const close = () => {
     if (menu.current?.matches(":popover-open")) menu.current.hidePopover();
   };
@@ -113,7 +115,7 @@ export function Menu({ label, trigger, triggerClassName, children }: Props) {
 }
 
 const ITEM =
-  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none pointer-coarse:py-3 focus:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand";
+  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none pointer-coarse:py-3 focus:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45";
 // The item under the pointer takes focus, so hovering and the keyboard move the same highlight: only while the menu is
 // open, not while it fades out (focus would be lost with it).
 const focusOnHover = (e: PointerEvent<HTMLElement>) => {
@@ -130,7 +132,8 @@ export function MenuLink({ to, icon, children }: { to: string; icon: IconName; c
   );
 }
 
-export function MenuButton({ icon, onSelect, children }: { icon: IconName; onSelect: () => void; children: ReactNode }) {
+// A command; disabled: there, but not for now (passed over by the arrow keys).
+export function MenuButton({ icon, disabled = false, onSelect, children }: { icon?: IconName; disabled?: boolean; onSelect: () => void; children: ReactNode }) {
   const close = useContext(Close);
   return (
     <button
@@ -138,6 +141,7 @@ export function MenuButton({ icon, onSelect, children }: { icon: IconName; onSel
       data-menu-item
       role={itemRole}
       tabIndex={itemTabIndex}
+      disabled={disabled}
       onPointerMove={focusOnHover}
       onClick={() => {
         close();
@@ -145,7 +149,7 @@ export function MenuButton({ icon, onSelect, children }: { icon: IconName; onSel
       }}
       className={ITEM}
     >
-      <Icon name={icon} className="size-4 shrink-0 text-ink/55" />
+      {icon && <Icon name={icon} className="size-4 shrink-0 text-ink/55" />}
       {children}
     </button>
   );
@@ -173,6 +177,36 @@ export function MenuRadio({ checked, onSelect, children }: { checked: boolean; o
   );
 }
 
+// A setting on or off (guide: menu): Enter or a tap turns it over and closes the menu, after a moment so the changed
+// check mark shows; Space turns it over and keeps the menu open. The check mark is drawn from aria-checked, with no text
+// of its own (aria-checked says it).
+const CHECK = "before:w-4 before:flex-none before:text-center before:text-brand before:content-[''] aria-checked:before:content-['✓'_/_'']";
+export function MenuCheckbox({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: ReactNode }) {
+  const close = useContext(Close);
+  return (
+    <button
+      type="button"
+      data-menu-item
+      role="menuitemcheckbox"
+      tabIndex={itemTabIndex}
+      aria-checked={checked}
+      onPointerMove={focusOnHover}
+      onKeyDown={(e) => {
+        if (e.key !== " ") return;
+        e.preventDefault(); // no click, so the menu stays open
+        onToggle();
+      }}
+      onClick={() => {
+        onToggle();
+        setTimeout(close, 300);
+      }}
+      className={cx(ITEM, CHECK)}
+    >
+      {children}
+    </button>
+  );
+}
+
 // A set of radio items, named by its visible label.
 export function MenuGroup({ label, children }: { label: string; children: ReactNode }) {
   const id = useId();
@@ -186,4 +220,5 @@ export function MenuGroup({ label, children }: { label: string; children: ReactN
   );
 }
 
-export const MenuSeparator = () => <hr className="my-1.5 border-ink/8" />;
+// Between groups of items: hidden from screen readers, so their count of the items isn't thrown (guide: menu).
+export const MenuSeparator = () => <hr aria-hidden="true" className="my-1.5 border-ink/8" />;

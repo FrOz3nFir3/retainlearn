@@ -1,5 +1,5 @@
-// The footer, at the bottom of every page but a class and signing in (the prototype's): the name, that it's free and
-// open source, and the links people look for at the bottom of a page. Signed in, your profile instead of signing in.
+// The footer, at the bottom of every page but a class and signing in: the name, that it's free and open source, and the
+// links people look for at the bottom of a page. Signed in, your profile instead of signing in.
 import { Link } from "react-router-dom";
 import { useSession } from "#app/session.ts";
 

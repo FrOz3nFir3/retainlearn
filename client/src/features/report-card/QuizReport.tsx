@@ -1,7 +1,6 @@
-// A set's quiz report (the prototype's QuizReport): each of its questions as you stand on it, a player card (and its
-// level), one to retry, both (a player card you missed), or not answered yet; and, when there's a record to clear,
-// resetting the set's quizzes. The questions' text comes with the set's content, read when the report opens (and kept a
-// while, for its classroom).
+// A set's quiz report: each of its questions as you stand on it, a player card (and its level), one to retry, both (a
+// player card you missed), or not answered yet; and, when there's a record to clear, resetting the set's quizzes. The
+// questions' text comes with the set's content, read when the report opens (and kept a while, for its classroom).
 import type { ReportCardSet } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
 import { Chip } from "#components/ui/Chip.tsx";

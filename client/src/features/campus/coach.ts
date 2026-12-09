@@ -1,4 +1,4 @@
-// What your coach tells you on your campus (the prototype's data/coach.js): one thing at a time, the most useful
+// What your coach tells you on your campus: one thing at a time, the most useful
 // first, said once and never nagging, the way a game's morning announcement works (your idea, 2026-11-12). The first
 // line is what the coach comes over and says; the rest are named one-tap options under it, all at once, never a line
 // at a time behind "What else?" (few would tap it). With the stadium: the day's match, a match once the timetable's

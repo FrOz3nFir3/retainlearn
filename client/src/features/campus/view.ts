@@ -14,6 +14,7 @@ import type { Campus } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { useMedia } from "#hooks/useMedia.ts";
+import { REDUCED_MOTION, prefersReducedMotion } from "#utils/motion.ts";
 import { useCampus, useSaveSettingsMutation } from "./campusApi.ts";
 
 const KEY = "retainlearn:campus-3d";
@@ -38,10 +39,8 @@ function probe(): { works: boolean; fast: boolean } {
 }
 export const webglWorks = (): boolean => probe().works;
 
-const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-
 // The campus in 3D? view3d: the account's pick (null: none yet).
-export const shows3d = (view3d: boolean | null | undefined): boolean => probe().works && (view3d ?? (probe().fast && !reducedMotion()));
+export const shows3d = (view3d: boolean | null | undefined): boolean => probe().works && (view3d ?? (probe().fast && !prefersReducedMotion()));
 
 // The copy kept in this browser: the last answer, or null before the campus has shown here.
 export function lastView(): boolean | null {
@@ -105,7 +104,7 @@ export function usePickView(): (in3d: boolean) => void {
 
 // The pages the 3D world stays behind (D-20), by their address: the campus itself, the subjects list over it, a
 // subject's page as the inside of its building, a study set's page (its classroom, not its classes) over its room, and
-// skill paths, their list and a path's page, over the campus (the prototype's; their editor is a page of its own). And
+// skill paths, their list and a path's page, over the campus (their editor is a page of its own). And
 // an address the app doesn't know: its card over the campus (notFound: NoSuchPage, which useWorld knows by its route).
 export type WorldView =
   | { kind: "campus" }
@@ -160,7 +159,7 @@ export function keptSubjects(): string[] {
 // Whether the 3D world shows behind this page, and as what: signed in, the campus in 3D (and not broken). The pages use
 // it to show themselves as panels over the world. A subject on your campus opens its building (its page is the lobby,
 // its classrooms panels over their rooms); one off your campus has no building, so its page is a list over the campus,
-// and its classrooms panels over the campus, as in the prototype. category: the subject of the page, or of a room's set
+// and its classrooms panels over the campus. category: the subject of the page, or of a room's set
 // (null until the set says, when no building did). campus: null while it's this browser's guess, before the campus's
 // data arrives (a page opened straight from its address; the campus's own page guesses for itself). A study set that
 // didn't load (gone, or a bad address) shows its page alone.
@@ -208,7 +207,7 @@ export function useStadium3d(): { in3d: boolean; can3d: boolean; pick: (in3d: bo
   const campus = useCampus(session !== "in");
   const [save] = useSaveSettingsMutation();
   const isBroken = useBroken();
-  const still = useMedia("(prefers-reduced-motion: reduce)");
+  const still = useMedia(REDUCED_MOTION);
   const kept = useLastView();
   const can3d = webglWorks() && !isBroken && !still;
   const pick = (in3d: boolean) => {

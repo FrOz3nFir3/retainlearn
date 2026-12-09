@@ -1,7 +1,8 @@
-// The Privacy Policy's text, word for word as on the live site (last updated April 23, 2026). Its page is Legal.tsx.
+// The Privacy Policy's text (last updated December 9, 2026: what the browser keeps, and the visit counts). Its page is
+// Legal.tsx.
 import type { LegalSection } from "./LegalSkeleton.tsx";
 
-export const PRIVACY_UPDATED = "April 23, 2026";
+export const PRIVACY_UPDATED = "December 9, 2026";
 
 export const PRIVACY: LegalSection[] = [
   {
@@ -22,7 +23,7 @@ export const PRIVACY: LegalSection[] = [
         <li><strong>Identity data:</strong> your name and username.</li>
         <li><strong>Contact data:</strong> your email address, provided either at registration or via Google OAuth.</li>
         <li><strong>Authentication data:</strong> for password-based accounts, a salted hash of your password (we never store the password itself); for Google sign-in, a reference to your Google account ID. Sessions are maintained via signed, HTTP-only cookies.</li>
-        <li><strong>Usage data:</strong> the flashcards, decks, quizzes, and review history you create on the platform, plus aggregated learning progress used to power features like spaced repetition and your profile.</li>
+        <li><strong>Usage data:</strong> the flashcards, study sets, quizzes, and review history you create on the platform, plus aggregated learning progress used to power features like spaced repetition and your profile.</li>
         <li><strong>Technical data:</strong> IP address, browser, and device information processed at the network edge by Cloudflare for security and abuse prevention.</li>
       </ul>
       </>
@@ -45,7 +46,7 @@ export const PRIVACY: LegalSection[] = [
     ),
   },
   {
-    title: "4. Cookies",
+    title: "4. Cookies and What Your Browser Keeps",
     body: (
       <>
       <p>
@@ -56,7 +57,19 @@ export const PRIVACY: LegalSection[] = [
         <li><strong>CSRF token cookie</strong> — paired with a request header to prevent cross-site request forgery on state-changing API calls.</li>
       </ul>
       <p>
-        We do not use analytics, advertising, or tracking cookies.
+        The app also keeps a few things in your browser's own storage, on your device. They aren't cookies, and none of them is sent to us, except a class you try without an account, which is saved to your account when you sign in:
+      </p>
+      <ul>
+        <li><strong>A sign-in note</strong> — whether you may be signed in, so the app knows to check. Your session itself is only in the cookies above.</li>
+        <li><strong>Your choices</strong> — light or dark, the code language you last picked in the editor, and, without an account, what the classroom shows of each round.</li>
+        <li><strong>Your campus as you last saw it</strong> — in 2D or 3D, and its subjects, so it appears at once. Removed when you sign out.</li>
+        <li><strong>Unsaved edits</strong> — changes to a study set not saved yet, kept for up to 30 days so a closed tab loses nothing. Removed when you sign out.</li>
+        <li><strong>A class tried without an account</strong> — kept until you sign in.</li>
+        <li><strong>The day's bell</strong> — so it rings once a day.</li>
+        <li><strong>An update note</strong> — while a tab is open, whether the app has just reloaded itself to load a new version.</li>
+      </ul>
+      <p>
+        To count visits, we use Cloudflare Web Analytics, which sets no cookies and doesn't follow you from site to site. We do not use advertising or tracking cookies.
       </p>
       </>
     ),
@@ -81,7 +94,7 @@ export const PRIVACY: LegalSection[] = [
       <ul>
         <li><strong>Google</strong> — OAuth sign-in (only when you choose Google sign-in).</li>
         <li><strong>Oracle Cloud</strong> — server hosting.</li>
-        <li><strong>Cloudflare</strong> — DNS, CDN, DDoS protection, and TLS termination.</li>
+        <li><strong>Cloudflare</strong> — DNS, CDN, DDoS protection, TLS termination, and counting visits (Web Analytics, without cookies).</li>
       </ul>
       <p>
         We share only the minimum information required for these services to function. We do not transfer or sell your personal data to any other party.

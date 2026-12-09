@@ -1,7 +1,7 @@
-// One change to a study set, shown in full (the prototype's QueueTab): before and after for each field it edits (of a
-// long text, only the paragraphs that changed, with the whole text a tap away), a new or deleted item whole, how a
-// flashcard is reviewed in sentences, and a new order as the items it moved. For a suggestion's changes, the history
-// and the list of your own; items are named against the set given (its numbers).
+// One change to a study set, shown in full: before and after for each field it edits (of a long text, only the
+// paragraphs that changed, with the whole text a tap away), a new or deleted item whole, how a flashcard is reviewed in
+// sentences, and a new order as the items it moved. For a suggestion's changes, the history and the list of your own;
+// items are named against the set given (its numbers).
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { DIFFICULTY } from "@retainlearn/core";
@@ -9,6 +9,7 @@ import type { Change, Difficulty, EditableSet, Flashcard, Question, RecallOverri
 import { Chip } from "#components/ui/Chip.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
+import { Button } from "#components/ui/Button.tsx";
 import { analyzeAnswer, knownKeys } from "#features/classes/recallPoints.ts";
 import { cx } from "#utils/cx.ts";
 import { ordinal, plural } from "#utils/format.ts";
@@ -142,9 +143,9 @@ function BeforeAfter({ label, before, after, plain = false, labels = ["Before", 
         {!!diff && diff.same > 0 && (
           <>
             <span className="text-[11px] text-ink/50">{full ? "The full text" : `Only the changed part: ${plural(diff.same, "unchanged paragraph")} left out`}</span>
-            <button type="button" className="cursor-pointer text-[11px] font-semibold text-brand hover:underline" onClick={() => setFull((f) => !f)}>
+            <Button tone="link" className="text-[11px]" onClick={() => setFull((f) => !f)}>
               {full ? "Show only the changes" : "Show the full text"}
-            </button>
+            </Button>
           </>
         )}
       </div>

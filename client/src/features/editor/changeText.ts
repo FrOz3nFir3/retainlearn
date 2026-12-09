@@ -1,6 +1,6 @@
-// A change to a study set in words (the prototype's describeChange and describeRecall): a line naming what it changes,
-// for the list of your changes, a suggestion's changes, the history and a clash. Items are named by their number in
-// the set they're shown against, and their question's first words.
+// A change to a study set in words: a line naming what it changes, for the list of your changes, a suggestion's
+// changes, the history and a clash. Items are named by their number in the set they're shown against, and their
+// question's first words.
 import type { Change, Details, EditableSet, FlashcardFields, QuestionFields, RecallOverrides } from "@retainlearn/core";
 import { textOf } from "#utils/safeHtml.ts";
 import { clip } from "./shared.ts";

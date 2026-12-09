@@ -1,4 +1,4 @@
-// Today's timetable (the prototype's Timetable): the day's classes, picked across your subjects (packages/core
+// Today's timetable: the day's classes, picked across your subjects (packages/core
 // timetable.ts), then a match in the stadium. Its periods and the last bell are buttons in a row (a toolbar: one tab
 // stop, arrow keys between them; guide: toolbar), each saying what it is; the box under them shows the one pressed, up
 // next to start with. A class's Start opens it, and it comes back here after; the match's opens the stadium (or today's
@@ -25,7 +25,7 @@ const ICON: Record<ClassMode, IconName> = { review: "review", quiz: "quiz", revi
 const MINUTES: Record<ClassMode, number> = { review: 5, quiz: 3, reviewMissed: 5, retryMissed: 3 };
 const ordinal = (i: number) => ORDINAL[i] ?? `Period ${i + 1}`;
 
-// Why a period is on today, in a few words (the prototype's whyShort).
+// Why a period is on today, in a few words.
 function whyText(why: Why): string {
   switch (why.kind) {
     case "missed":
