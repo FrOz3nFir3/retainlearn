@@ -5,11 +5,11 @@
 //   npm run db:seed              only if the database is empty
 //   npm run db:seed -- --reset   drop it first
 import mongoose from "mongoose";
-import env from "../src/config/env.js";
-import Users from "../src/models/users/users.mongo.js";
-import StudySet from "../src/models/studySets/studySets.mongo.ts";
-import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo.ts";
-import StudySetSuggestion from "../src/models/studySetSuggestions/studySetSuggestions.mongo.ts";
+import env from "#config/env.js";
+import Users from "#models/users/users.mongo.js";
+import StudySet from "#models/studySets/studySets.mongo.ts";
+import StudySetHistory from "#models/studySetHistory/studySetHistory.mongo.ts";
+import StudySetSuggestion from "#models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import { cards, history, suggestions, users } from "../test/fixtures.js";
 import { assertLocalRetainlearn } from "./local-only.js";
 

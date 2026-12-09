@@ -29,6 +29,18 @@ test("a request body over 1 MB is refused", async () => {
   const body = JSON.stringify({ loginIdentifier: "x".repeat(1.5 * 1024 * 1024), password: "x" });
   const res = await t.api("/api/user/login", { method: "POST", headers: { "Content-Type": "application/json" }, body });
   assert.equal(res.status, 413);
+  assert.match((await res.json()).error, /too large/);
+});
+
+test("a request refused before any route still answers in JSON, never Express's HTML error page", async () => {
+  const unreadable = await t.api("/api/user/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
+  assert.equal(unreadable.status, 400);
+  assert.match((await unreadable.json()).error, /couldn't be read/);
+
+  const otherSite = await t.api("/api/subjects?page=1", { headers: { Origin: "https://other-site.example" } });
+  assert.equal(otherSite.status, 403);
+  assert.equal(otherSite.headers.get("access-control-allow-origin"), null);
+  assert.ok((await otherSite.json()).error);
 });
 
 const searchLogs = async (search) => {

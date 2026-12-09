@@ -1,33 +1,25 @@
 import { getConnectionStatus } from "../services/mongo.js";
+import { redis } from "../services/redis.js";
 import { cacheService } from "../services/cache.js";
-import { getClientIp } from "../middleware/rateLimiter.middleware.js"
+import { CACHE_CONFIG } from "../config/cache.config.js";
 import { migrationStatus } from "../migrations/runner.js";
 import env from "../config/env.js";
 
-export async function httpGetClientIp(req, res) {
-    res.json({
-        rateLimitIp: getClientIp(req),
-        ip: req.ip,
-        socketAddress: req.socket.remoteAddress
-    })
-}
-
-export async function httpGetHealthStatus(req, res) {
+// The server's health, for the checks after a deploy and for monitors: 503 while MongoDB is down (nothing works
+// without it), 200 otherwise. Redis being down isn't an outage: the cache is off and the rate limits count in memory
+// until it's back, so it's reported but doesn't change the status.
+export function httpGetHealthStatus(req, res) {
     const mongoStatus = getConnectionStatus();
 
-    // Check Redis connection status
-    await cacheService.checkRedisConnection();
-    const redisStatus = cacheService.getConnectionStatus();
-
-    res.json({
-        status: "ok",
+    res.status(mongoStatus.isConnected ? 200 : 503).json({
+        status: mongoStatus.isConnected ? "ok" : "unavailable",
         mongodb: {
             status: mongoStatus.status,
             isConnected: mongoStatus.isConnected,
         },
         redis: {
-            status: redisStatus.isAvailable ? "connected" : "disconnected",
-            cachingEnabled: redisStatus.enabled,
+            status: redis.isReady ? "connected" : "disconnected",
+            cachingEnabled: CACHE_CONFIG.ENABLED,
         },
         // Whether this server's database migrations ran, and the latest one (details are in the server's log).
         migrations: migrationStatus(),
@@ -37,14 +29,13 @@ export async function httpGetHealthStatus(req, res) {
     });
 }
 
-
+// The cache's counts since the server started (outside production only: health.router.js).
 export function httpGetCacheStats(req, res) {
-    const stats = cacheService.getStatistics();
     const connectionStatus = cacheService.getConnectionStatus();
 
     res.json({
         cachingEnabled: connectionStatus.enabled,
         available: connectionStatus.isAvailable,
-        statistics: stats,
+        statistics: cacheService.getStatistics(),
     });
 }

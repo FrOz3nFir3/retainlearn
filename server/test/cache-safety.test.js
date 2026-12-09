@@ -7,13 +7,15 @@ import assert from "node:assert/strict";
 import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
 import { cacheService } from "../src/services/cache.js";
+import { redis } from "../src/services/redis.js";
 
 let t;
 let ada; // the study set's author and reviewer
 let lee; // signed in, but not a reviewer
 before(async () => {
   t = await startApi();
-  assert.ok(await cacheService.checkRedisConnection(), "the cache is on for these tests");
+  // On as soon as the server has started. It used to start off, until a visit to /api/health pinged Redis again.
+  assert.ok(cacheService.getConnectionStatus().isAvailable, "the cache is on once the server has started");
   ada = await t.signIn("ada_author");
   lee = await t.signIn("lee_learner");
 });
@@ -92,6 +94,16 @@ test("a profile's subjects, cached, change as soon as a set is made in a new one
   const after = await get(path);
   assert.notEqual(after.headers.get("x-cache"), "HIT");
   assert.ok((await after.json()).subjects.includes("Geology"));
+});
+
+test("a cached response lives a minute at most (PLAN 14.11), not hours", async () => {
+  await getAndCache("/api/users/lee_learner");
+  const keys = await redis.keys("app:*");
+  assert.ok(keys.length > 0, "something is cached");
+  for (const key of keys) {
+    const seconds = await redis.ttl(key);
+    assert.ok(seconds > 0 && seconds <= 60, `${key} lasts ${seconds} s`);
+  }
 });
 
 test("query parameters the server doesn't read don't make new cache entries", async () => {

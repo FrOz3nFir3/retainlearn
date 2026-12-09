@@ -15,18 +15,18 @@ import {
   clearSessionCookies,
   verifyRefreshToken,
   createCSRFToken,
+  csrfCookieOptions,
 } from "./auth.controller.js";
 import { compare } from "bcrypt";
 import EmailValidator from "email-deep-validator";
-const emailValidator = new EmailValidator({ timeout: 10000 });
+// An email's domain must take mail (it has MX records in DNS). The mailbox itself isn't checked: that meant talking to
+// the domain's mail server on port 25, which hosts usually block (a 10-second wait on every sign-up) and which can get
+// the server's address listed as a spammer's.
+const emailValidator = new EmailValidator({ verifyMailbox: false });
 import { userDetailsProjection } from "../../utils/constants.js";
 import { normalizeEmail } from "../../utils/textNormalization.js";
 import { googleAuth } from "../../services/googleAuth.js";
 import { cacheService } from "../../services/cache.js";
-
-import env from "../../config/env.js";
-
-const isProduction = env.NODE_ENV === "production";
 
 export async function httpGetPublicUserByUsername(req, res) {
   const { username } = req.params;
@@ -37,7 +37,8 @@ export async function httpGetPublicUserByUsername(req, res) {
     }
     return res.status(200).json(user);
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error(error);
+    res.status(500).json({ error: "Couldn't load this profile. Please try again." });
   }
 }
 
@@ -73,12 +74,7 @@ export async function httpRefreshToken(req, res) {
 export async function httpGetCSRFToken(req, res) {
   const csrfToken = createCSRFToken();
 
-  res.cookie("csrf_token", csrfToken, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
-    path: "/api",
-  });
+  res.cookie("csrf_token", csrfToken, csrfCookieOptions());
 
   res.status(200).json({
     csrfToken,
@@ -96,14 +92,8 @@ export async function httpPostAuthDetails(req, res) {
   // Generate fresh CSRF token for authenticated user
   const csrfToken = createCSRFToken();
 
-  // TODO: make samesite back to lax after domain is same
   // Update CSRF session cookie
-  res.cookie("csrf_token", csrfToken, {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? "none" : "lax",
-    path: "/api",
-  });
+  res.cookie("csrf_token", csrfToken, csrfCookieOptions());
 
   res.status(200).json({
     user,
@@ -210,7 +200,7 @@ export async function httpCreateNewUser(req, res) {
     const user = await createNewUser({ name: name.trim(), username, email, password: userPassword });
     const csrfToken = setTokens(res, user);
     res.status(200).json({
-      user: { name: user.name, username: user.username, email: user.email, studyingCount: 0 },
+      user: { name: user.name, username: user.username, email: user.email },
       csrfToken,
     });
   } catch (error) {

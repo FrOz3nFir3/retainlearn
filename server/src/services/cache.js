@@ -5,7 +5,7 @@
  * and robust error handling. Implements graceful degradation when Redis is unavailable.
  */
 
-import { redis } from "./redis.js";
+import { answered, redis } from "./redis.js";
 import { CACHE_CONFIG } from "../config/cache.config.js";
 import crypto from "crypto";
 import zlib from "zlib";
@@ -19,13 +19,10 @@ const gunzip = promisify(zlib.gunzip);
  * Cache error categories for monitoring and debugging
  */
 const CACHE_ERRORS = {
-  CONNECTION_FAILED: "redis_connection_failed",
   READ_TIMEOUT: "cache_read_timeout",
   WRITE_TIMEOUT: "cache_write_timeout",
-  DELETE_TIMEOUT: "cache_delete_timeout",
   WRITE_FAILED: "cache_write_failed",
   READ_FAILED: "cache_read_failed",
-  DELETE_FAILED: "cache_delete_failed",
   INVALIDATION_FAILED: "cache_invalidation_failed",
   SERIALIZATION_ERROR: "cache_serialization_error",
   TAG_OPERATION_FAILED: "cache_tag_operation_failed",
@@ -39,11 +36,6 @@ const CACHE_ERRORS = {
  */
 class CacheService {
   constructor() {
-    this.isRedisAvailable = false;
-    this.lastConnectionCheck = null;
-    this.connectionErrors = 0;
-    this.lastError = null;
-
     // Cache statistics tracking
     this.stats = {
       hits: 0,
@@ -55,53 +47,20 @@ class CacheService {
       lastReset: new Date(),
     };
 
-    this.checkRedisConnection();
-
-    // Set up periodic statistics logging
+    // Set up periodic statistics logging (without keeping a script that loads this file running)
     if (CACHE_CONFIG.STATS.ENABLED) {
       setInterval(() => {
         this.logStatistics();
-      }, CACHE_CONFIG.STATS.LOG_INTERVAL);
+      }, CACHE_CONFIG.STATS.LOG_INTERVAL).unref();
     }
   }
 
-  /**
-   * Check Redis connection status
-   * @returns {Promise<boolean>} Connection status
-   */
-  async checkRedisConnection() {
-    this.lastConnectionCheck = new Date();
-
-    try {
-      if (!CACHE_CONFIG.ENABLED) {
-        this.isRedisAvailable = false;
-        this.lastError = "Caching disabled in configuration";
-        return false;
-      }
-
-      await redis.ping();
-
-      // Connection successful - reset error tracking
-      if (!this.isRedisAvailable) {
-        console.log("Redis connection restored");
-      }
-      this.isRedisAvailable = true;
-      this.connectionErrors = 0;
-      this.lastError = null;
-
-      return true;
-    } catch (error) {
-      this.isRedisAvailable = false;
-      this.connectionErrors++;
-      this.lastError = error.message;
-
-      console.log(
-        `Redis connection check failed (attempt ${this.connectionErrors}):`,
-        error.message
-      );
-
-      return false;
-    }
+  // Whether the cache is in use: caching is on, and Redis is connected right now. Read from the client on every call,
+  // so the cache stops the moment Redis goes away and starts again when it's back. It was a flag set by one ping as
+  // this file loaded, which is before Redis connects: the cache was off after every start, until a visit to
+  // /api/health pinged again.
+  get isRedisAvailable() {
+    return CACHE_CONFIG.ENABLED && redis.isReady;
   }
 
   /**
@@ -112,9 +71,6 @@ class CacheService {
     return {
       isAvailable: this.isRedisAvailable,
       enabled: CACHE_CONFIG.ENABLED,
-      lastCheck: this.lastConnectionCheck,
-      connectionErrors: this.connectionErrors,
-      lastError: this.lastError,
     };
   }
 
@@ -160,21 +116,6 @@ class CacheService {
       compressionSaved: stats.compressionSaved,
       uptime: `${stats.uptime}s`,
     });
-  }
-
-  /**
-   * Reset cache statistics
-   */
-  resetStatistics() {
-    this.stats = {
-      hits: 0,
-      misses: 0,
-      sets: 0,
-      deletes: 0,
-      errors: 0,
-      compressionSaved: 0,
-      lastReset: new Date(),
-    };
   }
 
   /**
@@ -268,15 +209,7 @@ class CacheService {
     }
 
     try {
-      const value = await Promise.race([
-        redis.get(key),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Cache read timeout")),
-            CACHE_CONFIG.TIMEOUTS.READ
-          )
-        ),
-      ]);
+      const value = await answered(redis.get(key), CACHE_CONFIG.TIMEOUTS.READ);
 
       if (value === null) {
         this.stats.misses++;
@@ -363,16 +296,8 @@ class CacheService {
         finalValue = serializedValue;
       }
 
-      // Set cache with TTL using Promise.race for timeout
-      await Promise.race([
-        redis.setEx(key, ttl, finalValue),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Cache write timeout")),
-            CACHE_CONFIG.TIMEOUTS.WRITE
-          )
-        ),
-      ]);
+      // Set cache with TTL, giving up if Redis doesn't answer in time
+      await answered(redis.setEx(key, ttl, finalValue), CACHE_CONFIG.TIMEOUTS.WRITE);
 
       // Add tags if provided
       if (tags.length > 0) {
@@ -401,75 +326,6 @@ class CacheService {
       this.logError(errorType, "set", error, { key, ttl, tags });
       this.stats.errors++;
       return false; // Graceful degradation - continue without caching
-    }
-  }
-
-  /**
-   * Delete value from cache
-   * @param {string} key - Cache key to delete
-   * @returns {Promise<boolean>} Success status
-   */
-  async del(key) {
-    if (!this.isRedisAvailable) {
-      return false;
-    }
-
-    try {
-      // Remove from cache with timeout
-      const result = await Promise.race([
-        redis.del(key),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Cache delete timeout")),
-            CACHE_CONFIG.TIMEOUTS.DELETE
-          )
-        ),
-      ]);
-
-      // Remove key from all tag sets
-      await this.removeKeyFromAllTags(key);
-
-      // Track cache delete
-      if (result > 0) {
-        this.stats.deletes++;
-      }
-
-      return result > 0;
-    } catch (error) {
-      const errorType = error.message.includes("timeout")
-        ? CACHE_ERRORS.DELETE_TIMEOUT
-        : CACHE_ERRORS.DELETE_FAILED;
-      this.logError(errorType, "del", error, { key });
-      this.stats.errors++;
-      return false; // Graceful degradation - continue processing
-    }
-  }
-
-  /**
-   * Check if key exists in cache
-   * @param {string} key - Cache key to check
-   * @returns {Promise<boolean>} Existence status
-   */
-  async exists(key) {
-    if (!this.isRedisAvailable) {
-      return false;
-    }
-
-    try {
-      const result = await Promise.race([
-        redis.exists(key),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Cache exists timeout")),
-            CACHE_CONFIG.TIMEOUTS.READ
-          )
-        ),
-      ]);
-
-      return result === 1;
-    } catch (error) {
-      console.log(`Cache exists check error for key ${key}:`, error.message);
-      return false; // Graceful degradation
     }
   }
 
@@ -552,15 +408,7 @@ class CacheService {
         ); // Max TTL + 1 hour buffer
       });
 
-      await Promise.race([
-        pipeline.exec(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Tag operation timeout")),
-            CACHE_CONFIG.TIMEOUTS.WRITE
-          )
-        ),
-      ]);
+      await answered(pipeline.exec(), CACHE_CONFIG.TIMEOUTS.WRITE);
 
       return true;
     } catch (error) {
@@ -568,48 +416,6 @@ class CacheService {
         key,
         tags,
       });
-      return false;
-    }
-  }
-
-  /**
-   * Remove tags from a cache key
-   * @param {string} key - Cache key
-   * @param {string[]} tags - Tags to remove from the key
-   * @returns {Promise<boolean>} Success status
-   */
-  async removeTagsFromKey(key, tags) {
-    if (!this.isRedisAvailable || tags.length === 0) {
-      return false;
-    }
-
-    try {
-      const pipeline = redis.multi();
-
-      // Remove key from each tag set
-      tags.forEach((tag) => {
-        const tagKey = `${CACHE_CONFIG.PREFIXES.TAG}:${tag}`;
-        pipeline.sRem(tagKey, key);
-      });
-
-      await Promise.race([
-        pipeline.exec(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Tag operation timeout")),
-            CACHE_CONFIG.TIMEOUTS.WRITE
-          )
-        ),
-      ]);
-
-      return true;
-    } catch (error) {
-      this.logError(
-        CACHE_ERRORS.TAG_OPERATION_FAILED,
-        "removeTagsFromKey",
-        error,
-        { key, tags }
-      );
       return false;
     }
   }
@@ -627,15 +433,7 @@ class CacheService {
     try {
       const tagKey = `${CACHE_CONFIG.PREFIXES.TAG}:${tag}`;
 
-      const keys = await Promise.race([
-        redis.sMembers(tagKey),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Tag lookup timeout")),
-            CACHE_CONFIG.TIMEOUTS.READ
-          )
-        ),
-      ]);
+      const keys = await answered(redis.sMembers(tagKey), CACHE_CONFIG.TIMEOUTS.READ);
 
       return keys || [];
     } catch (error) {
@@ -643,221 +441,6 @@ class CacheService {
         tag,
       });
       return [];
-    }
-  }
-
-  /**
-   * Get all tags associated with a cache key
-   * @param {string} key - Cache key to search for
-   * @returns {Promise<string[]>} Array of tags
-   */
-  async getTagsForKey(key) {
-    if (!this.isRedisAvailable) {
-      return [];
-    }
-
-    try {
-      // Get all tag keys
-      const tagPattern = `${CACHE_CONFIG.PREFIXES.TAG}:*`;
-      const tagKeys = await redis.keys(tagPattern);
-
-      const tags = [];
-
-      // Check which tag sets contain this key
-      for (const tagKey of tagKeys) {
-        const isMember = await redis.sIsMember(tagKey, key);
-        if (isMember) {
-          // Extract tag name from tag key
-          const tag = tagKey.replace(`${CACHE_CONFIG.PREFIXES.TAG}:`, "");
-          tags.push(tag);
-        }
-      }
-
-      return tags;
-    } catch (error) {
-      this.logError(CACHE_ERRORS.TAG_OPERATION_FAILED, "getTagsForKey", error, {
-        key,
-      });
-      return [];
-    }
-  }
-
-  /**
-   * Get multiple values from cache (batch operation)
-   * @param {string[]} keys - Array of cache keys
-   * @returns {Promise<Object>} Object with key-value pairs
-   */
-  async mget(keys) {
-    if (!this.isRedisAvailable || keys.length === 0) {
-      return {};
-    }
-
-    try {
-      const values = await Promise.race([
-        redis.mGet(keys),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Batch read timeout")),
-            CACHE_CONFIG.TIMEOUTS.READ
-          )
-        ),
-      ]);
-
-      const result = {};
-      keys.forEach((key, index) => {
-        if (values[index] !== null) {
-          try {
-            result[key] = JSON.parse(values[index]);
-          } catch (parseError) {
-            this.logError(
-              CACHE_ERRORS.SERIALIZATION_ERROR,
-              "mget",
-              parseError,
-              { key }
-            );
-            result[key] = null;
-          }
-        } else {
-          result[key] = null;
-        }
-      });
-
-      return result;
-    } catch (error) {
-      const errorType = error.message.includes("timeout")
-        ? CACHE_ERRORS.READ_TIMEOUT
-        : CACHE_ERRORS.READ_FAILED;
-      this.logError(errorType, "mget", error, { keyCount: keys.length });
-      return {}; // Return empty object on error - fallback to database
-    }
-  }
-
-  /**
-   * Set multiple values in cache (batch operation)
-   * @param {Object} keyValuePairs - Object with key-value pairs
-   * @param {number} ttl - Time to live in seconds
-   * @param {Object} tagMap - Optional mapping of keys to tags
-   * @returns {Promise<boolean>} Success status
-   */
-  async mset(keyValuePairs, ttl, tagMap = {}) {
-    if (!this.isRedisAvailable || Object.keys(keyValuePairs).length === 0) {
-      return false;
-    }
-
-    try {
-      const pipeline = redis.multi();
-
-      // Set all key-value pairs with TTL
-      Object.entries(keyValuePairs).forEach(([key, value]) => {
-        try {
-          const serializedValue = JSON.stringify(value);
-          pipeline.setEx(key, ttl, serializedValue);
-        } catch (serializeError) {
-          this.logError(
-            CACHE_ERRORS.SERIALIZATION_ERROR,
-            "mset",
-            serializeError,
-            { key }
-          );
-        }
-      });
-
-      // Add tags if provided
-      Object.entries(tagMap).forEach(([key, tags]) => {
-        if (Array.isArray(tags) && tags.length > 0) {
-          tags.forEach((tag) => {
-            const tagKey = `${CACHE_CONFIG.PREFIXES.TAG}:${tag}`;
-            pipeline.sAdd(tagKey, key);
-            pipeline.expire(
-              tagKey,
-              Math.max(...Object.values(CACHE_CONFIG.TTL)) + 3600
-            );
-          });
-        }
-      });
-
-      await Promise.race([
-        pipeline.exec(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Batch write timeout")),
-            CACHE_CONFIG.TIMEOUTS.WRITE
-          )
-        ),
-      ]);
-
-      return true;
-    } catch (error) {
-      const errorType = error.message.includes("timeout")
-        ? CACHE_ERRORS.WRITE_TIMEOUT
-        : CACHE_ERRORS.WRITE_FAILED;
-      this.logError(errorType, "mset", error, {
-        keyCount: Object.keys(keyValuePairs).length,
-        ttl,
-      });
-      return false;
-    }
-  }
-
-  /**
-   * Delete multiple values from cache (batch operation)
-   * @param {string[]} keys - Array of cache keys to delete
-   * @returns {Promise<number>} Number of keys deleted
-   */
-  async mdel(keys) {
-    if (!this.isRedisAvailable || keys.length === 0) {
-      return 0;
-    }
-
-    try {
-      const pipeline = redis.multi();
-
-      // Delete all keys
-      keys.forEach((key) => {
-        pipeline.del(key);
-      });
-
-      // Remove keys from all tag sets
-      const tagPattern = `${CACHE_CONFIG.PREFIXES.TAG}:*`;
-      const tagKeys = await redis.keys(tagPattern);
-
-      if (tagKeys.length > 0) {
-        keys.forEach((key) => {
-          tagKeys.forEach((tagKey) => {
-            pipeline.sRem(tagKey, key);
-          });
-        });
-      }
-
-      await Promise.race([
-        pipeline.exec(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Batch delete timeout")),
-            CACHE_CONFIG.TIMEOUTS.DELETE
-          )
-        ),
-      ]);
-
-      // Return the number of keys we attempted to delete
-      const deletedCount = keys.length;
-
-      // Update stats
-      if (deletedCount > 0) {
-        this.stats.deletes += deletedCount;
-      }
-
-      if (CACHE_CONFIG.DEBUG?.ENABLED) {
-        console.log(`[CACHE BATCH DEL] ${deletedCount} keys deleted`);
-      }
-
-      return deletedCount;
-    } catch (error) {
-      const errorType = error.message.includes("timeout")
-        ? CACHE_ERRORS.DELETE_TIMEOUT
-        : CACHE_ERRORS.DELETE_FAILED;
-      this.logError(errorType, "mdel", error, { keyCount: keys.length });
-      return 0;
     }
   }
 
@@ -901,15 +484,7 @@ class CacheService {
         });
       });
 
-      const results = await Promise.race([
-        pipeline.exec(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Tag invalidation timeout")),
-            CACHE_CONFIG.TIMEOUTS.DELETE
-          )
-        ),
-      ]);
+      await answered(pipeline.exec(), CACHE_CONFIG.TIMEOUTS.DELETE);
 
       // Return the number of keys we found and attempted to delete
       // These keys were in the tag sets, so they should have been deleted
@@ -943,273 +518,6 @@ class CacheService {
         { tags }
       );
       return 0; // Graceful degradation - continue processing
-    }
-  }
-
-  /**
-   * Atomic cache update operation
-   * @param {string} key - Cache key
-   * @param {any} value - New value
-   * @param {number} ttl - Time to live
-   * @param {string[]} tags - Tags to associate
-   * @param {string[]} tagsToInvalidate - Tags to invalidate before setting
-   * @returns {Promise<boolean>} Success status
-   */
-  async atomicUpdate(key, value, ttl, tags = [], tagsToInvalidate = []) {
-    if (!this.isRedisAvailable) {
-      return false;
-    }
-
-    try {
-      const pipeline = redis.multi();
-
-      // First, invalidate specified tags if any
-      if (tagsToInvalidate.length > 0) {
-        for (const tag of tagsToInvalidate) {
-          const keysToDelete = await this.getKeysByTag(tag);
-          keysToDelete.forEach((keyToDelete) => {
-            pipeline.del(keyToDelete);
-          });
-
-          // Clean up tag sets
-          const tagKey = `${CACHE_CONFIG.PREFIXES.TAG}:${tag}`;
-          pipeline.del(tagKey);
-        }
-      }
-
-      // Set the new value
-      let serializedValue;
-      try {
-        serializedValue = JSON.stringify(value);
-      } catch (serializeError) {
-        this.logError(
-          CACHE_ERRORS.SERIALIZATION_ERROR,
-          "atomicUpdate",
-          serializeError,
-          { key }
-        );
-        return false;
-      }
-
-      pipeline.setEx(key, ttl, serializedValue);
-
-      // Add tags
-      if (tags.length > 0) {
-        tags.forEach((tag) => {
-          const tagKey = `${CACHE_CONFIG.PREFIXES.TAG}:${tag}`;
-          pipeline.sAdd(tagKey, key);
-          pipeline.expire(
-            tagKey,
-            Math.max(...Object.values(CACHE_CONFIG.TTL)) + 3600
-          );
-        });
-      }
-
-      await Promise.race([
-        pipeline.exec(),
-        new Promise((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Atomic update timeout")),
-            CACHE_CONFIG.TIMEOUTS.WRITE
-          )
-        ),
-      ]);
-
-      if (CACHE_CONFIG.STATS.ENABLED) {
-        console.log(
-          `Atomic update: ${key} (invalidated tags: [${tagsToInvalidate.join(
-            ", "
-          )}])`
-        );
-      }
-
-      return true;
-    } catch (error) {
-      const errorType = error.message.includes("timeout")
-        ? CACHE_ERRORS.WRITE_TIMEOUT
-        : CACHE_ERRORS.WRITE_FAILED;
-      this.logError(errorType, "atomicUpdate", error, {
-        key,
-        ttl,
-        tags,
-        tagsToInvalidate,
-      });
-      return false;
-    }
-  }
-
-  /**
-   * Remove key from all tag sets (helper method)
-   * @param {string} key - Cache key to remove from tags
-   * @returns {Promise<void>}
-   */
-  async removeKeyFromAllTags(key) {
-    try {
-      // Get all tag keys
-      const tagPattern = `${CACHE_CONFIG.PREFIXES.TAG}:*`;
-      const tagKeys = await redis.keys(tagPattern);
-
-      // Remove key from each tag set
-      if (tagKeys.length > 0) {
-        const pipeline = redis.multi();
-        tagKeys.forEach((tagKey) => {
-          pipeline.sRem(tagKey, key);
-        });
-
-        await Promise.race([
-          pipeline.exec(),
-          new Promise((_, reject) =>
-            setTimeout(
-              () => reject(new Error("Tag cleanup timeout")),
-              CACHE_CONFIG.TIMEOUTS.WRITE
-            )
-          ),
-        ]);
-      }
-    } catch (error) {
-      this.logError(
-        CACHE_ERRORS.TAG_OPERATION_FAILED,
-        "removeKeyFromAllTags",
-        error,
-        { key }
-      );
-    }
-  }
-
-  /**
-   * Warm cache with frequently accessed data
-   * @param {Array<{key: string, fetcher: Function, ttl: number, tags: string[]}>} warmers - Array of cache warming configurations
-   * @returns {Promise<{success: number, failed: number}>}
-   */
-  async warmCache(warmers) {
-    if (
-      !this.isRedisAvailable ||
-      !Array.isArray(warmers) ||
-      warmers.length === 0
-    ) {
-      return { success: 0, failed: 0 };
-    }
-
-    let success = 0;
-    let failed = 0;
-
-    console.log(
-      `[CACHE WARMING] Starting cache warming for ${warmers.length} entries...`
-    );
-
-    for (const warmer of warmers) {
-      try {
-        const { key, fetcher, ttl, tags = [] } = warmer;
-
-        // Check if already cached
-        const exists = await this.exists(key);
-        if (exists) {
-          console.log(`[CACHE WARMING] Skipping ${key} - already cached`);
-          continue;
-        }
-
-        // Fetch data using provided fetcher function
-        const data = await fetcher();
-
-        // Cache the data
-        const cached = await this.set(key, data, ttl, tags);
-
-        if (cached) {
-          success++;
-          console.log(`[CACHE WARMING] Warmed ${key}`);
-        } else {
-          failed++;
-          console.log(`[CACHE WARMING] Failed to warm ${key}`);
-        }
-      } catch (error) {
-        failed++;
-        console.log(`[CACHE WARMING] Error warming cache:`, error.message);
-      }
-    }
-
-    console.log(
-      `[CACHE WARMING] Complete - Success: ${success}, Failed: ${failed}`
-    );
-
-    return { success, failed };
-  }
-
-  /**
-   * Refresh cache entry before expiration
-   * @param {string} key - Cache key to refresh
-   * @param {Function} fetcher - Function to fetch fresh data
-   * @param {number} ttl - New TTL in seconds
-   * @param {string[]} tags - Tags for the cache entry
-   * @returns {Promise<boolean>} Success status
-   */
-  async refreshCache(key, fetcher, ttl, tags = []) {
-    if (!this.isRedisAvailable) {
-      return false;
-    }
-
-    try {
-      // Fetch fresh data
-      const data = await fetcher();
-
-      // Update cache with new data
-      const cached = await this.set(key, data, ttl, tags);
-
-      if (cached && CACHE_CONFIG.STATS.ENABLED) {
-        console.log(`[CACHE REFRESH] Refreshed ${key}`);
-      }
-
-      return cached;
-    } catch (error) {
-      this.logError(CACHE_ERRORS.WRITE_FAILED, "refreshCache", error, { key });
-      return false;
-    }
-  }
-
-  /**
-   * Get cache entry with automatic refresh before expiration
-   * @param {string} key - Cache key
-   * @param {Function} fetcher - Function to fetch data on miss
-   * @param {number} ttl - TTL in seconds
-   * @param {string[]} tags - Tags for cache entry
-   * @param {number} refreshThreshold - Refresh if TTL is below this (seconds)
-   * @returns {Promise<any>} Cached or fetched data
-   */
-  async getWithRefresh(key, fetcher, ttl, tags = [], refreshThreshold = 300) {
-    if (!this.isRedisAvailable) {
-      return await fetcher();
-    }
-
-    try {
-      // Try to get from cache
-      const cached = await this.get(key, tags);
-
-      if (cached !== null) {
-        // Check remaining TTL
-        const remainingTTL = await redis.ttl(key);
-
-        // Refresh in background if TTL is low
-        if (remainingTTL > 0 && remainingTTL < refreshThreshold) {
-          // Non-blocking refresh
-          this.refreshCache(key, fetcher, ttl, tags).catch((error) => {
-            console.log(
-              `[CACHE REFRESH] Background refresh failed for ${key}:`,
-              error.message
-            );
-          });
-        }
-
-        return cached;
-      }
-
-      // Cache miss - fetch and cache
-      const data = await fetcher();
-      await this.set(key, data, ttl, tags);
-
-      return data;
-    } catch (error) {
-      this.logError(CACHE_ERRORS.READ_FAILED, "getWithRefresh", error, { key });
-      // Fallback to fetcher on error
-      return await fetcher();
     }
   }
 }
