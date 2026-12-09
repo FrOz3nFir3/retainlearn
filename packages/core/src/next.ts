@@ -15,6 +15,7 @@ import { MIX_READY, mixableCount, nextReview, nextRound, quizDone, upNext } from
 import type { Round, RoundState } from "./rounds.ts";
 import type { ClassInProgress, StudyView } from "./api.ts";
 import type { ClassMode } from "./timetable.ts";
+import { itemOf } from "./types.ts";
 import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types.ts";
 
 // A class to start: its kind, and which of the set's items (a round, the ones named, or a mixed quiz).
@@ -47,7 +48,6 @@ type ProgressLike = { flashcards?: ItemMap<FlashcardProgress>; questions?: ItemM
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // "quiz questions", not "questions": a flashcard has a question too.
 const count = (flashcards: number, questions: number) => [flashcards && plural(flashcards, "flashcard"), questions && plural(questions, "quiz question")].filter(Boolean).join(", ");
-const itemOf = <T>(map: ItemMap<T> | undefined, id: string): T | undefined => (map instanceof Map ? map.get(id) : map?.[id]);
 
 // A round class left halfway today, with something done (not one you only opened, nor one of picked items: a retry,
 // the flashcards you missed): its round ("mix" for a mixed quiz) and how far it got. Its key says what it is ("quiz:3:…").

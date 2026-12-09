@@ -2,6 +2,7 @@
 // are today's endpoints (/api/users/:username, /api/users/:username/cards, PATCH /api/user), renamed with the rest of
 // the account's at the end; their answers are read into the new names here, so the screens use only those.
 import { AUTHORED_PER_PAGE } from "@retainlearn/core";
+import type { SessionUser } from "@retainlearn/core";
 import { apiSlice } from "#api/apiSlice.ts";
 
 // subjects: of the study sets they made (older answers had none).
@@ -34,7 +35,8 @@ export const profileApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Profile", "
       providesTags: (_sets, _error, { username }) => [{ type: "AuthoredSets", id: username }],
     }),
     // Your details, or a Google account to link (from a token Google gave this app, checked with Google on the server).
-    updateProfile: build.mutation<{ googleId?: string }, ProfileChange>({
+    // The answer is your account as it's now stored.
+    updateProfile: build.mutation<{ user: SessionUser }, ProfileChange>({
       query: (body) => ({ url: "/user", method: "PATCH", body }),
       invalidatesTags: (_answer, error) => (error ? [] : ["Profile", "AuthoredSets"]),
     }),

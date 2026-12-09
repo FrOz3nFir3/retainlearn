@@ -35,8 +35,9 @@ VITE_API_URL=http://localhost:3000 npm run build --prefix client
 npm run preview --prefix client -- --port 5173
 ```
 
-The API allows 10 sign-ins in 15 minutes from one address, and most checks sign in once or more. When one stops with
-"sign-in was refused (429)", wait, or restart the API if it keeps its limits in memory (no Redis).
+The API allows 10 failed sign-ins in 15 minutes from one address (one that works doesn't count), and 10 sign-ups. When
+a check stops with "sign-in was refused (429)", wait, or clear the counts: restart the API if it keeps them in memory
+(no Redis), else delete Redis's `rl:auth:*`, `rl:signup:*` and `strikes:auth:*` keys.
 
 ## Environment
 

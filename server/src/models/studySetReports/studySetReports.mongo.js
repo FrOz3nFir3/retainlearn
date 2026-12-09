@@ -6,7 +6,6 @@ import { REPORT_REASONS } from "@retainlearn/core";
 // about study sets (`study_sets`, `study_set_history`, ...), with `setId` for the set and `by` / `at` for who reported
 // it and when (migrations/0002-study-set-names.js renamed them from `card_reports`, `card`, `reporter`, `createdAt`).
 // The reasons are core's (REPORT_REASONS), the same list the report form offers.
-export { REPORT_REASONS };
 
 const studySetReportSchema = new Schema(
   {

@@ -33,7 +33,8 @@ export const launch = ({ webgl } = {}) => chromium.launch({ executablePath: CHRO
 
 // Signs a page in as one of the seed's people, the way the app does: the sign-in sent from the page (so the cookies
 // are the browser's), then the flag the app reads at start to know someone's signed in. Open a page of the app first
-// (or of the API, when it serves the build). Throws when the API refuses: sign-ins are limited to 10 in 15 minutes.
+// (or of the API, when it serves the build). Throws when the API refuses: after 10 failed sign-ins in 15 minutes from
+// one address, it refuses them all for a while.
 // Gives the CSRF token the sign-in sent, for a check's own writes from the page.
 export async function signIn(page, username) {
   const { status, csrfToken } = await page.evaluate(
@@ -45,7 +46,7 @@ export async function signIn(page, username) {
     },
     [API, username, PASSWORD],
   );
-  if (status !== 200) throw new Error(`${username}'s sign-in was refused (${status}): the API's sign-in limit (10 in 15 minutes)? See e2e/README.md.`);
+  if (status !== 200) throw new Error(`${username}'s sign-in was refused (${status}): the API's limit on failed sign-ins (10 in 15 minutes)? See e2e/README.md.`);
   return csrfToken;
 }
 

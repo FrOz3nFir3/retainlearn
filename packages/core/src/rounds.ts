@@ -11,6 +11,7 @@ import { WEAK_MATCH, closestFlashcards } from "./closestFlashcards.ts";
 import type { FlashcardText, QuestionText } from "./closestFlashcards.ts";
 import { daysSince } from "./days.ts";
 import { isFading, isPlayerCard } from "./playerCards.ts";
+import { itemOf } from "./types.ts";
 import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types.ts";
 
 export const ROUND = 5; // quiz questions in a round, about
@@ -110,8 +111,6 @@ export function setRounds<C extends Flashcard, Q extends Question>(
   for (let i = 0; i < extra.length; i += ROUND) built.push({ flashcards: [], questions: extra.slice(i, i + ROUND), load: 0 });
   return built.map((r, i) => ({ ...r, n: i + 1, guessed: r.questions.filter((q) => guessed.has(q._id)).length, flashcardIds: r.flashcards.map((c) => c._id) }));
 }
-
-const itemOf = <T>(map: ItemMap<T> | undefined, id: string): T | undefined => (map instanceof Map ? map.get(id) : map?.[id]);
 
 export type RoundState = {
   total: number; // questions

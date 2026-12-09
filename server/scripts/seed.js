@@ -10,7 +10,7 @@ import Users from "#models/users/users.mongo.js";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import StudySetHistory from "#models/studySetHistory/studySetHistory.mongo.ts";
 import StudySetSuggestion from "#models/studySetSuggestions/studySetSuggestions.mongo.ts";
-import { cards, history, suggestions, users } from "../test/fixtures.js";
+import { history, studySets, suggestions, users } from "../test/fixtures.js";
 import { assertLocalRetainlearn } from "./local-only.js";
 
 async function seed() {
@@ -22,10 +22,10 @@ async function seed() {
       throw new Error(`"${db}" isn't empty. Use --reset to drop it first, or npm run db:copy to refill it from a copy.`);
     }
     await Users.create(users());
-    await StudySet.insertMany(cards());
+    await StudySet.insertMany(studySets());
     await StudySetHistory.insertMany(history());
     await StudySetSuggestion.insertMany(suggestions());
-    console.log(`Seeded "${db}": ${users().length} users, ${cards().length} study sets.`);
+    console.log(`Seeded "${db}": ${users().length} users, ${studySets().length} study sets.`);
   } finally {
     await mongoose.disconnect();
   }

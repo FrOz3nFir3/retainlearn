@@ -4,6 +4,7 @@
 import type { Request, Response } from "express";
 import {
   CampusQuery,
+  DAY_MS,
   PATHS_PER_PAGE,
   PATH_HISTORY_PER_PAGE,
   PATH_LIMITS,
@@ -23,7 +24,6 @@ import {
   checkStep,
   checkTestOut,
   cleanStep,
-  dayKey,
   mergeSuggestion,
   pathChanges,
   pathProgress,
@@ -42,10 +42,9 @@ import type {
   PathView,
   PathsPage,
   TestOutResult,
-  When,
 } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
-import { userIdOf } from "#middleware/routeHelpers.ts";
+import { todayIn, userIdOf, viewerOf } from "#middleware/routeHelpers.ts";
 import {
   addEditor,
   canSee,
@@ -99,13 +98,9 @@ export const testOutInput = { params: PathStepParams, query: CampusQuery, body: 
 export const skillInput = { params: PathParams, query: CampusQuery };
 export const reportInput = { params: PathParams, body: StudySetReport };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const NO_SUCH_PATH = { error: "There's no such path. It may have been deleted, or be private." };
 const CHANGED = "The path changed since you opened it. Look at it again, then try once more.";
 
-// Who's asking, on a route open to everyone (the session middleware puts the token on req when there is one).
-const viewerOf = (req: Request): string | null => (req as Request & { token?: { id?: string } }).token?.id ?? null;
-const todayIn = (tz: string): When => ({ today: dayKey(new Date(), tz), timeZone: tz });
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
 // New accounts (P0-14), as for study sets: fewer a day, and what they publish waits to be listed until they're trusted.

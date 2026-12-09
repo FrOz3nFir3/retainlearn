@@ -15,11 +15,10 @@ import {
   StadiumQuery,
   StadiumScope,
   TrainingQuery,
-  dayKey,
 } from "@retainlearn/core";
 import type { When } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
-import { userIdOf } from "#middleware/routeHelpers.ts";
+import { todayIn, userIdOf, viewerOf } from "#middleware/routeHelpers.ts";
 import { playerOf, setStadiumLast } from "#models/players/players.model.ts";
 import { matchOf } from "#models/matches/matches.model.ts";
 import { penaltiesTryById } from "#models/dailyPenalties/dailyPenalties.model.ts";
@@ -51,9 +50,6 @@ export const finishPenaltiesInput = { params: MatchParams, query: CampusQuery, b
 export const trainingInput = { query: TrainingQuery };
 export const saveTrainingInput = { query: CampusQuery, body: SaveTraining };
 
-// Signed in or not, on the routes everyone can read (auth.middleware.js puts the token on req when there's one).
-const viewerOf = (req: Request): string | null => (req as Request & { token?: { id?: string } }).token?.id ?? null;
-const todayIn = (tz: string): When => ({ today: dayKey(new Date(), tz), timeZone: tz });
 const reply = (res: Response, result: unknown, status = 200) =>
   isRefused(result) ? res.status((result as Refused).status).json({ error: (result as Refused).error }) : res.status(status).json(result);
 // Your player, made at your first visit if it isn't yet: what a match or the penalties change lives there.

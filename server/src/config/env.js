@@ -27,6 +27,8 @@ export const env = {
     // Server Configuration
     NODE_ENV: process.env.NODE_ENV || "development",
     PORT: parseInt(process.env.PORT || "3000", 10),
+    // The site's address, for the links in the sitemap.
+    BASE_URL: process.env.BASE_URL || "https://retainlearn.com",
 
     // Authentication & Security
     ACCESS_TOKEN_SECRET: process.env.ACCESS_TOKEN_SECRET || "",

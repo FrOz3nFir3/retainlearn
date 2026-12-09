@@ -5,15 +5,13 @@ import Activity from "#models/activity/activity.mongo.ts";
 import type { ActivityDoc } from "#models/activity/activity.mongo.ts";
 import { XP } from "@retainlearn/core";
 import type { Campus, ClassMode, Day } from "@retainlearn/core";
+import { isDuplicateKey, oid } from "#models/db.ts";
 
 export type PlannedPeriod = Campus["timetable"][number];
 export type Fading = Campus["fading"];
 // faded: back after days away, the player cards that started fading meanwhile (the coach's welcome back).
 export type PlannedDay = { timetable: PlannedPeriod[]; fading: Fading; faded: number };
 export type StoredDay = PlannedDay & { xp: number; answers: number; doneAt: Date | null };
-
-const oid = (id: string) => new Types.ObjectId(id);
-const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
 
 // The day as the campus reads it. A period's why and set are kept as they were planned (planDay's shapes).
 const fromDoc = (doc: ActivityDoc | null): StoredDay => ({

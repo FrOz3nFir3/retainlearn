@@ -297,10 +297,12 @@ export async function httpUpdateUser(req, res) {
       return res.status(400).json({ error: "No valid fields to update." });
     }
 
-    await updateUser(id, updateFields);
+    // The account as it's now stored, the same details as a session check answers with: the page shows what was kept
+    // (an email lowercased, a name trimmed), not what was typed.
+    const user = await updateUser(id, updateFields, userDetailsProjection);
     // The public profiles show names and usernames: cleared before replying, so the next read is fresh.
     if (updateFields.name !== undefined || updateFields.username !== undefined) await cacheService.invalidateByTags(["Profile"]);
-    res.status(200).json(updateFields.googleId ? { ok: true, googleId: updateFields.googleId } : { ok: true });
+    res.status(200).json({ user });
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Couldn't update your profile. Please try again." });

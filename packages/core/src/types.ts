@@ -35,6 +35,8 @@ export type FlashcardProgress = {
 
 // A map keyed by item id: a plain object (read with lean(), or sent as JSON) or a Map (a Mongoose document).
 export type ItemMap<T> = Record<string, T> | Map<string, T>;
+// One item's entry, whichever kind of map it is.
+export const itemOf = <T>(map: ItemMap<T> | undefined, id: string): T | undefined => (map instanceof Map ? map.get(id) : map?.[id]);
 
 // Your progress in a study set: the parts the rules read.
 export type Progress = {

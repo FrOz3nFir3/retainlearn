@@ -136,8 +136,8 @@ function EditDetails({ user }: { user: SessionUser }) {
     const changed = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== user[key as keyof typeof next]));
     if (!Object.keys(changed).length) return setNotice({ tone: "done", text: "Nothing to save: that's how it is already." });
     try {
-      await update(changed).unwrap();
-      dispatch(updateUserProfile(changed));
+      const { user: stored } = await update(changed).unwrap();
+      dispatch(updateUserProfile(stored));
       setNotice({ tone: "done", text: "Saved." });
     } catch (error) {
       setNotice({ tone: "failed", text: problemOf(error, "Your details weren't saved. Check your connection, then try again.") });
@@ -274,8 +274,8 @@ function LinkGoogle() {
     onSuccess: async (token) => {
       setProblem(null);
       try {
-        const answer = await update({ googleAccessToken: token.access_token }).unwrap();
-        if (answer.googleId) dispatch(updateUserProfile({ googleId: answer.googleId }));
+        const { user: stored } = await update({ googleAccessToken: token.access_token }).unwrap();
+        dispatch(updateUserProfile(stored));
       } catch (error) {
         setProblem(problemOf(error, "Google wasn't linked. Check your connection, then try again."));
       }
