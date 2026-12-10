@@ -1,0 +1,14 @@
+{
+  // The client's lint (npm run lint, in CI): React's two rules for hooks, nothing else. Hooks are called the same way on
+  // every render, and an effect lists what it uses, unless a comment says why not (eslint-disable-next-line
+  // react-hooks/exhaustive-deps -- the reason). Oxlint, not ESLint: ESLint's TypeScript parser doesn't read
+  // TypeScript 7 yet, and Oxlint reads it natively, with the same rules under the same names.
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "react-hooks/rules-of-hooks": "error",
+    "react-hooks/exhaustive-deps": "error"
+  },
+  "ignorePatterns": ["e2e/**", "public/**"]
+}

@@ -11,11 +11,10 @@ import { Confirm } from "#components/ui/Confirm.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { Field, inputClass } from "#components/ui/Field.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
+import { pageFooterClass } from "#components/ui/Page.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { EDITOR_FOOTER } from "#features/paths/PathEditorSkeleton.tsx";
-import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 import { cx } from "#utils/cx.ts";
-import { plural } from "#utils/format.ts";
+import { daysAgoInWords, plural } from "#utils/format.ts";
 import { describeChange } from "./changeText.ts";
 import { ChangeView } from "./ChangeView.tsx";
 import { bigDelete, undoDetails, undoItem, undoOrder } from "./draft.ts";
@@ -74,7 +73,7 @@ export function ChangesBar({ draft, role, suggestion, onReview, onDiscard, onSug
   };
 
   return (
-    <div ref={bar} className={cx(EDITOR_FOOTER, "z-10")}>
+    <div ref={bar} className={cx(pageFooterClass, "z-10")}>
       {problems && draft.problems.length > 0 && (
         <div role="alert" className="basis-full rounded-xl bg-rose-wash px-3 py-2 text-sm text-rose-ink">
           <p className="font-semibold">Fix {draft.problems.length === 1 ? "this" : "these"} first:</p>

@@ -146,16 +146,11 @@ UsersSchema.index({ googleId: 1 }, { unique: true, partialFilterExpression: { go
 
 const SALT_WORK_FACTOR = 10;
 
-UsersSchema.pre("save", async function save(next) {
-  if (!this.isModified("password") || !this.password) return next();
-
-  try {
-    const salt = await genSalt(SALT_WORK_FACTOR);
-    this.password = await hash(this.password, salt);
-    return next();
-  } catch (err) {
-    return next(err);
-  }
+// A new or changed password is stored hashed. An async hook, no next(): Mongoose 9 passes none, and an error thrown
+// here fails the save.
+UsersSchema.pre("save", async function save() {
+  if (!this.isModified("password") || !this.password) return;
+  this.password = await hash(this.password, await genSalt(SALT_WORK_FACTOR));
 });
 
 export default model("User", UsersSchema);

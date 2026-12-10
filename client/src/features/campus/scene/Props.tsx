@@ -1,21 +1,21 @@
-// The campus's other things (the prototype's scene/Props.jsx and their places from data/campus.js): trees round the
-// plots and a belt of them beyond the road, street lamps that light up after dark, the school bus and its stop, the
-// clock tower (your streak, and the bell once today's timetable is done), the fountain you unlock, your coach's office
-// (your report card) and hills on the horizon. With reduced motion, flags hold still, the bell doesn't swing and the
-// bus waits at its stop.
+// The campus's other things (their places in places.ts): trees round the plots and a belt of them beyond the road,
+// street lamps that light up after dark, the school bus and its stop, the clock tower (your streak, and the bell once
+// today's timetable is done), the fountain you unlock, your coach's office (your report card) and hills on the horizon.
+// With reduced motion, flags hold still, the bell doesn't swing and the bus waits at its stop.
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { useBellAt } from "../bell.ts";
+import { useBellAt } from "#features/campus/bell.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { pointer } from "./Building.tsx";
 import { onSkyLight } from "./daylight.ts";
 import { KitTrees } from "./kit.tsx";
 import { Label, PlaceLink } from "./Label.tsx";
 import { FOUNTAIN, LAMPS, NOTICEBOARD, OFFICE, beltSpots, busStop, treeSpots } from "./places.ts";
 import type { XZ } from "./places.ts";
-import { COLORS, prefersReducedMotion, useLabelTexture } from "./util.ts";
+import { COLORS, useLabelTexture } from "./util.ts";
 import { useHeadedTo, useStandingAt } from "./you.ts";
 
 export function Trees({ avoid, half }: { avoid: readonly XZ[]; half: number }) {
@@ -447,7 +447,7 @@ export function Hills({ half }: { half: number }) {
   );
 }
 
-// The noticeboard of skill paths (the prototype's), where the quad's west path meets the ring: notices pinned to a board
+// The noticeboard of skill paths, where the quad's west path meets the ring: notices pinned to a board
 // say "pick one here", as a school's noticeboard does, and a game's quest board. A path's own home is its subject's
 // building; this is where you browse them across every subject. A tap (onTap) walks you over on your campus, and opens
 // the paths there; its label is the link straight to them. A ring round it while it's pointed at or you're walking to

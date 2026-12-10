@@ -700,7 +700,7 @@ export async function trainingView(userId: string, ask: ScopeAsk, when: When): P
 }
 
 // POST /api/stadium/training: a session's answers, each to one of your player cards in its set, saved as a class's are
-// (once per session and batch number), with a quiz's XP. Training keeps no streak and no period (the prototype's).
+// (once per session and batch number), with a quiz's XP. Training keeps no streak and no period.
 export async function saveTraining(userId: string, body: z.infer<typeof SaveTraining>, when: When, at: Date): Promise<SavedTraining | Refused> {
   const progress = await progressInSets(userId, body.answers.map((a) => a.setId));
   const content = await setsWithQuestions(body.answers.map((a) => a.setId));

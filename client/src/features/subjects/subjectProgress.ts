@@ -1,8 +1,9 @@
-// A subject's study sets as its page shows them (the prototype's BuildingHud), with your progress in each taken from
-// your report card (no request of its own), worked out with the shared rules so the page agrees with the report card,
-// the campus and the classroom. A set is counted with its live counts, as the campus counts it.
+// A subject's study sets as its page shows them, with your progress in each taken from your report card (no request of
+// its own), worked out with the shared rules so the page agrees with the report card, the campus and the classroom. A
+// set is counted with its live counts, as the campus counts it.
 import { fadingCount, studySetStats, studySetStatus, subjectStats } from "@retainlearn/core";
 import type { ReportCard, StudySet, StudySetStats, StudySetStatus, Subject, SubjectSet, SubjectStats, When } from "@retainlearn/core";
+import { ROOMS_PER_FLOOR } from "#features/campus/scene/layout.ts";
 
 export type Room = { set: SubjectSet; stats: StudySetStats; status: StudySetStatus; fading: number };
 export type SubjectProgress = { rooms: Room[]; stats: SubjectStats };
@@ -27,9 +28,9 @@ const missedIn = (r: Room) => r.stats.missedFlashcards + r.stats.missedQuestions
 const mostOf = (rooms: readonly Room[], count: (r: Room) => number): Room | undefined =>
   rooms.reduce<Room | undefined>((best, r) => (!best || count(r) > count(best) ? r : best), undefined);
 
-// Which set is next in this subject (the prototype's pickNext, before paths): the one with the most missed, then the
-// most fading, then the one you're furthest into that still has flashcards to see, then the first not started. null
-// when there's nothing to go back to and nothing new. Its Up next says what the class is (classroom/UpNext.tsx).
+// Which set is next in this subject (paths aside): the one with the most missed, then the most fading, then the one
+// you're furthest into that still has flashcards to see, then the first not started. null when there's nothing to go
+// back to and nothing new. Its Up next says what the class is (classroom/UpNext.tsx).
 export function upNextHere(rooms: readonly Room[]): Room | null {
   return (
     mostOf(rooms.filter((r) => r.status.key === "missed"), missedIn) ??
@@ -41,7 +42,7 @@ export function upNextHere(rooms: readonly Room[]): Room | null {
 }
 
 // The other sets that need you, after "Up next here": points or questions missed, player cards fading, or started and
-// not finished, the most pressing first (the prototype's "Also needs attention"), up to three.
+// not finished, the most pressing first, up to three.
 export function alsoNeedsAttention(rooms: readonly Room[], next: Room | null, max = 3): Room[] {
   return ordered(rooms.filter((r) => r !== next && (r.status.key === "missed" || r.status.key === "fading" || r.status.key === "inProgress")), "attention").slice(0, max);
 }
@@ -57,6 +58,7 @@ export const ordered = (rooms: readonly Room[], order: Order): Room[] =>
 // a floor (D-19: the two match). page: the page asked for (clamped); with none, the one a set is on (roomId), else the
 // first. newRoom: the "+ New study set" room after the last set, when there's space on the last page and no search.
 export const SETS_PER_PAGE = 9;
+export const FLOORS_PER_PAGE = SETS_PER_PAGE / ROOMS_PER_FLOOR; // the lift: page 2 is floors 4 to 6
 export type RoomsPage = { items: Room[]; page: number; pages: number; newRoom: boolean };
 export function roomsPage(found: readonly Room[], { page, roomId = null, search = "" }: { page: number | null; roomId?: string | null; search?: string }): RoomsPage {
   const pages = Math.max(1, Math.ceil(found.length / SETS_PER_PAGE));

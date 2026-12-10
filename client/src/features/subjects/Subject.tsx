@@ -1,9 +1,9 @@
-// A subject's page (/subjects/:name, the prototype's BuildingHud as a list): its study sets, how you stand in it,
-// what's up next there, and a new study set. A signed-in player can put the subject on their campus (beside the
-// title, or under it on a phone, where beside it would squeeze the counts onto two lines), or take it off while they
-// haven't started it, which takes them home. Your progress comes from your report card and your campus, which the app
-// keeps already, so the page asks for the subject's sets, and for one set's content and your progress in it: Up next
-// here's, to show its next class as its classroom does. The search, the order and the page are in the address.
+// A subject's page (/subjects/:name): its study sets, how you stand in it, what's up next there, and a new study set. A
+// signed-in player can put the subject on their campus (beside the title, or under it on a phone, where beside it would
+// squeeze the counts onto two lines), or take it off while they haven't started it, which takes them home. Your
+// progress comes from your report card and your campus, which the app keeps already, so the page asks for the subject's
+// sets, and for one set's content and your progress in it: Up next here's, to show its next class as its classroom
+// does. The search, the order and the page are in the address.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { CampusSubject, ReportCard, Subject as SubjectData } from "@retainlearn/core";
@@ -22,8 +22,8 @@ import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
 import { Loading } from "#components/ui/Skeleton.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
-import { ROOMS_PER_FLOOR, classFloors } from "#features/campus/scene/layout.ts";
+import { useCampus, useToday } from "#features/campus/campusApi.ts";
+import { classFloors } from "#features/campus/scene/layout.ts";
 import { SET_STATUS_TONE, subjectPath } from "#features/campus/subjects.ts";
 import { plays3d, useBroken, useWorld } from "#features/campus/view.ts";
 import { setPath } from "#features/classes/modes.ts";
@@ -32,11 +32,10 @@ import type { UpNextView } from "#features/classroom/UpNext.tsx";
 import { useNextClass, useUpNext } from "#features/classroom/useNextClass.ts";
 import { trainingHref } from "#features/stadium/addresses.ts";
 import { cx } from "#utils/cx.ts";
-import { pct, plural } from "#utils/format.ts";
+import { browserTimeZone, daysAgoInWords, pct, plural } from "#utils/format.ts";
 import { useReportCard } from "#features/report-card/reportCardApi.ts";
-import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 import { NewStudySet } from "./NewStudySet.tsx";
-import { SETS_PER_PAGE, alsoNeedsAttention, matchesSearch, ordered, roomsPage, subjectProgress, upNextHere } from "./subjectProgress.ts";
+import { FLOORS_PER_PAGE, SETS_PER_PAGE, alsoNeedsAttention, matchesSearch, ordered, roomsPage, subjectProgress, upNextHere } from "./subjectProgress.ts";
 import type { Order, Room } from "./subjectProgress.ts";
 import { problemOf } from "#api/problem.ts";
 import { useAddSubjectMutation, useGetSubjectQuery, useRemoveSubjectMutation } from "./subjectsApi.ts";
@@ -49,7 +48,6 @@ import { StepBadge } from "#features/paths/StepBadge.tsx";
 import { useGetPathQuery } from "#features/paths/pathsApi.ts";
 import { FollowedHere, PathsHereLinks } from "#features/paths/PathsHere.tsx";
 
-const FLOORS_PER_PAGE = SETS_PER_PAGE / ROOMS_PER_FLOOR; // the lift: page 2 is floors 4 to 6
 const ORDERS = [
   { value: "building", label: "Building order" },
   { value: "attention", label: "Needs attention" },
@@ -116,9 +114,9 @@ type Notice = { tone: "done" | "failed"; text: string };
 // onCampus: the subject on your campus, false when it isn't there, null when signed out (or the campus didn't load).
 // overWorld: in 3D, the page is a panel over the world (D-20). For a subject on your campus, its building's lobby, the
 // building opened up behind it: no cards, as the floors are the list; the lift instead of pages. For one off your
-// campus (no building), the list: the 2D page's content in a wider panel over the campus, as the prototype's was.
-// path: the path you follow, when it's this subject's (the prototype's lobby): rooms in its order, Up next its current
-// step, its card, and each room's step badge.
+// campus (no building), the list: the 2D page's content in a wider panel over the campus.
+// path: the path you follow, when it's this subject's: rooms in its order, Up next its current step, its card, and each
+// room's step badge.
 type ViewProps = { subject: SubjectData; card: ReportCard | null; onCampus: CampusSubject | false | null; signedIn: boolean; overWorld: boolean; in3d: boolean; path: PathView | null };
 function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path }: ViewProps) {
   const lobby = overWorld && !!onCampus;
@@ -133,9 +131,9 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   const step = followed?.current ?? null;
   const stepRoom = step ? rooms.find((r) => r.set._id === step.set._id) : undefined;
   // Up next here: your path's current step when it's here, else this subject's most pressing set. What it starts, as
-  // the classroom's Up next button (the prototype's lobby): a picked step's own class, Training for a set whose player
-  // cards are fading, else the class its classroom would start, worked out from its content and your progress, fetched
-  // as the page opens (useUpNext: its skeleton until then).
+  // the classroom's Up next button: a picked step's own class, Training for a set whose player cards are fading, else
+  // the class its classroom would start, worked out from its content and your progress, fetched as the page opens
+  // (useUpNext: its skeleton until then).
   const nextRoom = signedIn ? (stepRoom ?? upNextHere(rooms)) : null;
   const stepClass = path && step && stepRoom && step.step.flashcardIds != null ? pickedClass(path._id, step) : null;
   const own: UpNextView | null = !nextRoom ? null : stepClass ? { to: stepClass.href, icon: stepClass.icon, label: stepClass.label, note: stepClass.note } : nextRoom.status.key === "fading" ? trainingFor(subject.name, nextRoom) : null;
@@ -416,8 +414,8 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
 // What a set's status looks like as an icon: missed, fading, or a class to do.
 const statusIcon = (room: Room): IconName => (room.status.key === "missed" ? "focus" : room.status.key === "fading" ? "clock" : room.status.key === "mastered" ? "check" : "review");
 
-// Training for a set whose player cards are fading (the prototype's trainingFor): in the stadium, those cards back to
-// full strength. What a fading set offers here, in place of its next class.
+// Training for a set whose player cards are fading: in the stadium, those cards back to full strength. What a fading
+// set offers here, in place of its next class.
 const trainingFor = (subject: string, room: Room): UpNextView => ({
   to: trainingHref({ subject, topic: room.set.topic, set: room.set._id }),
   icon: "clock",
@@ -425,8 +423,8 @@ const trainingFor = (subject: string, room: Room): UpNextView => ({
   note: `${plural(room.fading, "fading card")}: train ${room.fading === 1 ? "it" : "them"} back to full strength`,
 });
 
-// A set in "Also needs attention", as a row that does what it says (the prototype's): Training for fading cards, else
-// its next class in one tap (fetched ahead on hover or focus).
+// A set in "Also needs attention", as a row that does what it says: Training for fading cards, else its next class in
+// one tap (fetched ahead on hover or focus).
 const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default";
 function AttentionRow({ room, subject, classes }: { room: Room; subject: string; classes: ReturnType<typeof useNextClass> }) {
   const { set, status } = room;

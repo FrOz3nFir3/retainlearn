@@ -1,7 +1,7 @@
 // Paths (P2-07) in the database: the paths, their suggestions, history and reports, everything the endpoints read and
 // write, in one place. The rules are core's (paths.ts); who may do what is the endpoints' (routes/paths).
 import { Types } from "mongoose";
-import { PATHS_PER_PAGE, PATH_HISTORY_PER_PAGE, PATH_SUGGESTION_DAYS } from "@retainlearn/core";
+import { DAY_MS, PATHS_PER_PAGE, PATH_HISTORY_PER_PAGE, PATH_SUGGESTION_DAYS } from "@retainlearn/core";
 import type { PathHistoryKind, PathListing, PathPerson, PathVersion, PathVisibility } from "@retainlearn/core";
 import Path from "#models/paths/paths.mongo.ts";
 import type { PathDoc } from "#models/paths/paths.mongo.ts";
@@ -14,10 +14,7 @@ import Users from "#models/users/users.mongo.js";
 import { isListed, listedFilter } from "#models/studySets/studySets.model.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { TRUST } from "#config/trust.config.js";
-
-const oid = (id: string | Types.ObjectId) => new Types.ObjectId(String(id));
-const DAY_MS = 24 * 60 * 60 * 1000;
-const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
+import { isDuplicateKey, oid } from "#models/db.ts";
 
 // ---------- A path's content, as core has it ----------
 
@@ -219,7 +216,7 @@ export async function putSuggestion(input: { pathId: string; by: string; version
   const at = new Date();
   const set = { at, expiresAt: new Date(at.getTime() + PATH_SUGGESTION_DAYS * DAY_MS), version: input.version, before: input.before, after: input.after, summary: input.summary, note: "" };
   const write = () =>
-    PathSuggestion.findOneAndUpdate({ pathId: oid(input.pathId), by: oid(input.by), status: "open" }, { $set: set }, { upsert: true, new: true }).lean<PathSuggestionDoc>();
+    PathSuggestion.findOneAndUpdate({ pathId: oid(input.pathId), by: oid(input.by), status: "open" }, { $set: set }, { upsert: true, returnDocument: "after" }).lean<PathSuggestionDoc>();
   // Two sent at the same moment: the second finds the first's.
   const saved = await write().catch((error: unknown) => {
     if (isDuplicateKey(error)) return write();

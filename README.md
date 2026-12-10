@@ -4,27 +4,28 @@
 [![Dependabot Updates](https://github.com/FrOz3nFir3/retainlearn/actions/workflows/dependabot/dependabot-updates/badge.svg)](https://github.com/FrOz3nFir3/retainlearn/actions/workflows/dependabot/dependabot-updates)
 [![Deploy to Dokploy](https://github.com/FrOz3nFir3/retainlearn/actions/workflows/deploy.yml/badge.svg)](https://github.com/FrOz3nFir3/retainlearn/actions/workflows/deploy.yml)
 
-RetainLearn is a full-stack spaced repetition and flashcard application designed to help users learn and retain information effectively. It features a modern, responsive frontend and a robust, secure backend with performance optimizations.
+RetainLearn helps you remember what you study, five minutes a day: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source, with no ads.
 
 
 ## 🚀 Features
 
-*   **Smart Learning:** Create decks and flashcards organized by categories.
-*   **Rich Content:** Support for rich text editing in flashcards using Tiptap.
-*   **Progress Tracking:** Visualize learning progress and streaks.
-*   **User Profiles:** Public and private profiles to showcase learning achievements.
-*   **Secure Authentication:** Native email/password login and Google OAuth integration.
-*   **Performance:** Implements Redis caching and rate limiting for optimal speed and security.
+*   **Classes:** a flashcard reviewed point by point, or a quiz, a few minutes each. Every answer is saved as you go, so leaving halfway loses nothing, and anyone can try one before making an account.
+*   **A daily timetable:** what to study today, picked from what's fading and what comes next.
+*   **Player cards:** each quiz question you get right becomes a card that levels up as you keep remembering it, and fades when you don't.
+*   **The campus:** your subjects as buildings, in 2D or 3D, and a stadium: matches against bots, the daily penalties and training, played with your cards.
+*   **Skill paths:** study sets in order that add up to a skill.
+*   **Study sets anyone can improve:** subjects and study sets made by their learners, a rich-text editor, suggestions, reviewers, and a history with undo.
+*   **Accounts:** email and password or Google, a streak and a report card, and a public profile.
 
 ## 🛠 Tech Stack
 
 ### Frontend (`/client`)
-*   **Framework:** React 19 (via Vite)
-*   **Language:** JavaScript, and TypeScript for the new screens. Vite builds it and `tsc` type-checks it. New code imports the client's own files with `#` (`#components/ui/Button.tsx`), and the shared rules by name
+*   **Framework:** React 19, built with Vite
+*   **Language:** TypeScript, all of it; `tsc` type-checks it. The client's own files are imported with `#` (`#components/ui/Button.tsx`), and the shared rules by name (`@retainlearn/core`).
 *   **Styling:** Tailwind CSS 4
-*   **State Management:** Redux Toolkit
-*   **Routing:** React Router DOM 7
-*   **Key Libraries:** `@dnd-kit` (Drag & Drop), `@tiptap` (Rich Text), `react-hot-toast`
+*   **Data:** Redux Toolkit and RTK Query
+*   **Routing:** React Router 7
+*   **Key Libraries:** `@tiptap` (rich text), `three` with `@react-three/fiber` (the 3D campus and stadium), `dompurify` (user HTML, where the browser has no Sanitizer API)
 
 ### Backend (`/server`)
 *   **Runtime:** Node.js 26, in a Docker image (the root `Dockerfile`)
@@ -147,7 +148,6 @@ Before deploying, `npm run check:data` with `MONGO_URI` pointed at production li
 *   `npm run dev`: Starts both client and server in watch mode.
 *   `npm run client`: Builds the frontend for production.
 *   `npm run server`: Starts the backend server.
-*   `npm run deploy`: Builds client and starts server.
 *   `npm run reports --prefix server`: Lists the study sets people have reported, most reported first. It only reads (the database in `MONGO_URI`), and says how to list a set again after checking it.
 *   `npm run check:data --prefix server`: Checks, read-only, that a database's data fits what this version of the server reads (sign-in, the subjects, each set's page), and lists what its migrations will do there, before deploying it. Point `MONGO_URI` at production to check it there. It prints counts only.
 

@@ -4,9 +4,9 @@
 // - useUpNext: the class itself, shown as the classroom's Up next button shows it (UpNext.tsx), where a page puts one
 //   set's next class first (the subject page's "Up next here", your path's Up next). The set and your progress are
 //   fetched as the page opens, side by side, and stay in the cache for the class.
-// - useNextClass: one tap on a set in a list (the subject page's "Also needs attention" and its sets' cards: the
-//   prototype's "the classes one tap away"), with nothing fetched for a set until it's wanted: ahead of the tap with
-//   prefetch (on hover or focus), else on the tap, while the button says so.
+// - useNextClass: one tap on a set in a list (the subject page's "Also needs attention" and its sets' cards), with
+//   nothing fetched for a set until it's wanted: ahead of the tap with prefetch (on hover or focus), else on the tap,
+//   while the button says so.
 // A set whose content or progress fails to load offers its classroom instead. No stadium is offered here: a set with
 // fading player cards goes to Training from the subject page itself (Subject.tsx), and the classroom offers matches.
 import { useMemo, useState } from "react";

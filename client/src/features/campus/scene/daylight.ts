@@ -1,4 +1,4 @@
-// The campus sky through the day, by the time where you are (the prototype's scene/daylight.js): keyframes by hour,
+// The campus sky through the day, by the time where you are: keyframes by hour,
 // blended so the light changes gradually.
 // bg: the sky, which is also the fog the far ground fades into. hemi: sky light, ground light, strength. sun: colour,
 // strength, height and direction in degrees (it rises on the right of the default view and sets on the left; after

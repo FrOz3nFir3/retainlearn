@@ -34,7 +34,6 @@ const activitySchema = new Schema(
     faded: { type: Number, default: 0 }, // player cards that started fading while you were away (the coach's welcome back)
     xp: { type: Number, default: 0 },
     answers: { type: Number, default: 0 },
-    minutes: { type: Number, default: 0 },
   },
   { timestamps: true, versionKey: false }
 );

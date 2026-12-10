@@ -1,6 +1,7 @@
 import Users from "../users/users.mongo.js";
 import StudySet from "../studySets/studySets.mongo.ts";
 import crypto from "crypto";
+import { isValidObjectId } from "mongoose";
 import { escapeRegex, normalizeEmail } from "../../utils/textNormalization.js";
 
 export async function findUserByEmail(email, projection = {}) {
@@ -45,10 +46,9 @@ export async function findUserByGoogleId(googleId, projection = {}) {
   return Users.findOne({ googleId: { $eq: googleId } }, projection).lean();
 }
 
+// Nobody for an id that can't be one (the old app sent "null" and "undefined"), rather than a cast error.
 export async function getUserById(userId, projection = {}) {
-  if (userId === "null" || userId === "undefined") {
-    return null;
-  }
+  if (!isValidObjectId(userId)) return null;
   return Users.findOne({ _id: { $eq: userId } }, projection).lean();
 }
 
@@ -76,12 +76,10 @@ export async function generateUniqueUsername(email) {
   return username;
 }
 
-// The updated user, with only the fields in `projection` (never the password hash, unless asked for).
-export async function updateUser(userId, userDetails, projection = { password: 0, studying: 0 }) {
-  return Users.findOneAndUpdate({ _id: { $eq: userId } }, userDetails, {
-    new: true,
-    projection,
-  }).lean();
+// The updated user, with only the fields in `projection`. Given through select(): Mongoose (8 and 9) drops an `_id: 0`
+// from findOneAndUpdate's projection option, which would put the account's id in a profile change's answer.
+export async function updateUser(userId, userDetails, projection) {
+  return Users.findOneAndUpdate({ _id: { $eq: userId } }, userDetails, { returnDocument: "after" }).select(projection).lean();
 }
 
 /**

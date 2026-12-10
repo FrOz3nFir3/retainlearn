@@ -22,8 +22,8 @@ export const SETS_HEADING = "flex items-baseline gap-2 font-display text-xl font
 export const SETS_GRID = "grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3";
 // "Add to my campus" on a phone: the whole width, under the title (beside it on wider screens).
 export const ADD_ON_PHONE = "w-full sm:hidden";
-// In 3D, the note on a subject off your campus: it has no building, so its page is the list (the prototype's note). The
-// page and its skeleton both show it.
+// In 3D, the note on a subject off your campus: it has no building, so its page is the list.
+// The page and its skeleton both show it.
 export function OffCampusNote() {
   return <p className="text-xs text-pretty text-ink/50">This subject isn't on your campus yet, so it shows as a list. Add it to see its building.</p>;
 }

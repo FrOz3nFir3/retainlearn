@@ -48,7 +48,7 @@ test("a study set's numbers come from your progress in it", () => {
   assert.equal(st.daysAgo, 0);
 });
 
-test("mastery for a set with flashcards and questions is the prototype's: 70% reviewing, 30% quizzing", () => {
+test("mastery for a set with flashcards and questions is 70% reviewing, 30% quizzing", () => {
   // 80% of the flashcards reviewed, a quarter of those missed; 5 of 7 answers right, on half the questions.
   near(studySetStats(js, jsProgress, when).mastery, 0.7 * 0.8 * (1 - 0.6 * 0.25) + 0.3 * (5 / 7) * 0.5);
 });
@@ -75,7 +75,7 @@ test("a set you haven't started", () => {
   assert.deepEqual(studySetStatus(st), { key: "new", label: "Not started" });
 });
 
-test("a set with only flashcards, or only questions, can be mastered (the prototype capped them at 70% and 30%)", () => {
+test("a set with only flashcards, or only questions, can be mastered (not capped at 70% and 30%)", () => {
   const notes = makeSet("notes", "Physics", 4, 0);
   const notesStats = studySetStats(notes, { flashcards: reviewedFirst(notes, 4), lastAt: noon("2026-11-21") }, when);
   assert.equal(notesStats.mastery, 1);
@@ -105,7 +105,7 @@ test("progress read without lean(), as Maps, counts the same", () => {
   near(st.mastery, studySetStats(js, jsProgress, when).mastery);
 });
 
-test("a subject weighs its sets by size, flashcards plus questions (the prototype counted flashcards only)", () => {
+test("a subject weighs its sets by size, flashcards plus questions (not flashcards only)", () => {
   const a = makeSet("a", "Physics", 10, 10);
   const b = makeSet("b", "Physics", 0, 4);
   const c = makeSet("c", "Physics", 6, 0);

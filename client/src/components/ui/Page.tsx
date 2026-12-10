@@ -1,8 +1,8 @@
 // A 2D page: its heading (Back, the title and its actions), then the content. The heading scrolls with the page: the
 // app's top bar is the one bar that stays (guide: content-first-noise-reduction, no stacked sticky bars), and a long
 // title wraps rather than being cut short (guide: form-factor-adaptation). back: where Back goes (otherwise the
-// previous page), or false for a page the main navigation leads to. onBack replaces it, to ask before throwing changes
-// away.
+// previous page, or the home page when this is the first page opened here: Back never leaves the site), or false for a
+// page the main navigation leads to. onBack replaces it, to ask before throwing changes away.
 // The page's title is the browser tab's too (headTitle, when it should say more), with its description for search
 // engines and link previews; noindex keeps a page out of search results (an unlisted set's, P0-14).
 // panel: the page as a panel over the 3D world (D-20) rather than a page of its own: the same heading and content, the
@@ -12,7 +12,7 @@
 // bar, on a phone). Each fits the screen's dynamic height (dvh) and keeps clear of the tab bar and the phone's safe
 // area (guides: responsive-design, form-factor-adaptation). The panel scrolls itself; the world doesn't.
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { cx } from "#utils/cx.ts";
 import { Icon } from "./Icon.tsx";
@@ -25,6 +25,11 @@ const BODY = "mx-auto px-4 pt-5 pb-16 sm:px-6";
 const HEADER = "mb-5 flex items-center gap-3";
 const EYEBROW = "text-xs text-ink/50";
 const TITLE = "font-display text-2xl font-semibold text-balance sm:text-3xl";
+
+// A bar of actions at the foot of a page (an editor's Save), staying at the bottom of the screen as the page scrolls:
+// above the phone's tab bar, clear of its safe area, and across the page's padding to its edges.
+export const pageFooterClass =
+  "sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-ink/[0.06] bg-mist/95 px-4 py-3 backdrop-blur max-md:bottom-[calc(3.75rem+max(0.25rem,env(safe-area-inset-bottom,0px)))] sm:-mx-6 sm:px-6 md:pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]";
 export type PanelPlace = "lobby" | "list" | "side";
 const PANEL: Record<PanelPlace, string> = {
   lobby: "fixed inset-x-3 top-[4.25rem] max-h-[45dvh] sm:top-20 md:right-auto md:left-5 md:w-[340px] md:max-h-[calc(100dvh-6rem)]",
@@ -53,7 +58,8 @@ type Props = {
 
 export function Page({ title, eyebrow, back, onBack, actions, children, width = "max-w-5xl", headTitle, description, noindex = false, panel }: Props) {
   const navigate = useNavigate();
-  const goBack = () => (onBack ? onBack() : back ? navigate(back) : navigate(-1));
+  const firstPage = useLocation().key === "default"; // the router's first entry: no page of the app before it
+  const goBack = () => (onBack ? onBack() : back ? navigate(back) : firstPage ? navigate("/") : navigate(-1));
   const tabTitle = `${headTitle ?? title} - RetainLearn`;
   return (
     <div className={frameOf(panel)}>

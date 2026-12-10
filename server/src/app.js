@@ -74,7 +74,9 @@ app.use(compression({ threshold: 1024 }));
 // Essential middleware
 // Request bodies up to 1 MB (P0-12). The biggest study set's flashcards and questions together come to about 200 KB.
 app.use(express.json({ limit: "1mb" }));
-app.use(express.static(path.join(__dirname, "..", "public")));
+// Locally the API also serves a build of the site (server/public, where the client's build goes) for the build checks.
+// In production the site is Cloudflare Pages', so the API answers only its own routes.
+if (!runningInProduction) app.use(express.static(path.join(__dirname, "..", "public")));
 
 // Cookie parser for API routes
 app.use("/api", cookieParser(cookieSecret));
@@ -124,14 +126,11 @@ app.use((req, res, next) => {
 });
 app.use("/api", apiRouter);
 
-// This middleware only runs if no other /api route was matched
-app.use((req, res, next) => {
-  if (!runningInProduction) {
-    // this will only run in development mode
-    res.sendFile(path.join(__dirname, "..", "public", "index.html"));
-  } else {
-    res.status(404).json({ error: "API endpoint not found" });
-  }
+// Nothing else matched: locally, the site's page for any address (the build's own routing takes it from there); in
+// production, not found.
+app.use((req, res) => {
+  if (!runningInProduction) res.sendFile(path.join(__dirname, "..", "public", "index.html"));
+  else res.status(404).json({ error: "API endpoint not found" });
 });
 
 // The last stop for an error, so every answer is JSON like the rest of the API (Express's own is an HTML page, with

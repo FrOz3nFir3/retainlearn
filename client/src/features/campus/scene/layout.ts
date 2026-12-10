@@ -1,15 +1,14 @@
-// Your subjects as buildings on plots in rings around the quad (the prototype's data/campus.js, the kit look only).
+// Your subjects as buildings on plots in rings around the quad.
 // A subject keeps its plot (the campus's `plot`, kept on your player): taking one off leaves a free plot, and the next
 // subject you add fills it. The campus grows a ring at a time as you add subjects, and the lot and the road round it
 // grow with it. Plain TypeScript, tested in layout.test.ts.
 import type { CampusSubject } from "@retainlearn/core";
-import { pennantOf } from "../subjects.ts";
+import { pennantOf } from "#features/campus/subjects.ts";
+import { BASE_HALF, polar } from "./places.ts";
+import type { XZ } from "./places.ts";
 
-type XZ = readonly [number, number];
-const polar = (deg: number, r: number): XZ => [Math.round(Math.cos((deg * Math.PI) / 180) * r * 10) / 10, Math.round(Math.sin((deg * Math.PI) / 180) * r * 10) / 10];
 const spread = (w: number, r: number) => (Math.atan(w / r) * 180) / Math.PI; // the degrees a half-width covers at radius r
 
-const BASE_HALF = 42; // half the lot's width while it has only the first two rings
 // The first two rings are placed by hand (bigger plots inside). Rings further out are 13 m apart, so they can't overlap
 // the ring inside (buildings are at most 9 m deep); each spaces only its own plots, so neighbours don't touch. A new
 // ring fills from the front of the default view outwards, half a step off the ring inside, so new buildings show up

@@ -1,5 +1,5 @@
 import express from "express";
-import { generateSitemap } from "../controllers/sitemap.controller.js";
+import { generateSitemap } from "#controllers/sitemap.controller.ts";
 
 const sitemapRouter = express.Router();
 

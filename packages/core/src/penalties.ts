@@ -1,14 +1,12 @@
 // The daily penalties (PLAN 5.7): five questions from a topic, the same for everyone that day, taken as a penalty
-// shootout. A right answer in time is a goal, and a quicker one scores more; one try a day, in your own day. Ported
-// from the prototype's screens/arena/Daily.jsx, its day now the player's (the prototype counted days in UTC while
-// showing the local date).
+// shootout. A right answer in time is a goal, and a quicker one scores more; one try a day, in your own day. Counted in
+// UTC, the day wouldn't match the local date the screen shows.
 import { seeded } from "./bots.ts";
 import type { AnswerPick } from "./match.ts";
 import type { Day } from "./types.ts";
 
 // count: penalties a day. A goal is worth `goal`, plus up to `speed` the quicker it came. xp: for taking all five.
 export const PENALTIES = { count: 5, goal: 60, speed: 40, xp: 20 } as const;
-export const PENALTIES_MAX = PENALTIES.count * (PENALTIES.goal + PENALTIES.speed);
 
 // Today's five from a topic's questions, the same for everyone: drawn by the day and the topic from the questions in
 // one fixed order (by id), each with the order its answers are shown in (the right one, and the wrong ones by their

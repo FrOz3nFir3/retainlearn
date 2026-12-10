@@ -8,6 +8,11 @@
 import { DIFFICULTIES, plainText } from "./answerTime.ts";
 import { ObjectIdHex, SubjectName, tidySpaces, z } from "./schemas.ts";
 
+// What an answer is compared by wherever answers must differ (the editor's dialog, a paste, the save): its text, the
+// tags dropped, in any case. One rule, so the editor never allows what the save then refuses. toLowerCase, not
+// toLocaleLowerCase: in a Turkish browser "I" would lower to "ı" and stop matching "i".
+export const answerText = (html: string): string => plainText(html).toLowerCase();
+
 export const STUDY_SET_TOPIC_MAX = 60;
 export const STUDY_SET_SUBTOPIC_MAX = 120;
 // The limits of one save or suggestion (and the server's 1 MB body limit): how many changes, how many wrong answers a
@@ -29,9 +34,9 @@ export const EDITING = {
 
 const Html = z.string().max(EDITING.html, `Keep each part to ${EDITING.html.toLocaleString("en")} characters.`);
 
-// How a flashcard's answer is reviewed, when a person changes what the app worked out (PLAN 0.1, 3.4; the prototype's
-// shape): as recall points ("auto", each point as it was worked out unless named here) or as one card ("whole"). Per
-// point, by its key: a prompt of its own, hidden, split into its bullets, or a part that wasn't asked made a point.
+// How a flashcard's answer is reviewed, when a person changes what the app worked out (PLAN 0.1, 3.4): as recall points
+// ("auto", each point as it was worked out unless named here) or as one card ("whole"). Per point, by its key: a prompt
+// of its own, hidden, split into its bullets, or a part that wasn't asked made a point.
 export const RecallPoint = z.object({
   label: z.string().trim().min(1).max(EDITING.recallLabel).optional(),
   hidden: z.literal(true).optional(),
@@ -249,8 +254,8 @@ function problemsOf(set: EditableSet, touched: { flashcards: Set<string>; questi
     const name = `Question ${i + 1}`;
     if (blank(q.question)) problems.add(`${name} needs a question.`);
     if (blank(q.answer)) problems.add(`${name} needs its right answer.`);
-    const answer = plainText(q.answer).toLowerCase();
-    const wrong = q.wrongAnswers.map((w) => plainText(w).toLowerCase());
+    const answer = answerText(q.answer);
+    const wrong = q.wrongAnswers.map(answerText);
     if (wrong.some((w) => !w)) problems.add(`${name} has an empty wrong answer.`);
     if (new Set(wrong).size !== wrong.length) problems.add(`${name}'s wrong answers must all be different.`);
     if (answer && wrong.includes(answer)) problems.add(`${name} offers its right answer as a wrong one too.`);

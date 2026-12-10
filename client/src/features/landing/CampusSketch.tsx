@@ -1,4 +1,4 @@
-// A small drawing of the campus (the prototype's CampusSketch): plain SVG, light on any device, for the sign-in page.
+// A small drawing of the campus: plain SVG, light on any device, for the sign-in page.
 // Buildings with lit windows around the clock tower, one of them going cold.
 const S = 14;
 type Point = [number, number, number?];

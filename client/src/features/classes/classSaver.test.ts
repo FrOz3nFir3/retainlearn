@@ -1,5 +1,5 @@
-// Saving a class's answers: in numbered batches, in order, the last one never empty, retried after a network error,
-// sent at once when the page is hidden, and where the class stands between answers. Each test is a rule written as an
+// Saving a class's answers: in numbered batches, in order, the last one never empty and sent at once, retried after a
+// network error, sent at once when the page is hidden (those in line too), and where the class stands between answers. Each test is a rule written as an
 // example.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,16 +28,38 @@ test("answers go in numbered batches of five, and the last one given is still wa
   for (let i = 1; i <= 11; i++) saver.record(answer(i));
   const last = await saver.finish();
   assert.ok(last?.saved);
+  await saver.leave();
   assert.deepEqual(
-    sent.map(({ body }) => [body.seq, body.answers.length, body.finished]),
+    sent.map(({ body, keepalive }) => [body.seq, body.answers.length, body.finished, keepalive]).toSorted(),
     [
-      [1, 5, false],
-      [2, 5, false],
-      [3, 1, true],
+      [1, 5, false, false],
+      [2, 5, false, false],
+      [3, 1, true, true], // with keepalive: the page closing just after doesn't stop it
     ],
   );
   assert.ok(sent.every(({ body }) => body.classKey === sitting.classKey && body.mode === "quiz"));
-  assert.deepEqual(sent.map(({ keepalive }) => keepalive), [false, false, true], "the last with keepalive: the page closing just after doesn't stop it");
+});
+
+test("the finished batch goes at once, not behind a batch still on its way", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const sent: number[] = [];
+  const saver = new ClassSaver(
+    async (body) => {
+      if (body.seq === 1) await held; // the network is slow, or the batch is waiting to be tried again
+      sent.push(body.seq);
+      return saved();
+    },
+    sitting,
+    { wait: async () => {} },
+  );
+  for (let i = 1; i <= 7; i++) saver.record(answer(i));
+  const last = await saver.finish();
+  assert.ok(last?.saved, "answered while batch 1 is still on its way");
+  assert.deepEqual(sent, [2]);
+  release();
+  await saver.leave();
+  assert.deepEqual(sent.toSorted(), [1, 2]);
 });
 
 test("a class ending with no answers saves nothing", async () => {
@@ -156,4 +178,34 @@ test("leaving waits for a batch sent when the page was hidden, as well as those 
   release();
   await leaving;
   assert.deepEqual(sent.toSorted(), [1, 2]);
+});
+
+test("when the page is hidden, a batch still on its way in line goes again with keepalive, as the page going would stop it", async () => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const sent: [number, boolean][] = [];
+  let calls = 0;
+  const saver = new ClassSaver(
+    async (body, keepalive) => {
+      if (calls++ === 0) await held; // batch 1, in line without keepalive, waits on the network
+      sent.push([body.seq, keepalive]);
+      return saved();
+    },
+    sitting,
+    { wait: async () => {} },
+  );
+  for (let i = 1; i <= 6; i++) saver.record(answer(i));
+  await new Promise((resolve) => setTimeout(resolve, 0)); // batch 1 is on its way
+  saver.flushNow();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(sent.toSorted(), [
+    [1, true],
+    [2, true],
+  ]);
+  release();
+  await saver.leave();
+  assert.deepEqual(sent.filter(([seq]) => seq === 1).toSorted(), [
+    [1, false],
+    [1, true],
+  ], "sent twice: the server saves it once");
 });

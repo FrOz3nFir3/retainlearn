@@ -2,6 +2,7 @@
 // studying, and for editing (editableOf, storedOf). They have the API's names since migration 0010.
 import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
+import { isDuplicateKey } from "#models/db.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { SUBJECTS_PER_PAGE } from "@retainlearn/core";
 import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSet } from "@retainlearn/core";
@@ -24,7 +25,7 @@ export const nameTaken = async (name: SetName, except?: Types.ObjectId): Promise
   (await StudySet.exists({ category: name.category, topic: name.topic, subtopic: name.subtopic, ...(except ? { _id: { $ne: except } } : {}) })) !== null;
 // Whether a write was refused by the name's index: two sets made or renamed to one name at once. It's a set's only
 // unique index besides _id.
-export const isNameTakenError = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
+export const isNameTakenError = isDuplicateKey;
 
 // A new set: empty, its author its first reviewer (the schema's default), its content version from now. `listing`: a
 // new account's set starts unlisted until the account is trusted (P0-14).
@@ -35,9 +36,11 @@ export async function insertStudySet(name: SetName, author: Types.ObjectId, at: 
 
 // ---------- Reading a set ----------
 
-// A study set as the database holds it. Written by hand: its model is today's JavaScript, which is replaced rather
-// than converted (PLAN 14.15), so there's no schema type to infer this from. contentAt, recall, difficulty and
-// explanation are missing from sets saved before the editing API (lean reads fill in no defaults).
+// A study set as the database holds it. Written by hand, not inferred from its schema (studySets.mongo.ts): the
+// schema's type would promise every field with a default, but lean reads fill in no defaults, and description, recall,
+// difficulty and explanation are missing from sets saved before those fields existed. Migration 0008 gave every set
+// then a contentAt, and a new one gets it when made, but the old editor still made sets after 0008 ran: updatedAt
+// stands in where it's missing (versionOf), until production's data shows none is.
 type StoredFlashcard = { _id: Types.ObjectId; question?: string; answer?: string; recall?: RecallOverrides | null };
 type StoredQuestion = {
   _id: Types.ObjectId;

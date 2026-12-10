@@ -1,4 +1,4 @@
-// The stadium (the prototype's scene/Venue.jsx): one venue, drawn small on the campus (campus/scene/Stadium.tsx) and
+// The stadium: one venue, drawn small on the campus (campus/scene/Stadium.tsx) and
 // full size around a match, the daily penalties and training (this folder's scenes), so the place you walk into is the
 // place you play in. An oval bowl of tiered stands all the way round, a running track with its lanes, a striped pitch
 // with its lines, two goals with nets, floodlights on the rim, and LED boards along both touchlines. The pitch runs
@@ -9,7 +9,8 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { FAN_VARIANTS, useFans } from "#features/campus/scene/kit.tsx";
-import { COLORS, prefersReducedMotion, roundedRectShape } from "#features/campus/scene/util.ts";
+import { COLORS, roundedRectShape } from "#features/campus/scene/util.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 
 export const PITCH = { w: 8.4, d: 13.6 };
 export const GOAL = { w: 4.6, h: 2.9, d: 1.4 }; // a goal's mouth and its net's depth
@@ -17,8 +18,8 @@ export const GOAL_LINE = PITCH.d / 2 - 0.3; // the end lines, where the goals st
 export const BOWL = { rx: 7.75, rz: 10.85, step: 0.8, tiers: 4 };
 export const tierHeight = (t: number): number => 0.5 + t * 0.55;
 export const BOWL_EDGE = { rx: BOWL.rx + BOWL.tiers * BOWL.step, rz: BOWL.rz + BOWL.tiers * BOWL.step }; // the outside of the top tier
-// The floodlights' colour: warm white; amber while goals count double (the last turns: "exam time", the prototype
-// called it); red in a golden goal.
+// The floodlights' colour: warm white; amber while goals count double (the last turns, "exam" time); red in a golden
+// goal.
 export type Rim = "normal" | "exam" | "overtime";
 export const LAMP: Record<Rim, string> = { normal: "#FFF1C9", exam: "#FFB020", overtime: "#FF4D6D" };
 const BOARD: Record<Rim, string> = { normal: "#3B33C4", exam: "#B45309", overtime: "#BE123C" };

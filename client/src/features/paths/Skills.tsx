@@ -1,5 +1,5 @@
-// Skills (P2-07, the prototype's): the paths' skills you've earned, kept for good with their path's title as it was. On
-// your report card, under Skills, with the path you follow and how far along it you are; on your profile, as chips.
+// Skills (P2-07): the paths' skills you've earned, kept for good with their path's title as it was. On your report
+// card, under Skills, with the path you follow and how far along it you are; on your profile, as chips.
 import { Link } from "react-router-dom";
 import type { CampusPath, ReportCard } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";

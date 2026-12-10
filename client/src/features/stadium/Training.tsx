@@ -1,35 +1,39 @@
-// Training (/stadium/training, PLAN 5.3b, the prototype's Training.jsx), full screen: your fading player cards, back to
-// full strength. A card fades when you haven't answered it for a while, and plays a level weaker in matches; answering
-// it again is what brings it back. A session is your fading cards in what you play on (the stadium's "Questions
-// from"), up to 10, the longest-forgotten first, fixed when it starts, in an empty stadium where each card's player
-// takes on a drill. Right, and the card is back to full strength (and up a level); a miss leaves it fading, on your list
-// to go over. No clock and no score: that's a match and the daily penalties. Each answer is saved as it's given,
-// numbered within the session, so one sent twice counts once; the next card comes by itself once the drill has played
-// out (4 s after a right answer, 8 after a miss, to read the answer; Why? holds it). On the 3D pitch where the stadium
-// is played in 3D (the squad in training bibs on the touchline, each card's player on its drill, its role over it),
-// else on a flat one.
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+// Training (/stadium/training, PLAN 5.3b), full screen: your fading player cards, back to full strength. A card fades
+// when you haven't answered it for a while, and plays a level weaker in matches; answering it again is what brings it
+// back. A session is your fading cards in what you play on (the stadium's "Questions from"), up to 10, the
+// longest-forgotten first, fixed when it starts, in an empty stadium where each card's player takes on a drill. Right,
+// and the card is back to full strength (and up a level); a miss leaves it fading, on your list to go over. No clock and
+// no score: that's a match and the daily penalties. Each answer is saved as it's given, numbered within the session, so
+// one sent twice counts once; the next card comes by itself once the drill has played out (4 s after a right answer, 8
+// after a miss, to read the answer; Why? holds it). On the 3D pitch where the stadium is played in 3D (the squad in
+// training bibs on the touchline, each card's player on its drill, its role over it), else on a flat one.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { playerCardStats } from "@retainlearn/core";
 import type { PlayerCardView } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
+import { useAppDispatch } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
+import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { browserTimeZone, useToday } from "#features/campus/campusApi.ts";
+import { useToday } from "#features/campus/campusApi.ts";
 import { cx } from "#utils/cx.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import { stadiumHref, trainingHref } from "./addresses.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { YOUR_COLOR } from "./Board.tsx";
 import { FrameMessage, MatchFrame } from "./MatchSkeleton.tsx";
-import { FlatPitch, NextButton } from "./PenaltiesSkeleton.tsx";
+import { FlatPitch } from "./PenaltiesSkeleton.tsx";
 import { TurnPitch } from "./Pitch3d.tsx";
 import { PlayerCard } from "./PlayerCard.tsx";
 import type { SceneStage } from "./scene/PitchScene.tsx";
-import { useGetTrainingQuery, useSaveTrainingMutation } from "./stadiumApi.ts";
-import { COST_COLOR, LETTERS, shuffledAnswers } from "./stadiumView.ts";
+import { stadiumApi, useGetTrainingQuery, useSaveTrainingMutation } from "./stadiumApi.ts";
+import { COST_COLOR, focusOnMount, shuffledAnswers } from "./stadiumView.ts";
 import type { Shown } from "./stadiumView.ts";
-import { START, Squad, TrainingIntro, TrainingLayout, TrainingSkeleton } from "./TrainingSkeleton.tsx";
+import { Squad, TrainingIntro, TrainingLayout, TrainingSkeleton } from "./TrainingSkeleton.tsx";
+import { NEXT_AFTER, NextBar, TurnAnswers, TurnFooter, useTurnKeys } from "./Turn.tsx";
+import { useCountdown } from "./useCountdown.ts";
 import { WhyDialog } from "./WhyDialog.tsx";
 
 // The drills: one a card at random, never the same twice in a row, as a real session mixes them.
@@ -49,8 +53,6 @@ function drillsFor(n: number): Drill[] {
   }
   return out;
 }
-// The next card comes by itself this many seconds after a right answer, or after a miss (the answer to read).
-const WAIT = { right: 4, miss: 8 };
 const COACH_COLOR = "#0EA5A4"; // the empty goal's net, on the 3D pitch
 // An answer not saved is sent again after these pauses (the same number, so it counts once).
 const RETRY_MS = [0, 1_000, 3_000, 10_000];
@@ -69,6 +71,7 @@ export default function Training() {
 function Session() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const tz = browserTimeZone();
   const when = useToday();
   const session = useSession();
@@ -90,13 +93,14 @@ function Session() {
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [done, setDone] = useState(false);
-  const [next, setNext] = useState<number | null>(null);
   const [why, setWhy] = useState(false);
   const shownAt = useRef(0);
   const current = items[index];
   const mine = answers[index];
   const playing = run !== null && !done;
   const restored = answers.filter((a) => a.correct).length;
+  // Drill done: the next card (or the end) a few seconds later, held while Why? is open.
+  const nextClock = useCountdown(() => goOn(), why);
 
   // Each answer saved as it's given; tried again after a pause if it didn't get through, not if it was turned away.
   const send = async (i: number, card: PlayerCardView, correct: boolean, ms: number) => {
@@ -115,6 +119,11 @@ function Session() {
     }
     note({ problem: "This answer wasn't saved: check your connection." });
   };
+  // The answers on their way. Training moves your campus too (XP, the streak), but the campus isn't fetched again after
+  // each answer (this screen reads it, to play in 3D or not, so it would be every time): it's marked out of date once,
+  // as you leave, after the last answer is saved.
+  const saving = useRef<Promise<unknown> | null>(null);
+  useEffect(() => () => void saving.current?.then(() => dispatch(stadiumApi.util.invalidateTags(["Campus"]))), [dispatch]);
   // The card on its drill, for the 3D pitch: from when it showed, and how it went. landed: the last one the pitch has
   // shown the end of (counting from 1), so the call waits for the drill in 3D.
   const [stage, setStage] = useState<SceneStage | null>(null);
@@ -131,7 +140,8 @@ function Session() {
     const ms = Math.round(performance.now() - shownAt.current);
     setAnswers((all) => (all.length > index ? all : [...all, { pick: o.pick, correct, after: null, problem: null }]));
     setStage((st) => (st && st.id === index + 1 && !st.resolvedAt ? { ...st, result: correct ? "goal" : "stop", resolvedAt: performance.now() } : st));
-    void send(index, current.card, correct, ms);
+    const sent = send(index, current.card, correct, ms);
+    saving.current = saving.current ? Promise.all([saving.current, sent]) : sent;
   };
   // A card's drill played out on the pitch (the flat one at once; in 3D once it's come off or not): the call, and the
   // next card comes by itself a few seconds later.
@@ -139,10 +149,10 @@ function Session() {
     const answer = answers[id - 1];
     if (!answer) return;
     setLanded(id);
-    setNext(answer.correct ? WAIT.right : WAIT.miss);
+    nextClock.start(answer.correct ? NEXT_AFTER.right : NEXT_AFTER.miss);
   };
   const goOn = () => {
-    setNext(null);
+    nextClock.stop();
     setWhy(false);
     if (index + 1 >= items.length) return setDone(true);
     setIndex(index + 1);
@@ -155,34 +165,19 @@ function Session() {
   // The squad on the touchline, for the 3D pitch: each card's player, in a training bib until it's back to full strength.
   const squad = useMemo(() => items.map((it, i) => ({ id: it.card._id, cost: it.card.cost, number: 2 + ((i * 7) % 23), restored: answers[i]?.correct === true })), [items, answers]);
 
-  // Drill done: the next card (or the end) a few seconds later, held while Why? is open.
-  const goOnNow = useEffectEvent(goOn);
-  useEffect(() => {
-    if (next == null || why) return;
-    if (next <= 0) return goOnNow();
-    const t = setTimeout(() => setNext((n) => (n == null ? n : n - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [next, why]);
-  // Keys: 1 to 4 (or A to D) pick an answer; Enter, after the drill, for the next (a focused button takes its own).
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    const target = e.target as Element | null;
-    if (why || e.metaKey || e.ctrlKey || e.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
-    if (!mine) {
-      const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : LETTERS.indexOf(e.key.toUpperCase());
-      const option = n >= 0 ? current?.options[n] : undefined;
+  useTurnKeys(playing && !why, {
+    answered: Boolean(mine),
+    count: current?.options.length ?? 0,
+    onPick: (i) => {
+      const option = current?.options[i];
       if (option) pick(option);
-    } else if (e.key === "Enter" && called && !target?.closest("button, a")) goOn();
+    },
+    onNext: called ? goOn : null,
   });
-  useEffect(() => {
-    if (!playing) return;
-    const listen = (e: KeyboardEvent) => onKey(e);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, [playing]);
 
   // ---------- The screen ----------
   const backLink = (
-    <Link to={back} className="ml-auto rounded-xl bg-surface px-4 py-2 text-sm font-semibold text-ink">
+    <Link to={back} className={cx(buttonClass("surface"), "ml-auto")}>
       Back to the stadium
     </Link>
   );
@@ -247,7 +242,13 @@ function Session() {
         }
       />
     );
-    footer = <StartButton onStart={start} />;
+    footer = (
+      <div className="flex">
+        <Button ref={focusOnMount} tone="amber" icon="ball" className="ml-auto" onClick={start}>
+          Start training
+        </Button>
+      </div>
+    );
   } else {
     const { card } = current;
     body = (
@@ -288,57 +289,26 @@ function Session() {
         </p>
         <div className="mt-3 rounded-3xl bg-surface p-4 text-ink shadow-2xl">
           <RichText html={card.question} className="text-base font-medium" />
-          <div className="mt-3 grid gap-2" role="group" aria-label="Answers">
-            {current.options.map((o, i) => {
-              const right = Boolean(mine) && o.pick === "answer";
-              const wrong = mine?.pick === o.pick && o.pick !== "answer";
-              return (
-                <button
-                  key={String(o.pick)}
-                  type="button"
-                  disabled={Boolean(mine)}
-                  onClick={() => pick(o)}
-                  className={cx(
-                    "flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm transition-colors",
-                    right ? "border-mint/60 bg-mint-wash" : wrong ? "border-rose-400 bg-rose-wash" : mine ? "border-ink/5 opacity-50" : "border-ink/10 enabled:hover:border-brand/60",
-                  )}
-                >
-                  <span className={cx("mt-px grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold", right ? "bg-mint text-white" : wrong ? "bg-rose-500 text-white" : "bg-ink/6 text-ink/55")} aria-hidden="true">
-                    {LETTERS[i]}
-                  </span>
-                  <RichText html={o.html} className="min-w-0 flex-1 text-sm" />
-                  {right && <span className="sr-only">The right answer</span>}
-                  {wrong && <span className="sr-only">Your answer</span>}
-                </button>
-              );
-            })}
-          </div>
+          <TurnAnswers options={current.options} answer={mine?.pick} onPick={pick} />
         </div>
       </div>
     );
-    footer = !mine ? (
-      <p className="pb-1 text-xs text-white/55">No clock: take your time. Pick an answer, or press 1 to {Math.min(current.options.length, 9)}.</p>
-    ) : (
-      <div>
-        {next != null && (
-          <div className="mb-2 flex items-center gap-2 text-[11px] text-white/55">
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-              <div className="h-full rounded-full bg-white/45 transition-[width] duration-1000 ease-linear" style={{ width: `${(next / (mine.correct ? WAIT.right : WAIT.miss)) * 100}%` }} />
-            </div>
-            <span className="shrink-0 tabular-nums">{why ? "Waiting while you read" : `${index + 1 < items.length ? "Next card" : "The end"} in ${next}s, Why? holds it`}</span>
-          </div>
-        )}
-        <div className="flex items-center gap-2.5">
-          {/* There from the answer on, out of sight until the drill's done, so the call is read out as it comes. */}
-          <span role="status" className={called ? cx("truncate rounded-full px-3 py-1 text-sm font-bold", mine.correct ? "bg-mint" : "bg-rose-500") : "sr-only"}>
-            {called && (mine.correct ? "Card back to full strength" : `${DRILLS[current.drill].miss} Still fading`)}
-          </span>
-          <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" onClick={() => setWhy(true)}>
-            Why?
-          </button>
-          <NextButton onNext={called ? goOn : null}>{index + 1 < items.length ? "Next card" : "Finish"}</NextButton>
-        </div>
-      </div>
+    footer = (
+      <TurnFooter
+        answered={Boolean(mine)}
+        before={<p className="pb-1 text-xs text-white/55">No clock: take your time. Pick an answer, or press 1 to {current.options.length}.</p>}
+        next={
+          nextClock.left != null && (
+            <NextBar left={nextClock.left} total={nextClock.total}>
+              {why ? "Waiting while you read" : `${index + 1 < items.length ? "Next card" : "The end"} in ${nextClock.left}s, Why? holds it`}
+            </NextBar>
+          )
+        }
+        call={called && mine ? { text: mine.correct ? "Card back to full strength" : `${DRILLS[current.drill].miss} Still fading`, good: mine.correct } : null}
+        nextLabel={index + 1 < items.length ? "Next card" : "Finish"}
+        onWhy={() => setWhy(true)}
+        onNext={called ? goOn : null}
+      />
     );
   }
 
@@ -384,7 +354,7 @@ function Session() {
           right={mine.correct}
           picked={current.options.find((o) => o.pick === mine.pick)?.html ?? null}
           who="You"
-          paused={next != null}
+          paused={nextClock.left != null}
           waits="Training waits while you read"
           back="Back to training"
           onClose={() => setWhy(false)}
@@ -394,16 +364,3 @@ function Session() {
     </MatchFrame>
   );
 }
-
-function StartButton({ onStart }: { onStart: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className="flex">
-      <button ref={ref} type="button" className={START} onClick={onStart}>
-        <Icon name="ball" className="size-4" /> Start training
-      </button>
-    </div>
-  );
-}
-

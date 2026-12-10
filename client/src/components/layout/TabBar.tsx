@@ -1,7 +1,7 @@
-// The app's main places on phones (the prototype's tab bar), at the bottom where a thumb reaches, on every page but a
-// class, and clear of the phone's home indicator. It slides away as you scroll down, with the top bar
-// (styles/kit.css). The current place: its icon on a solid pill, as well as the colour (guide: navbar). From the md
-// breakpoint the top bar has the places instead.
+// The app's main places on phones, at the bottom where a thumb reaches, on every page but a class, and clear of the
+// phone's home indicator. It slides away as you scroll down, with the top bar (styles/kit.css).
+// The current place: its icon on a solid pill, as well as the colour (guide: navbar). From the md breakpoint the top
+// bar has the places instead.
 import { NavLink } from "react-router-dom";
 import { useSession } from "#app/session.ts";
 import { Icon } from "#components/ui/Icon.tsx";

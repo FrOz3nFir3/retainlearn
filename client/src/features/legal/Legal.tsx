@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import { cx } from "#utils/cx.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { LEGAL_TEXT, LegalFrame } from "./LegalSkeleton.tsx";
 import type { LegalKind, LegalSection } from "./LegalSkeleton.tsx";
 import { PRIVACY, PRIVACY_UPDATED } from "./privacyText.tsx";
@@ -61,7 +62,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
   }, [sections]);
   // A section picked in the contents slides into view (it jumps, with reduced motion; guide: motion), and its heading
   // takes the focus, so the keyboard and a screen reader carry on from there (guide: scrollspy). Not left to the link's
-  // #address: the router's scroll restoration (app/App.jsx) answers such a jump by putting an earlier scroll position
+  // #address: the router's scroll restoration (app/App.tsx) answers such a jump by putting an earlier scroll position
   // back, and a smooth scroll for the whole page would glide every page you open to its top as well. A click for a new
   // tab or window is the browser's.
   const show = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
@@ -69,7 +70,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
     if (!section || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     section.querySelector("h2")?.focus({ preventScroll: true });
-    section.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: no-preference)").matches ? "smooth" : "instant" });
+    section.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "instant" : "smooth" });
     setReading(id);
   };
 

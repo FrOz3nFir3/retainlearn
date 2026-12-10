@@ -3,5 +3,52 @@
 
 /* The body text's typeface; headings use the kit's display face (styles/kit.css, --font-display). */
 @theme {
-  --font-sans: "Plus Jakarta Sans Variable", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", "Plus Jakarta Sans Fallback", system-ui, sans-serif;
+}
+
+/* Each web font's stand-in while it loads (vite.config.js preloads both): a local font sized to take the same room,
+   so the text doesn't rewrap when the web font arrives. size-adjust: the web font's width over the local font's, for
+   the app's own copy; the other three: the web font's line metrics, divided by size-adjust (browsers scale them by
+   it). Measured in Chrome, regular against regular and the semibold the app uses against bold, against Arial and
+   Georgia: Windows, macOS and iOS have both; elsewhere the next font in the list stands in as it is. And with
+   font-size-adjust, a letter in another font (one the web font lacks) takes the web font's x-height (guide:
+   visually-stable-font-fallbacks). */
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial"), local("ArialMT");
+  font-weight: 100 549;
+  size-adjust: 105.28%;
+  ascent-override: 98.6%;
+  descent-override: 21.09%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: local("Arial Bold"), local("Arial-BoldMT");
+  font-weight: 550 900;
+  size-adjust: 100.12%;
+  ascent-override: 103.67%;
+  descent-override: 22.17%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Georgia");
+  font-weight: 100 549;
+  size-adjust: 104.65%;
+  ascent-override: 93.45%;
+  descent-override: 24.37%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Fraunces Fallback";
+  src: local("Georgia Bold"), local("Georgia-Bold");
+  font-weight: 550 900;
+  size-adjust: 92.47%;
+  ascent-override: 105.76%;
+  descent-override: 27.58%;
+  line-gap-override: 0%;
+}
+html {
+  font-size-adjust: from-font;
 }

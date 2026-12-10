@@ -1,32 +1,34 @@
-// The daily penalties (/stadium/penalties, PLAN 5.7, the prototype's Daily.jsx), full screen: today's five questions in
-// a topic, the same for everyone, as a penalty shootout. Your striker waits behind the ball while you answer; a right
-// answer in time scores, a wrong one (or the clock running out) is saved, wide, over the bar or off the post. Each
-// penalty has its own clock, and a quicker goal scores more (60, and up to 40 for speed). The next comes by itself a few
-// seconds after the call (longer after a miss, to read the answer; Why? holds it). One try a day, begun when the first
-// penalty shows; leaving sends what you took (the rest are misses). Then the score, "Copy result" and today's table. A
-// guest takes them in the browser: scored here, not kept. On the 3D pitch where the stadium is played in 3D (the taker
-// sized by how hard the question is, the call once the ball's gone in or not), else on a flat one.
+// The daily penalties (/stadium/penalties, PLAN 5.7), full screen: today's five questions in a topic, the same for
+// everyone, as a penalty shootout. Your striker waits behind the ball while you answer; a right answer in time scores, a
+// wrong one (or the clock running out) is saved, wide, over the bar or off the post. Each penalty has its own clock, and
+// a quicker goal scores more (60, and up to 40 for speed). The next comes by itself a few seconds after the call (longer
+// after a miss, to read the answer; Why? holds it). One try a day, begun when the first penalty shows; leaving sends
+// what you took (the rest are misses). Then the score, "Copy result" and today's table. A guest takes them in the
+// browser: scored here, not kept. On the 3D pitch where the stadium is played in 3D (the taker sized by how hard the
+// question is, the call once the ball's gone in or not), else on a flat one.
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Link, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
 import { answerSeconds, costOf, penaltiesShareLine, penaltyPoints } from "@retainlearn/core";
 import type { AnswerPick, PenaltiesTable, PenaltyQuestion } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
+import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
-import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { browserTimeZone, useCampus } from "#features/campus/campusApi.ts";
+import { useCampus } from "#features/campus/campusApi.ts";
 import { cx } from "#utils/cx.ts";
-import { ordinal } from "#utils/format.ts";
+import { browserTimeZone, ordinal } from "#utils/format.ts";
 import { penaltiesHref, stadiumHref } from "./addresses.ts";
 import { FrameMessage, MatchFrame } from "./MatchSkeleton.tsx";
-import { FlatPitch, NextButton, PenaltiesIntro, PenaltiesLayout, PenaltiesSkeleton, Spots, TAKE_FIRST } from "./PenaltiesSkeleton.tsx";
+import { FlatPitch, PenaltiesIntro, PenaltiesLayout, PenaltiesSkeleton, Spots } from "./PenaltiesSkeleton.tsx";
 import type { Call } from "./PenaltiesSkeleton.tsx";
 import { YOUR_COLOR } from "./Board.tsx";
 import { TurnPitch } from "./Pitch3d.tsx";
 import type { SceneStage } from "./scene/PitchScene.tsx";
 import { useFinishPenaltiesMutation, useGetPenaltiesQuery, useStartPenaltiesMutation } from "./stadiumApi.ts";
-import { LETTERS } from "./stadiumView.ts";
+import { focusOnMount } from "./stadiumView.ts";
+import { NEXT_AFTER, NextBar, TurnAnswers, TurnFooter, useTurnKeys } from "./Turn.tsx";
+import { useCountdown } from "./useCountdown.ts";
 import { WhyDialog } from "./WhyDialog.tsx";
 
 // The keeper you take them against (on the 3D pitch: their look comes from the name), in their kit.
@@ -43,8 +45,6 @@ const callFor = (goal: boolean): Call => {
   const r = Math.random();
   return r < 0.5 ? "save" : r < 0.7 ? "wide" : r < 0.85 ? "over" : "post";
 };
-// The next penalty comes by itself this many seconds after a goal, or after a miss (longer, to read the answer).
-const NEXT_AFTER = { goal: 4, miss: 8 };
 
 type Shot = { picked: AnswerPick; ms: number; goal: boolean; call: Call };
 // The end: yours as the server counted it, or a guest's, scored here.
@@ -70,14 +70,13 @@ export default function Penalties() {
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
   const [shots, setShots] = useState<Shot[]>([]);
-  const [left, setLeft] = useState(0);
   const shownAt = useRef(0);
-  const [next, setNext] = useState<number | null>(null);
   const [why, setWhy] = useState(false);
   const [result, setResult] = useState<Finished | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const sending = useRef(false);
   const leaving = useRef(false); // Leave confirmed: on the way out
+  const sentAsHidden = useRef(false); // what you took, sent as the page was hidden (closed, or kept for Back)
 
   const current = questions[index];
   const mine = shots[index];
@@ -86,6 +85,12 @@ export default function Penalties() {
   const playing = started && !finished;
   const cutoff = (q: PenaltyQuestion) => answerSeconds(q.seconds, extraTime);
   const limit = current ? cutoff(current) * 1000 : 0;
+  // The clock while you answer, counted from when the penalty showed; out of time is a miss. Called: the next penalty
+  // (or the result) a few seconds later, held while Why? is open.
+  const clock = useCountdown(() => {
+    if (playing) take(null);
+  });
+  const nextClock = useCountdown(() => goOn(), why);
   // The penalty being taken, for the 3D pitch: from when its question showed, on its clock, and how it ended. landed:
   // the last one the pitch has shown the end of (counting from 1), so the call waits for the ball in 3D.
   const [stage, setStage] = useState<SceneStage | null>(null);
@@ -94,13 +99,14 @@ export default function Penalties() {
   const show = (i: number, q: PenaltyQuestion) => {
     const at = performance.now();
     shownAt.current = at;
-    setLeft(cutoff(q));
+    clock.start(cutoff(q), at);
     setStage({ id: i + 1, by: "me", cost: costOf(contentOf(q)), level: 1, power: 1, start: at, end: at + cutoff(q) * 1000 });
   };
 
   // A penalty taken, or its clock run out (picked null): a goal or a miss, called once the pitch has shown it.
   const take = (picked: AnswerPick) => {
     if (!current || mine) return;
+    clock.stop();
     const ms = Math.round(performance.now() - shownAt.current);
     const goal = picked === "answer" && ms <= limit;
     const shot: Shot = { picked, ms, goal, call: callFor(goal) };
@@ -113,7 +119,7 @@ export default function Penalties() {
     const shot = shots[id - 1];
     if (!shot) return;
     setLanded(id);
-    setNext(shot.goal ? NEXT_AFTER.goal : NEXT_AFTER.miss);
+    nextClock.start(shot.goal ? NEXT_AFTER.right : NEXT_AFTER.miss);
   };
 
   // The penalties taken, sent: after the last, or as you leave (keepalive: as the page goes), the ones not taken counted
@@ -139,7 +145,7 @@ export default function Penalties() {
   };
 
   const goOn = () => {
-    setNext(null);
+    nextClock.stop();
     setWhy(false);
     const following = questions[index + 1];
     if (!following) return void finishTry(shots);
@@ -164,48 +170,24 @@ export default function Penalties() {
     show(0, first);
   };
 
-  // The clock while you answer, counted from when the penalty showed; out of time is a miss.
-  const runOut = useEffectEvent(() => take(null));
-  useEffect(() => {
-    if (!playing || !limit || mine) return;
-    const tick = () => {
-      const gone = performance.now() - shownAt.current;
-      if (gone >= limit) runOut();
-      else setLeft(Math.ceil((limit - gone) / 1000));
-    };
-    const t = setInterval(tick, 250);
-    return () => clearInterval(t);
-  }, [playing, index, limit, mine]);
-  // Called: the next penalty (or the result) a few seconds later, held while Why? is open.
-  const goOnNow = useEffectEvent(goOn);
-  useEffect(() => {
-    if (next == null || why) return;
-    if (next <= 0) return goOnNow();
-    const t = setTimeout(() => setNext((n) => (n == null ? n : n - 1)), 1000);
-    return () => clearTimeout(t);
-  }, [next, why]);
-
-  // Keys: 1 to 4 (or A to D) pick an answer; Enter, once it's called, for the next (a focused button takes its own).
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    const target = e.target as Element | null;
-    if (why || e.metaKey || e.ctrlKey || e.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
-    if (!mine) {
-      const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : LETTERS.indexOf(e.key.toUpperCase());
-      const option = n >= 0 ? current?.options[n] : undefined;
+  useTurnKeys(playing && !why, {
+    answered: Boolean(mine),
+    count: current?.options.length ?? 0,
+    onPick: (i) => {
+      const option = current?.options[i];
       if (option) take(option.pick);
-    } else if (e.key === "Enter" && called && !target?.closest("button, a")) goOn();
+    },
+    onNext: called ? goOn : null,
   });
-  useEffect(() => {
-    if (!playing) return;
-    const listen = (e: KeyboardEvent) => onKey(e);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, [playing]);
 
-  // Leaving mid-try (signed in): asked first, then what you took is sent; closing the tab sends it too, as it goes.
+  // Leaving mid-try (signed in): asked first, then what you took is sent; closing the tab sends it too, as it goes. If
+  // the browser kept the page (for Back) and shows it again after that, the try it shows is over: it loads afresh.
   const live = playing && signedIn && tryId !== null;
   const blocker = useBlocker(({ currentLocation, nextLocation }) => live && currentLocation.pathname + currentLocation.search !== nextLocation.pathname + nextLocation.search);
-  const onGone = useEffectEvent(() => void finishTry(shots, true));
+  const onGone = useEffectEvent(() => {
+    sentAsHidden.current = true;
+    void finishTry(shots, true);
+  });
   useEffect(() => {
     if (!live) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -217,6 +199,13 @@ export default function Penalties() {
       window.removeEventListener("pagehide", gone);
     };
   }, [live]);
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => {
+      if (e.persisted && sentAsHidden.current) window.location.reload();
+    };
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
+  }, []);
 
   // ---------- The screen ----------
   if (!subject || !topic || view.isError) {
@@ -226,7 +215,7 @@ export default function Penalties() {
   if (session === "checking" || !data) return <PenaltiesSkeleton />;
 
   const backButton = (
-    <Link to={back} className="ml-auto rounded-xl bg-surface px-4 py-2 text-sm font-semibold text-ink">
+    <Link to={back} className={cx(buttonClass("surface"), "ml-auto")}>
       Back to the stadium
     </Link>
   );
@@ -273,8 +262,16 @@ export default function Penalties() {
     footer = <div className="flex">{backButton}</div>;
   } else if (!started || !current) {
     body = <PenaltiesIntro topic={data.topic} count={questions.length} clocks={questions.map(cutoff)} signedIn={signedIn} problem={problem} />;
-    footer = <TakeFirst disabled={starting.isLoading} onTake={() => void begin()} />;
+    footer = (
+      <div className="flex">
+        <Button ref={focusOnMount} tone="amber" icon="ball" className="ml-auto" disabled={starting.isLoading} onClick={() => void begin()}>
+          Take the first penalty
+        </Button>
+      </div>
+    );
   } else {
+    const total = clock.total || cutoff(current);
+    const left = clock.left ?? total;
     body = (
       <div className="motion-safe:animate-[kit-rise_0.2s_ease-out_both]">
         <div className="mb-2 flex items-center gap-2 text-xs text-white/60">
@@ -285,72 +282,39 @@ export default function Penalties() {
         </div>
         <div className="rounded-3xl bg-surface p-4 text-ink shadow-2xl">
           <RichText html={current.question} className="text-base font-medium" />
-          <div className="mt-3 grid gap-2" role="group" aria-label="Answers">
-            {current.options.map((o, i) => {
-              const right = Boolean(mine) && o.pick === "answer";
-              const wrong = mine?.picked === o.pick && o.pick !== "answer";
-              return (
-                <button
-                  key={String(o.pick)}
-                  type="button"
-                  disabled={Boolean(mine)}
-                  onClick={() => take(o.pick)}
-                  className={cx(
-                    "flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm transition-colors",
-                    right ? "border-mint/60 bg-mint-wash" : wrong ? "border-rose-400 bg-rose-wash" : mine ? "border-ink/5 opacity-50" : "border-ink/10 enabled:hover:border-brand/60",
-                  )}
-                >
-                  <span className={cx("mt-px grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold", right ? "bg-mint text-white" : wrong ? "bg-rose-500 text-white" : "bg-ink/6 text-ink/55")} aria-hidden="true">
-                    {LETTERS[i]}
-                  </span>
-                  <RichText html={o.text} className="min-w-0 flex-1 text-sm" />
-                  {right && <span className="sr-only">The right answer</span>}
-                  {wrong && <span className="sr-only">Your answer</span>}
-                </button>
-              );
-            })}
-          </div>
+          <TurnAnswers options={current.options.map((o) => ({ pick: o.pick, html: o.text }))} answer={mine?.picked} onPick={(o) => take(o.pick)} />
         </div>
       </div>
     );
-    footer = !mine ? (
-      <div>
-        <div className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-          <div className={cx("h-full rounded-full transition-[width] duration-1000 ease-linear", left <= 5 ? "bg-rose-500" : left <= 10 ? "bg-bell" : "bg-mint")} style={{ width: `${(left / cutoff(current)) * 100}%` }} />
-        </div>
-        <p className="pb-1 text-xs text-white/55">
-          {left}s: pick an answer, or press 1 to {Math.min(current.options.length, 9)}
-        </p>
-        <p className="sr-only" aria-live="polite">
-          {left === 10 || left === 5 ? `${left} seconds left` : ""}
-        </p>
-      </div>
-    ) : (
-      <div>
-        {next != null && (
-          <div className="mb-2 flex items-center gap-2 text-[11px] text-white/55">
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-              <div className="h-full rounded-full bg-white/45 transition-[width] duration-1000 ease-linear" style={{ width: `${(next / (mine.goal ? NEXT_AFTER.goal : NEXT_AFTER.miss)) * 100}%` }} />
+    footer = (
+      <TurnFooter
+        answered={Boolean(mine)}
+        before={
+          <div>
+            <div className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+              <div className={cx("h-full rounded-full transition-[width] duration-1000 ease-linear", left <= 5 ? "bg-rose-500" : left <= 10 ? "bg-bell" : "bg-mint")} style={{ width: `${(left / total) * 100}%` }} />
             </div>
-            <span className="shrink-0 tabular-nums">{why ? "Waiting while you read" : `${questions[index + 1] ? "Next penalty" : "Your result"} in ${next}s, Why? holds it`}</span>
+            <p className="pb-1 text-xs text-white/55">
+              {left}s: pick an answer, or press 1 to {current.options.length}
+            </p>
+            <p className="sr-only" aria-live="polite">
+              {left === 10 || left === 5 ? `${left} seconds left` : ""}
+            </p>
           </div>
-        )}
-        {problem && (
-          <p role="alert" className="mb-2 rounded-xl bg-rose-500/20 px-3 py-2 text-sm text-rose-100">
-            {problem}
-          </p>
-        )}
-        <div className="flex items-center gap-2.5">
-          {/* Kept in the page from the shot on (out of sight until the call), so the call is read out as it comes. */}
-          <span role="status" className={called ? cx("truncate rounded-full px-3 py-1 text-sm font-bold", mine.goal ? "bg-mint" : "bg-rose-500") : "sr-only"}>
-            {called && (mine.goal ? "Goal! Right answer" : `${CALLS[mine.call]} ${mine.picked === null ? "Out of time" : mine.picked === "answer" ? "Too late" : "Wrong answer"}`)}
-          </span>
-          <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 text-sm font-semibold hover:bg-white/20" onClick={() => setWhy(true)}>
-            Why?
-          </button>
-          <NextButton onNext={called ? goOn : null}>{questions[index + 1] ? "Next penalty" : "See my result"}</NextButton>
-        </div>
-      </div>
+        }
+        next={
+          nextClock.left != null && (
+            <NextBar left={nextClock.left} total={nextClock.total}>
+              {why ? "Waiting while you read" : `${questions[index + 1] ? "Next penalty" : "Your result"} in ${nextClock.left}s, Why? holds it`}
+            </NextBar>
+          )
+        }
+        problem={problem}
+        call={called && mine ? { text: mine.goal ? "Goal! Right answer" : `${CALLS[mine.call]} ${mine.picked === null ? "Out of time" : mine.picked === "answer" ? "Too late" : "Wrong answer"}`, good: mine.goal } : null}
+        nextLabel={questions[index + 1] ? "Next penalty" : "See my result"}
+        onWhy={() => setWhy(true)}
+        onNext={called ? goOn : null}
+      />
     );
   }
 
@@ -393,7 +357,7 @@ export default function Penalties() {
           right={mine.goal}
           picked={mine.picked === null ? null : (current.options.find((o) => o.pick === mine.picked)?.text ?? null)}
           who="You"
-          paused={next != null}
+          paused={nextClock.left != null}
           waits="The shootout waits while you read"
           back="Back to the penalties"
           onClose={() => setWhy(false)}
@@ -418,18 +382,6 @@ export default function Penalties() {
         />
       )}
     </MatchFrame>
-  );
-}
-
-function TakeFirst({ disabled, onTake }: { disabled: boolean; onTake: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <div className="flex">
-      <button ref={ref} type="button" className={TAKE_FIRST} disabled={disabled} onClick={onTake}>
-        <Icon name="ball" className="size-4" /> Take the first penalty
-      </button>
-    </div>
   );
 }
 
@@ -477,15 +429,15 @@ function CopyButton({ text }: { text: string }) {
       ok = false;
     }
     const message = ok ? "Copied" : "Copy failed";
-    last.current = message === last.current ? `${message} ` : message;
+    last.current = message === last.current ? `${message} ` : message;
     setSaid({ ok, message: last.current });
     timer.current = setTimeout(() => setSaid(null), 2000);
   };
   return (
     <span className="flex items-center gap-2">
-      <button type="button" onClick={() => void copy()} className="flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20">
-        <Icon name={said?.ok ? "check" : "copy"} className="size-4" /> Copy result
-      </button>
+      <Button tone="dark" icon={said?.ok ? "check" : "copy"} onClick={() => void copy()}>
+        Copy result
+      </Button>
       <span role="status" className={cx("text-xs font-semibold", said && !said.ok ? "text-rose-300" : "text-mint")}>
         {said?.message ?? ""}
       </span>

@@ -3,6 +3,7 @@
 // first load and kept; finishing its classes ticks them off, and finishing them all gives the bonus, once.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import type { Types } from "mongoose";
 import { dayKey } from "@retainlearn/core";
 import type { Campus, SavedAnswers } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
@@ -97,7 +98,7 @@ test("finishing the timetable's class ticks it off, and finishing the whole time
 test("a player made from the old app's copied progress gets its subjects, and a timetable from them", async () => {
   await Users.create({ username: "copied_learner", email: "copied@example.test", name: "Copied Learner", password: PASSWORD });
   const copied = await t.signIn("copied_learner");
-  const userId = (await Users.findOne({ username: "copied_learner" }).lean<{ _id: unknown }>())?._id;
+  const userId = (await Users.findOne({ username: "copied_learner" }).lean<{ _id: Types.ObjectId }>())?._id;
   const fiveDaysAgo = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
   await Progress.create({
     userId,
@@ -159,7 +160,7 @@ test("back after days away: how many, and the streak that ended meanwhile", asyn
 test("back after days away: the player cards that started fading meanwhile, counted as the day is planned and kept", async () => {
   await Users.create({ username: "away_learner", email: "away@example.test", name: "Away Learner", password: PASSWORD });
   const away = await t.signIn("away_learner");
-  const userId = (await Users.findOne({ username: "away_learner" }).lean<{ _id: unknown }>())?._id;
+  const userId = (await Users.findOne({ username: "away_learner" }).lean<{ _id: Types.ObjectId }>())?._id;
   const ago = (n: number) => new Date(Date.now() - n * 864e5);
   const card = (level: number, refreshed: number) => ({ level, refreshedAt: ago(refreshed), right: 1 });
   // The last class was 5 days ago. Since then a level 2 card (fresh for 3 days) remembered 6 days ago, and a level 1

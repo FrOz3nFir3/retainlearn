@@ -3,8 +3,8 @@
 // set's quizzes are reset. A reset returns your progress in that set, which replaces the classroom's copy (if it has
 // one) with no refetch; the campus is marked out of date, since what you missed in that subject changed.
 import type { ProgressView, ReportCard } from "@retainlearn/core";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { classroomApi } from "#features/classroom/classroomApi.ts";
+import { browserTimeZone } from "#utils/format.ts";
 
 export const reportCardApi = classroomApi.enhanceEndpoints({ addTagTypes: ["ReportCard", "Campus"] }).injectEndpoints({
   endpoints: (build) => ({

@@ -2,7 +2,7 @@
 // ten minutes after its last use. Your progress is updated in place from what each saved batch returns (classesApi.ts),
 // with no refetch. "Report this set" sends a report.
 import type { ProgressView, StudySetContent, StudySetReportBody } from "@retainlearn/core";
-import { apiSlice } from "#api/apiSlice.js";
+import { apiSlice } from "#api/apiSlice.ts";
 
 export const classroomApi = apiSlice.enhanceEndpoints({ addTagTypes: ["StudySet", "Progress"] }).injectEndpoints({
   endpoints: (build) => ({

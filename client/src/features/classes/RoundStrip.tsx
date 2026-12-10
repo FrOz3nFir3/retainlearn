@@ -1,8 +1,8 @@
-// Every round of the set at the end of a class, to jump straight to another, the one just done ringed (the prototype's
-// RoundStrip; review and quiz ends alike). For a quiz: each round's stars, gold once it's all right, and a red count of
-// the questions missed. For a review: how far each round's review is ("2/4"), then, once all of it is reviewed, a tick
-// when nothing was missed, else a red count of its flashcards with points missed. A tap starts that round's class. Its
-// link names say the same in words.
+// Every round of the set at the end of a class, to jump straight to another, the one just done ringed (review and quiz
+// ends alike). For a quiz: each round's stars, gold once it's all right, and a red count of the questions missed. For a
+// review: how far each round's review is ("2/4"), then, once all of it is reviewed, a tick when nothing was missed,
+// else a red count of its flashcards with points missed. A tap starts that round's class.
+// Its link names say the same in words.
 import { Link } from "react-router-dom";
 import { reviewDone } from "@retainlearn/core";
 import type { Round, RoundState } from "@retainlearn/core";

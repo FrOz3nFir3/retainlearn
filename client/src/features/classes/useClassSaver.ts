@@ -4,29 +4,38 @@
 // refreshed first and the CSRF header is sent, like any other call. When the page is hidden, what's waiting is sent at
 // once with keepalive, which the browser finishes even if the page goes; leaving the class for another page sends all
 // of it, then your progress in the set is read again. Someone not signed in can try a class: their batches are kept on
-// the device instead (guestClasses.ts) and sent once they sign in or sign up (sendKeptClasses).
-import { useEffect, useMemo, useState } from "react";
+// the device instead (guestClasses.ts) and sent once they sign in or sign up (sendKeptClasses). So are a signed-in
+// player's from the moment their session ends (signed out in another tab, say): in the same sitting, so signing in
+// again sends the class on as it was.
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ClassMode, SaveAnswersBody, SavedAnswers } from "@retainlearn/core";
 import { useAppDispatch, useSignedIn } from "#app/hooks.ts";
 import type { AppDispatch } from "#app/hooks.ts";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import { classesApi } from "./classesApi.ts";
 import { ClassSaver, Refused, newClassKey } from "./classSaver.ts";
 import { keepGuestBatch, sendKept } from "./guestClasses.ts";
 
+// What a class says over it when its answers aren't all saved: some failed after the saver's retries, or the session
+// ended (they're kept on this device from then).
+export const SAVE_FAILED = "Some answers didn't save: check your connection. The ones after save as usual once you're back online.";
+export const SIGNED_OUT = "You've been signed out. Your answers are kept on this device until you sign in again.";
+
+// The session ended (a 401 after the session refresh failed, apiSlice.ts): the batch isn't refused, it waits.
+class SignedOut extends Error {}
+
 // RTK Query's error for a call: a status number for an answer from the server, or a string (FETCH_ERROR…) when there
-// was none. The server turning a batch away (4xx) is final; the rest is worth another try.
-const isRefusal = (error: unknown): boolean => {
-  const status = (error as { status?: unknown } | null)?.status;
-  return typeof status === "number" && status >= 400 && status < 500;
-};
+// was none. The server turning a batch away (4xx) is final, but for a session that ended; the rest is worth another try.
+const statusOf = (error: unknown): unknown => (error as { status?: unknown } | null)?.status;
 
 // A batch sent to the account.
 async function sendBatch(dispatch: AppDispatch, setId: string, batch: SaveAnswersBody, keepalive = false): Promise<SavedAnswers> {
   try {
     return await dispatch(classesApi.endpoints.saveAnswers.initiate({ setId, batch, keepalive })).unwrap();
   } catch (error) {
-    throw isRefusal(error) ? new Refused(`The server turned the batch away (${(error as { status: number }).status})`) : error;
+    const status = statusOf(error);
+    if (status === 401) throw new SignedOut("The session has ended");
+    throw typeof status === "number" && status >= 400 && status < 500 ? new Refused(`The server turned the batch away (${status})`) : error;
   }
 }
 
@@ -36,20 +45,32 @@ const notSaved: SavedAnswers = { saved: false, flashcards: {}, questions: {}, ea
 export function useClassSaver(setId: string, mode: ClassMode, round: number | string, resume?: { key: string; seq: number } | null): ClassSaver {
   const dispatch = useAppDispatch();
   const signedIn = useSignedIn();
+  // Whether you're signed in as each batch goes, not as the class started: one saver for the whole class, so its
+  // batches stay one sitting, numbered in order, wherever they go.
+  const account = useRef(signedIn);
+  useEffect(() => {
+    account.current = signedIn;
+  }, [signedIn]);
   const resumeKey = resume?.key;
   const resumeSeq = resume?.seq;
   const saver = useMemo(
     () =>
       new ClassSaver(
         async (batch, keepalive) => {
-          if (signedIn) return sendBatch(dispatch, setId, batch, keepalive);
+          if (account.current) {
+            try {
+              return await sendBatch(dispatch, setId, batch, keepalive);
+            } catch (error) {
+              if (!(error instanceof SignedOut)) throw error;
+            }
+          }
           keepGuestBatch(setId, batch);
           return notSaved;
         },
         { classKey: resumeKey ?? newClassKey(mode, round), mode, timeZone: browserTimeZone() },
         { afterSeq: resumeSeq ?? 0 },
       ),
-    [dispatch, signedIn, setId, mode, round, resumeKey, resumeSeq],
+    [dispatch, setId, mode, round, resumeKey, resumeSeq],
   );
 
   useEffect(() => {
@@ -61,10 +82,11 @@ export function useClassSaver(setId: string, mode: ClassMode, round: number | st
   // Leaving the class: what's waiting is saved, then your progress in the set is read again wherever it's shown next.
   // The saves' replies carry the items they changed, but not the class left halfway or the quizzes counted, and the
   // next class reads those: one carried on from a stale marker would number its batches as ones already saved, and the
-  // server would drop them (PLAN 14.11: when unsure, invalidate and fetch again).
+  // server would drop them (PLAN 14.11: when unsure, invalidate and fetch again). Your paths too: a path's steps, its Up
+  // next and the list's progress follow the set's.
   useEffect(
     () => () => {
-      void saver.leave().finally(() => dispatch(classesApi.util.invalidateTags([{ type: "Progress", id: setId }])));
+      void saver.leave().finally(() => dispatch(classesApi.util.invalidateTags([{ type: "Progress", id: setId }, "Path", "Paths"])));
     },
     [saver, dispatch, setId],
   );
@@ -72,13 +94,16 @@ export function useClassSaver(setId: string, mode: ClassMode, round: number | st
   return saver;
 }
 
-// Whether some of a class's answers couldn't be saved, after the saver's retries: the class says so (it was silent).
-export function useSaveFailed(saver: ClassSaver): boolean {
+// What the class says over it about saving (SAVE_FAILED, SIGNED_OUT), or null while every answer is saved.
+export function useSaveProblem(saver: ClassSaver): string | null {
   const [failed, setFailed] = useState(false);
+  const signedIn = useSignedIn();
+  const [startedIn] = useState(signedIn);
   useEffect(() => {
     saver.onFailed = () => setFailed(true);
   }, [saver]);
-  return failed;
+  if (startedIn && !signedIn) return SIGNED_OUT;
+  return failed ? SAVE_FAILED : null;
 }
 
 // How long signing in waits for a guest's classes to be sent before going on regardless (what's left goes next time).

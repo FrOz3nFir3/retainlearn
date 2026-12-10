@@ -12,7 +12,7 @@ import StudySetHistory from "../src/models/studySetHistory/studySetHistory.mongo
 import StudySetSuggestion from "../src/models/studySetSuggestions/studySetSuggestions.mongo.ts";
 import { assertLocalRetainlearn } from "../scripts/local-only.js";
 import { runMigrations } from "../src/migrations/runner.js";
-import { cards, history, PASSWORD, suggestions, users } from "./fixtures.js";
+import { history, PASSWORD, studySets, suggestions, users } from "./fixtures.js";
 
 // The tests' Redis database (1, setup-env.js) is theirs alone, and it's emptied at the start of each test file, so
 // rate-limit counts and sign-in "strikes" left by earlier runs can't block this one.
@@ -37,7 +37,7 @@ export async function startApi() {
   await redisConnect();
   await resetTestRedis();
   await Users.create(users());
-  await StudySet.insertMany(cards());
+  await StudySet.insertMany(studySets());
   await StudySetHistory.insertMany(history());
   await StudySetSuggestion.insertMany(suggestions());
 

@@ -3,9 +3,7 @@ import { Types } from "mongoose";
 import DailyPenalties from "#models/dailyPenalties/dailyPenalties.mongo.ts";
 import type { DailyPenaltiesDoc } from "#models/dailyPenalties/dailyPenalties.mongo.ts";
 import type { Day, PenaltiesDone, PenaltiesTable } from "@retainlearn/core";
-
-const oid = (id: string) => new Types.ObjectId(id);
-const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
+import { isDuplicateKey, oid } from "#models/db.ts";
 
 // Your tries on a day, by topic: the ones done, as the stadium shows them (one begun and never finished scores 0).
 export async function penaltiesOn(userId: string, day: Day): Promise<Map<string, PenaltiesDone>> {

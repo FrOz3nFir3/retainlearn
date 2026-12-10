@@ -1,8 +1,8 @@
-// The app's top bar (the prototype's Hud top bar), on every page but a class: the logo, the main places, and for a
-// signed-in player their streak, level and account menu (profile, theme, sign out), with on the 3D campus the clock and
-// its sky; Sign in otherwise; on wide screens a search of the subjects. One compact row, the one bar that stays at the
-// top, sliding away while you scroll down (styles/kit.css; guide: content-first-noise-reduction). On phones the main
-// places are in the tab bar at the bottom (TabBar.tsx).
+// The app's top bar, on every page but a class: the logo, the main places, and for a signed-in player their streak,
+// level and account menu (profile, theme, sign out), with on the 3D campus the clock and its sky; Sign in otherwise; on
+// wide screens a search of the subjects. One compact row, the one bar that stays at the top, sliding away while you
+// scroll down (styles/kit.css; guide: content-first-noise-reduction). On phones the main places are in the tab bar at
+// the bottom (TabBar.tsx).
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { XP_PER_LEVEL } from "@retainlearn/core";
@@ -18,12 +18,13 @@ import { Icon } from "#components/ui/Icon.tsx";
 import { Menu, MenuButton, MenuGroup, MenuLink, MenuRadio, MenuSeparator } from "#components/ui/Menu.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { SkeletonCircle, SkeletonLine } from "#components/ui/Skeleton.tsx";
-import { browserTimeZone, useCampus, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
+import { useCampus, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
 import { PHASES, phaseOf, useLocalHour } from "#features/campus/daytime.ts";
 import type { Phase } from "#features/campus/daytime.ts";
 import { guessView, shows3d } from "#features/campus/view.ts";
-import useLogout from "#hooks/useLogout.js";
+import { useLogout } from "#hooks/useLogout.ts";
 import { cx } from "#utils/cx.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import { mainPlaces } from "./navigation.ts";
 
 export function TopBar() {
@@ -82,7 +83,7 @@ export function TopBar() {
   );
 }
 
-// Searching the subjects from anywhere, on wide screens (the prototype's): it opens the subjects page with the search.
+// Searching the subjects from anywhere, on wide screens: it opens the subjects page with the search.
 // A real form to /subjects?search=, so it also works before the app's code has loaded.
 function SubjectSearch() {
   const navigate = useNavigate();
@@ -143,10 +144,10 @@ const SCHEMES: { value: SchemeChoice; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-// The time where you are, and the part of the day it gives the 3D campus's sky (the prototype's Display chip): on the
-// campus in 3D only, where the sky shows. Its menu: your time and time zone, then the sky, following your time or
-// always one part of the day, saved to your account (the theme is the account menu's). While the campus loads, its
-// shape, if this browser last showed the campus in 3D, so the bar doesn't move when it arrives.
+// The time where you are, and the part of the day it gives the 3D campus's sky: on the campus in 3D only, where the sky
+// shows. Its menu: your time and time zone, then the sky, following your time or always one part of the day, saved to
+// your account (the theme is the account menu's). While the campus loads, its shape, if this browser last showed the
+// campus in 3D, so the bar doesn't move when it arrives.
 function SkyMenu() {
   const { pathname } = useLocation();
   const campus = useCampus();

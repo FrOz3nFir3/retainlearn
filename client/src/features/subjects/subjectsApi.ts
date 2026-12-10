@@ -5,7 +5,7 @@
 // on your campus marks the campus and the report card (its count of subjects) out of date.
 import { subjectName } from "@retainlearn/core";
 import type { AddedSubject, NewStudySetBody, StudySetMade, Subject, SubjectsPage } from "@retainlearn/core";
-import { apiSlice } from "#api/apiSlice.js";
+import { apiSlice } from "#api/apiSlice.ts";
 
 export const subjectsApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Subjects", "Subject", "Campus", "ReportCard", "Profile", "AuthoredSets"] }).injectEndpoints({
   endpoints: (build) => ({

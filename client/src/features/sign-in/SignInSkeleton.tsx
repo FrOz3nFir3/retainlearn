@@ -1,7 +1,7 @@
-// The sign-in page's frame (/sign-in, /sign-up; the prototype's Login) and its skeleton (PLAN 14.15): full screen, the
-// form's side with the logo, its heading and the switch between signing in and signing up, and on wide screens the
-// campus with what it's like. The page fills the frame with Google's button and the form; the skeleton, loaded with
-// the app, fills it with their shapes while the page's code arrives.
+// The sign-in page's frame (/sign-in, /sign-up) and its skeleton (PLAN 14.15): full screen, the form's side with the
+// logo, its heading and the switch between signing in and signing up, and on wide screens the campus with what it's
+// like. The page fills the frame with Google's button and the form; the skeleton, loaded with the app, fills it with
+// their shapes while the page's code arrives.
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";

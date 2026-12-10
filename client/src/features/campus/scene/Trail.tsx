@@ -1,4 +1,4 @@
-// The path you follow, drawn on the ground (the prototype's Trail): a walkable route from where you stand to the door of
+// The path you follow, drawn on the ground: a walkable route from where you stand to the door of
 // your current step's building, as pulsing amber dots, gone while you walk and back from where you stop; at its end a
 // label, "{path}: step n of N", which steps aside while you stand there (the door's own "Go into …" takes over). Only
 // on your campus, when your current step's subject has its building there. It follows your character only as you start
@@ -7,11 +7,12 @@ import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { CampusPath } from "@retainlearn/core";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { Label } from "./Label.tsx";
 import type { CampusBuilding } from "./layout.ts";
 import { findPath } from "./nav.ts";
 import type { Nav } from "./nav.ts";
-import { doorPoint, prefersReducedMotion } from "./util.ts";
+import { doorPoint } from "./util.ts";
 import { you } from "./you.ts";
 
 export function Trail({ path, building, nav }: { path: CampusPath; building: CampusBuilding; nav: Nav }) {

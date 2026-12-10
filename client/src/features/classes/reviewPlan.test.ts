@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ProgressView, StudySetContent } from "@retainlearn/core";
 import type { RecallPoint } from "./recallPoints.ts";
-import { byPoints, keptReview, planReview, pointsResult } from "./reviewPlan.ts";
+import { classPath } from "./modes.ts";
+import { byPoints, keptReview, planReview, pointsResult, reviewEnd } from "./reviewPlan.ts";
 
 const when = { today: "2026-11-24", timeZone: "Asia/Kolkata" };
 const point = (key: string): RecallPoint => ({ key, kind: "label", label: key, cue: true, html: `<p>${key}</p>`, section: null, items: 1, at: 0 });
@@ -117,4 +118,22 @@ test("a flashcard reviewed point by point is known from 80% of them, and names t
   const four = pointsResult(card, { a: true, b: true, c: true, d: true, var: false });
   assert.deepEqual([four.knew, four.known, four.weight, four.missed], [true, 4, 5, ["Hoisting › var"]]);
   assert.equal(pointsResult(card, { a: true, b: true, c: true }).knew, false);
+});
+
+test("a review's end offers what comes next: the round's quiz, a retry of what you missed, or your pick's questions", () => {
+  // A question on each of the first round's six flashcards.
+  const quizzed: StudySetContent = { ...set, questions: Array.from({ length: 6 }, (_, i) => ({ _id: `q${i + 1}`, question: "<p>Q</p>", answer: "A", wrongAnswers: ["B"], flashcardId: `f${i + 1}`, difficulty: null, explanation: "" })) };
+  const seen = Object.fromEntries(["f1", "f2", "f3", "f4", "f5", "f6"].map((id) => [id, { seenAt: new Date("2026-11-24T08:00:00Z"), missedOn: null }]));
+  const round1 = planReview(quizzed, null, false, when, {}, pointsOf);
+  const end = reviewEnd({ set: quizzed, progress: null, mine: seen, when, mode: "review", plan: round1, pointsOf });
+  assert.deepEqual([end.round?.n, end.next?.to, end.next?.title], [1, `${classPath("s", "quiz")}?round=1`, "Next: quiz round 1"]);
+  // Going over what you missed, with two quiz questions missed: a retry of them.
+  const missed = { ...progress({}), questions: { q1: { missedOn: "2026-11-23" }, q2: { missedOn: "2026-11-23" } } } as ProgressView;
+  const over = reviewEnd({ set: quizzed, progress: missed, mine: {}, when, mode: "reviewMissed", plan: { ...round1, round: null, picked: false }, pointsOf });
+  assert.deepEqual([over.next?.to, over.next?.title], [classPath("s", "retryMissed"), "Next: retry 2 quiz questions you missed"]);
+  // Your pick: the questions on the flashcards you picked.
+  const pick = reviewEnd({ set: quizzed, progress: null, mine: {}, when, mode: "review", plan: { flashcards: round1.flashcards.slice(0, 2), round: null, picked: true }, pointsOf });
+  assert.equal(pick.next?.to, `${classPath("s", "quiz")}?ids=q1,q2`);
+  // A path's step: nothing next.
+  assert.equal(reviewEnd({ set: quizzed, progress: null, mine: {}, when, mode: "review", plan: { flashcards: round1.flashcards, round: null, picked: false }, pointsOf }).next, null);
 });

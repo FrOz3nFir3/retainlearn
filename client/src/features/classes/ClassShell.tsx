@@ -2,6 +2,7 @@
 // it, and a sticky bar of actions at the bottom (within the phone's safe area). track: the class's own progress in the
 // header instead of a bar (a quiz's balls), so it stays in sight however far you scroll. Someone not signed in can
 // try a class, and is told signing in saves it.
+import { useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { ClassMode } from "@retainlearn/core";
@@ -9,12 +10,35 @@ import { useSignedIn } from "#app/hooks.ts";
 import { Bar } from "#components/ui/Bar.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { IconButton } from "#components/ui/IconButton.tsx";
+import { Button } from "#components/ui/Button.tsx";
 import { CLASS_KINDS, setPath } from "./modes.ts";
 
 // Where Leave and "Back to…" go: where the class was started from (the campus passes it), else the set's classroom.
 export function useReturnTo(setId: string): string {
   const state = useLocation().state as { returnTo?: string } | null;
   return state?.returnTo ?? setPath(setId);
+}
+
+// Focus that follows a class from the keyboard. handOff(), as the class moves on (an answer given, Next, a flashcard
+// done): if the focus shows (it came from the keyboard), what comes next takes it, through takeFocus as its ref: Next,
+// the next question or flashcard, the summary. So it's never lost to the page as buttons and questions are replaced,
+// and a screen reader reads where it lands (guide: manage focus to updated content). After a click nothing takes it:
+// a focus no one can see would turn the next Space into a press.
+export function useFocusHandOff(): { handOff: () => void; takeFocus: (el: HTMLElement | null) => void } {
+  const pending = useRef(false);
+  return useMemo(
+    () => ({
+      handOff: () => {
+        pending.current = document.activeElement?.matches(":focus-visible") === true;
+      },
+      takeFocus: (el: HTMLElement | null) => {
+        if (!el || !pending.current) return;
+        pending.current = false;
+        el.focus();
+      },
+    }),
+    [],
+  );
 }
 
 type Props = {
@@ -24,12 +48,9 @@ type Props = {
   progress?: number;
   track?: ReactNode;
   bar?: ReactNode;
-  problem?: string | null; // said over the class, signed in: answers that didn't save (SAVE_FAILED)
+  problem?: string | null; // said over the class: answers not saved (useSaveProblem)
   children: ReactNode;
 };
-
-// What a class says when some of its answers couldn't be saved (useSaveFailed).
-export const SAVE_FAILED = "Some answers didn't save: check your connection. The ones after save as usual once you're back online.";
 
 export function ClassShell({ set, mode, progressText, progress, track, bar, problem, children }: Props) {
   const navigate = useNavigate();
@@ -98,7 +119,7 @@ export function ClassFrame({ leave, eyebrow, title, progressText, below, notice,
         {below}
       </header>
       {notice && <div className="mx-auto max-w-3xl px-4 pt-3">{notice}</div>}
-      {/* Not a <main>: the class is inside the page's own (App.jsx), and a page has one. */}
+      {/* Not a <main>: the class is inside the page's own (App.tsx), and a page has one. */}
       <div className="mx-auto max-w-3xl px-4 pt-4 pb-40">{children}</div>
       {bar && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-ink/[0.06] bg-surface/92 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl">
@@ -121,9 +142,9 @@ export function Resumed({ text, onRestart }: { text: string; onRestart: () => vo
     <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-brand/[0.07] px-3.5 py-2.5 text-sm">
       <Icon name="review" className="size-4 shrink-0 text-brand" />
       <span className="flex-1">{text}</span>
-      <button type="button" className="cursor-pointer font-semibold text-brand hover:underline" onClick={onRestart}>
+      <Button tone="link" onClick={onRestart}>
         Start over
-      </button>
+      </Button>
     </div>
   );
 }

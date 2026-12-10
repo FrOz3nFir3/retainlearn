@@ -7,9 +7,7 @@ import type { ProgressDoc } from "#models/progress/progress.mongo.ts";
 import { applyAnswers, dayKey } from "@retainlearn/core";
 import type { ClassInProgress, ClassMode, FlashcardProgress, GivenAnswer, ProgressView, QuestionProgress, ReportCardSet, SaveAnswers } from "@retainlearn/core";
 import type { StudySetOutline } from "#models/studySets/studySets.model.ts";
-
-const oid = (id: string) => new Types.ObjectId(id);
-const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
+import { isDuplicateKey, oid } from "#models/db.ts";
 
 // The classes that are quizzes: the ones counted in progress.quiz, and cleared by resetQuiz.
 const QUIZ_MODES: readonly ClassMode[] = ["quiz", "retryMissed"];
@@ -72,7 +70,8 @@ export async function resetQuiz(userId: string, setId: string): Promise<{ view: 
           },
         },
       ],
-      { new: true },
+      // A pipeline (the update reads the document's own values), which Mongoose 9 takes only when asked.
+      { returnDocument: "after", updatePipeline: true },
     ).lean<ProgressDoc>(),
     reviews(userId, setId),
   ]);

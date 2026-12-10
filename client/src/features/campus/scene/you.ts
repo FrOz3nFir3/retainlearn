@@ -1,4 +1,4 @@
-// Your character's live state (the prototype's scene/you.js), shared by the camera, the coach and the world's taps
+// Your character's live state, shared by the camera, the coach and the world's taps
 // without re-rendering React, and kept while you're away from the campus, so you're where you were when you come back:
 // - pos: where you stand; moving: on the move this frame;
 // - follow: the camera keeps you in view (on while you walk, off once you drag the map yourself);

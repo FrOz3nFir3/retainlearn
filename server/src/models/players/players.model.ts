@@ -5,13 +5,13 @@ import Player, { SETTINGS_DEFAULTS } from "#models/players/players.mongo.ts";
 import type { PlayerDoc } from "#models/players/players.mongo.ts";
 import { BOT_LEVELS, currentStreak, daysBetween, levelOf, streakAfterClass, trophiesAfter } from "@retainlearn/core";
 import type { BotLevel, Campus, CoachPatchBody, Day, ReportCard, SettingsPatchBody, StadiumChoice, Streak } from "@retainlearn/core";
+import { isDuplicateKey } from "#models/db.ts";
 
 // A subject's summary, as the rules work it out from your progress in it (services/campus.ts). Stored on the player
 // with its plot: the place of its building on the campus.
 export type SubjectSummary = { category: string; started: number; mastery: number; missed: number; lastAt: Date | null };
 type StoredSubject = PlayerDoc["subjects"][number];
 
-const isDuplicateKey = (error: unknown) => (error as { code?: number } | null)?.code === 11000;
 const streakOf = (player: Pick<PlayerDoc, "streak"> | null): Streak => ({
   count: player?.streak?.count ?? 0,
   lastDay: player?.streak?.lastDay ?? null,
@@ -150,7 +150,7 @@ export async function addXp(userId: string, xp: number): Promise<void> {
 }
 
 // The last bell's reward, when it rings (bonus: 0 when it didn't): its bonus XP, and from the first time on, the
-// fountain on the campus's quad (the prototype's unlock), in the same write.
+// fountain on the campus's quad, in the same write.
 export async function addBellBonus(userId: string, bonus: number): Promise<void> {
   if (bonus) await Player.updateOne({ _id: userId }, { $inc: { xp: bonus }, $addToSet: { unlocks: "fountain" } });
 }

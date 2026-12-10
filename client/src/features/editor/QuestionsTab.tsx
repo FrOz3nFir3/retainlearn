@@ -1,9 +1,9 @@
-// The editor's quiz questions (the prototype's QuizzesTab) on your changes (PLAN 14.14): a list to search and to narrow
-// (in the address, ?flashcard=: one flashcard's questions, so a flashcard's count links here, the ones not linked, or
-// the ones with no "why"), each with its right answer, its options, its why (the flashcard that teaches it, or an
-// explanation) and its difficulty, marked while your changes to it aren't saved, with its Undo; and its buttons: edit,
-// move up or down, delete. The questions with no why are counted at the top, with the screen that links them. Select
-// several to delete them, or paste several to add them. A guest can open each one to read it.
+// The editor's quiz questions on your changes (PLAN 14.14): a list to search and to narrow (in the address,
+// ?flashcard=: one flashcard's questions, so a flashcard's count links here, the ones not linked, or the ones with no
+// "why"), each with its right answer, its options, its why (the flashcard that teaches it, or an explanation) and its
+// difficulty, marked while your changes to it aren't saved, with its Undo; and its buttons: edit, move up or down,
+// delete. The questions with no why are counted at the top, with the screen that links them. Select several to delete
+// them, or paste several to add them. A guest can open each one to read it.
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { EDITING } from "@retainlearn/core";

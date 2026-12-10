@@ -92,7 +92,7 @@ try {
   // Reduced motion (today's mark cleared, as a new day would): the toast, but the bell stays still.
   const b = await open({ reducedMotion: "reduce" });
   await b.page.goto(`${BASE}/privacy`);
-  await b.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("retainlearn:bell:")).forEach((k) => localStorage.removeItem(k)));
+  await b.page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("retainlearn:bell")).forEach((k) => localStorage.removeItem(k)));
   await campus(b.page);
   if (await b.page.getByRole("dialog").count()) await b.page.keyboard.press("Escape");
   await bellToast(b.page).waitFor({ timeout: 4000 }).catch(() => {});

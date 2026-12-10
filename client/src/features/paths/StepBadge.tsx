@@ -1,5 +1,5 @@
-// A room's place in the path you follow (the prototype's StepBadge): "Step n", ticked once it's done with nothing
-// missed, "now" while it's your current step. compact: the number alone (a 3D room's label).
+// A room's place in the path you follow: "Step n", ticked once it's done with nothing missed, "now" while it's your
+// current step. compact: the number alone (a 3D room's label).
 import { cx } from "#utils/cx.ts";
 import type { StepBadgeInfo } from "./pathView.ts";
 

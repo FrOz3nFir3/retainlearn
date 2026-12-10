@@ -1,9 +1,10 @@
-// "Why?" for a quiz question (the prototype's ui/Why.jsx): its editors' explanation first, when it has one, with its
-// linked flashcard behind "Read flashcard N"; else the part of its flashcard that answers it, under the flashcard's
-// question and the part's title, with the whole flashcard a tap away (why.ts finds the part). A question with neither
-// gets the closest flashcard, said to be a guess, or else a note that nothing explains it yet.
+// "Why?" for a quiz question: its editors' explanation first, when it has one, with its linked flashcard behind "Read
+// flashcard N"; else the part of its flashcard that answers it, under the flashcard's question and the part's title,
+// with the whole flashcard a tap away (why.ts finds the part). A question with neither gets the closest flashcard, said
+// to be a guess, or else a note that nothing explains it yet.
 import { useMemo, useState } from "react";
 import { RichText } from "#components/ui/RichText.tsx";
+import { Button } from "#components/ui/Button.tsx";
 import { cx } from "#utils/cx.ts";
 import { textOf } from "#utils/safeHtml.ts";
 import { whySource } from "./why.ts";
@@ -59,9 +60,9 @@ function FlashcardPart({ source, className }: { source: WhySource; className?: s
       <RichText html={source.flashcard.question} className="mt-1 line-clamp-2 !text-sm font-semibold" />
       <RichText html={whole ? source.flashcard.answer : source.passage.html} className="mt-2 !text-sm" />
       {source.passage.partial && (
-        <button type="button" aria-expanded={whole} className="mt-2 cursor-pointer text-sm font-semibold text-brand hover:underline" onClick={() => setWhole((w) => !w)}>
+        <Button tone="link" aria-expanded={whole} className="mt-2 text-sm" onClick={() => setWhole((w) => !w)}>
           {whole ? "Show just the part that answers it" : "Read the whole flashcard"}
-        </button>
+        </Button>
       )}
     </div>
   );

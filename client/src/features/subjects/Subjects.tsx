@@ -1,7 +1,6 @@
-// Every subject (/subjects, the prototype's Directory): search, 12 a page, each subject's counts, and a new subject
-// (opened at once from the campus's "Add a subject": ?add=1). A signed-in player also sees which are on their campus,
-// and can put one there. The search and the page are in the address, so a search can be shared and the back button
-// comes back to it.
+// Every subject (/subjects): search, 12 a page, each subject's counts, and a new subject (opened at once from the
+// campus's "Add a subject": ?add=1). A signed-in player also sees which are on their campus, and can put one there. The
+// search and the page are in the address, so a search can be shared and the back button comes back to it.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -17,11 +16,11 @@ import { Icon } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { Pager, usePageHeading } from "#components/ui/Pager.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
-import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
+import { useCampus, useToday } from "#features/campus/campusApi.ts";
 import { pennantOf, subjectPath } from "#features/campus/subjects.ts";
-import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
+import { useAddressSearch } from "#hooks/useAddressSearch.ts";
 import { cx } from "#utils/cx.ts";
-import { plural } from "#utils/format.ts";
+import { browserTimeZone, daysAgoInWords, plural } from "#utils/format.ts";
 import { problemOf } from "#api/problem.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { useAddSubjectMutation, useGetSubjectsQuery } from "./subjectsApi.ts";
@@ -51,7 +50,7 @@ export default function Subjects() {
   const list = useGetSubjectsQuery({ search, page });
   const session = useSession();
   const signedIn = session === "in";
-  // In 3D, the subjects list is a panel over the campus (D-20), the prototype's directory.
+  // In 3D, the subjects list is a panel over the campus (D-20).
   const world = useWorld();
   const overWorld = world.shown && world.view.kind === "directory";
   const campus = useCampus(!signedIn);
@@ -78,16 +77,7 @@ export default function Subjects() {
   }, [addAsked, setParams]);
   const heading = usePageHeading(page);
 
-  // The box leads while you type; it follows the address when that changes from elsewhere (the back button, a link),
-  // so a space at the end of what you're typing isn't taken away.
-  const [typed, setTyped] = useState(search);
-  useEffect(() => setTyped((t) => (t.trim() === search ? t : search)), [search]);
-  // What's typed goes into the address after a pause, back on page 1. Replaced, so the back button skips each letter.
-  useEffect(() => {
-    if (typed.trim() === search) return;
-    const timer = setTimeout(() => setParams(directoryParams(typed.trim(), 1), { replace: true }), 300);
-    return () => clearTimeout(timer);
-  }, [typed, search, setParams]);
+  const [typed, setTyped] = useAddressSearch(search, (text) => setParams(directoryParams(text, 1), { replace: true }));
 
   const onCampus = signedIn && campus.data ? new Set(campus.data.subjects.map((s) => s.category)) : null;
   const add = async (name: string) => {

@@ -1,12 +1,13 @@
-// The people on your campus (the prototype's scene/People.jsx): students about the quad, more of them the more you've
+// The people on your campus: students about the quad, more of them the more you've
 // mastered; you; and your coach. With reduced motion, nobody walks: students stand about, you're simply where you
 // asked to go, and your coach is simply beside you.
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import type { Coach as CoachLook } from "#features/campus/coach.ts";
 import { cx } from "#utils/cx.ts";
-import type { Coach as CoachLook } from "../coach.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { pointer } from "./Building.tsx";
 import { KitPerson, PEOPLE_COUNT, YOU_VARIANT } from "./kit.tsx";
 import type { Dress, PersonApi } from "./kit.tsx";
@@ -15,7 +16,7 @@ import type { CampusBuilding } from "./layout.ts";
 import { findPath, free, pathLength } from "./nav.ts";
 import type { Nav } from "./nav.ts";
 import { OFFICE } from "./places.ts";
-import { COLORS, doorPoint, prefersReducedMotion } from "./util.ts";
+import { COLORS, doorPoint } from "./util.ts";
 import { setAt, setHeaded, you } from "./you.ts";
 
 const turnTo = (a: number, b: number, t: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;

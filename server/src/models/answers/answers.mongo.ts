@@ -1,6 +1,4 @@
 import { Schema, model } from "mongoose";
-import type { InferSchemaType, Types } from "mongoose";
-import type { Lean } from "#models/lean.ts";
 
 // Every answer, from the day the new screens go live: never edited, and never read while answering a request (later
 // features read it: measured difficulty, ghosts, ratings). A time-series collection, made as one by
@@ -23,7 +21,5 @@ const answerSchema = new Schema(
   },
   { timeseries: { timeField: "at", metaField: "meta", granularity: "seconds" }, versionKey: false }
 );
-
-export type AnswerDoc = Lean<InferSchemaType<typeof answerSchema>> & { _id: Types.ObjectId };
 
 export default model("Answer", answerSchema, "answers");

@@ -11,6 +11,7 @@ export * from "./closestFlashcards.ts";
 export * from "./next.ts";
 export * from "./paths.ts";
 export * from "./answerTime.ts";
+export * from "./random.ts";
 export * from "./bots.ts";
 export * from "./match.ts";
 export * from "./penalties.ts";

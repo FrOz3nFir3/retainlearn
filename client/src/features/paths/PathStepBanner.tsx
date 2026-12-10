@@ -1,6 +1,6 @@
-// A classroom's place in the path you follow (the prototype's step banner): "Step n of N in {path}", where it stands
-// (mastered, your current step, open, or later in the path), and "Skip with a test" while it isn't done (it has
-// questions; the test's rules on hover); once it's done, the way to your current step instead.
+// A classroom's place in the path you follow: "Step n of N in {path}", where it stands (mastered, your current step,
+// open, or later in the path), and "Skip with a test" while it isn't done (it has questions; the test's rules on
+// hover); once it's done, the way to your current step instead.
 import { Link } from "react-router-dom";
 import { TEST_OUT } from "@retainlearn/core";
 import type { PathView, When } from "@retainlearn/core";

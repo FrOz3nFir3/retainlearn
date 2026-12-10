@@ -4,24 +4,19 @@
 // (guide: motion, WCAG 2.2.2) and a button for each step; it holds still while the pointer or focus is on it, and never
 // moves for someone who asked for less motion. To screen readers, a carousel of slides named by their place (guide:
 // carousel); the step on show is read out only once it's yours to move (paused).
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Chip } from "#components/ui/Chip.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
+import { useMedia } from "#hooks/useMedia.ts";
 import { cx } from "#utils/cx.ts";
+import { REDUCED_MOTION } from "#utils/motion.ts";
 
 const STEPS = ["Question", "Answer", "Quiz"] as const;
 const EVERY = 3800; // ms on each step
 
-const lessMotionQuery = typeof window !== "undefined" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-const subscribe = (onChange: () => void) => {
-  lessMotionQuery?.addEventListener("change", onChange);
-  return () => lessMotionQuery?.removeEventListener("change", onChange);
-};
-const useLessMotion = () => useSyncExternalStore(subscribe, () => lessMotionQuery?.matches ?? false, () => false);
-
 export function ClassDemo({ className }: { className?: string }) {
-  const lessMotion = useLessMotion();
+  const lessMotion = useMedia(REDUCED_MOTION);
   const [step, setStep] = useState(0);
   const [paused, setPaused] = useState(false);
   const [holding, setHolding] = useState(false); // the pointer or focus is on it

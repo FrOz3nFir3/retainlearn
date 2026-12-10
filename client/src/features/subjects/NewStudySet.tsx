@@ -1,6 +1,6 @@
-// "New study set" in a subject (the prototype's NewSetModal): its topic and the part of it the set covers, checked as
-// you leave each field and on submit, by the rules the server checks them with. Created, its editor opens, to add its
-// flashcards, and its subject goes on your campus if it isn't there yet (your sets live in your buildings).
+// "New study set" in a subject: its topic and the part of it the set covers, checked as you leave each field and on
+// submit, by the rules the server checks them with. Created, its editor opens, to add its flashcards, and its subject
+// goes on your campus if it isn't there yet (your sets live in your buildings).
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
@@ -8,9 +8,9 @@ import { NewStudySet as NewStudySetBody, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC
 import { Button } from "#components/ui/Button.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { Field, inputClass, schemaRule, useFieldErrors } from "#components/ui/Field.tsx";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { problemOf } from "#api/problem.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import { useAddSubjectMutation, useCreateStudySetMutation } from "./subjectsApi.ts";
 
 const FORM = "new-study-set";

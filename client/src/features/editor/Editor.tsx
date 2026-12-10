@@ -1,11 +1,11 @@
-// A study set's editor (/study-sets/:id/edit; the prototype's Tools screen, PLAN 14.14): its flashcards, its quiz
-// questions, suggestions, its reviewers and its history, as tabs (?view=), with the set's details behind a button
-// (?details=open opens them: the classroom's "Edit details" links here). What you change waits on this device, marked,
-// until the bar at the bottom saves it (the set's reviewers, its author among them) or sends it as your one suggestion
-// (anyone else signed in); a guest can look. Someone else's save meanwhile is applied under your changes, and what
-// clashes waits at the top. While the set, who you are and your suggestion load, its skeleton.
+// A study set's editor (/study-sets/:id/edit; PLAN 14.14): its flashcards, its quiz questions, suggestions, its
+// reviewers and its history, as tabs (?view=), with the set's details behind a button (?details=open opens them: the
+// classroom's "Edit details" links here). What you change waits on this device, marked, until the bar at the bottom
+// saves it (the set's reviewers, its author among them) or sends it as your one suggestion (anyone else signed in); a
+// guest can look. Someone else's save meanwhile is applied under your changes, and what clashes waits at the top. While
+// the set, who you are and your suggestion load, its skeleton.
 import { useMemo, useRef, useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { StudySetContent, SuggestionView } from "@retainlearn/core";
 import { useMyUsername } from "#app/hooks.ts";
 import { useSession } from "#app/session.ts";
@@ -90,6 +90,7 @@ type Props = {
 
 function EditorView({ set, access, reviewers, mine, suggestions, suggestionsFailed, retrySuggestions, refetch }: Props) {
   const location = useLocation();
+  const navigate = useNavigate();
   const username = useMyUsername();
   const [params, setParams] = useSearchParams();
   const tabsId = useTabsId();
@@ -130,9 +131,13 @@ function EditorView({ set, access, reviewers, mine, suggestions, suggestionsFail
       },
       { replace: true },
     );
-  // The details' dialog is in the address, so the classroom can link to it and Back closes it.
+  // The details' dialog is in the address, so the classroom can link to it and Back closes it. Opened here, it's a step
+  // of its own in the history, which closing goes back over: replacing it would leave this page in the history twice,
+  // and Back would then seem to do nothing. Opened from a link, closing it replaces the address.
   const detailsOpen = access !== "guest" && params.get("details") === "open";
-  const showDetails = (show: boolean) =>
+  const openedHere = (location.state as { details?: "here" } | null)?.details === "here";
+  const showDetails = (show: boolean) => {
+    if (!show && openedHere) return void navigate(-1);
     setParams(
       (p) => {
         const out = new URLSearchParams(p);
@@ -140,8 +145,9 @@ function EditorView({ set, access, reviewers, mine, suggestions, suggestionsFail
         else out.delete("details");
         return out;
       },
-      { replace: !show },
+      show ? { state: { details: "here" } } : { replace: true },
     );
+  };
 
   return (
     <Page

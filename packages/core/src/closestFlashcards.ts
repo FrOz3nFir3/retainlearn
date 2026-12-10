@@ -1,9 +1,9 @@
-// Which flashcard teaches a quiz question, from the words they share (the prototype's data/match.js): a question linked
-// to no flashcard goes in the round of the flashcard closest to it (rounds.ts), "Why?" offers that flashcard as a guess
-// (the client's why.ts), and the editor suggests links with it. Plain TF-IDF cosine over words and code identifiers: no
-// index, no dependencies, no DOM.
-// Measured in the prototype on the real Programming questions (146 linked by their author): the author's flashcard was
-// the closest 60% of the time and in the closest 3 89% of the time, so a guess is always said to be one.
+// Which flashcard teaches a quiz question, from the words they share: a question linked to no flashcard goes in the
+// round of the flashcard closest to it (rounds.ts), "Why?" offers that flashcard as a guess (the client's why.ts), and
+// the editor suggests links with it. Plain TF-IDF cosine over words and code identifiers:
+// no index, no dependencies, no DOM.
+// Measured on the real Programming questions (146 linked by their author): the author's flashcard was the closest 60%
+// of the time and in the closest 3 89% of the time, so a guess is always said to be one.
 import { plainText } from "./answerTime.ts";
 import type { QuestionContent } from "./answerTime.ts";
 import type { FlashcardFields } from "./studySetChanges.ts";

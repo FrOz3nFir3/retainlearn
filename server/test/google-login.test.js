@@ -115,8 +115,17 @@ test("profile: Connect Google links the account Google confirms", async () => {
   mock.method(googleAuth, "verifyAccessToken", async () => ({ googleId: "google-ada", email: "ada@example.test", emailVerified: true }));
   const res = await t.api("/api/user", { method: "PATCH", headers: await asAda(), body: JSON.stringify({ googleAccessToken: "real" }) });
   assert.equal(res.status, 200);
-  assert.equal((await res.json()).googleId, "google-ada");
+  assert.equal((await res.json()).user.googleId, "google-ada");
   assert.equal(await googleIdOf(ids.author), "google-ada");
+});
+
+test("profile: a change answers with the account as it's stored, as a session check does", async () => {
+  const res = await t.api("/api/user", { method: "PATCH", headers: await asAda(), body: JSON.stringify({ name: "  Ada  Lovelace  " }) });
+  assert.equal(res.status, 200);
+  const { user } = await res.json();
+  assert.deepEqual([user.name, user.username, user.email], ["Ada  Lovelace", "ada_author", "ada@example.test"], "the name trimmed, as kept");
+  assert.ok(!Number.isNaN(Date.parse(user.joinedAt)), "when the account was made");
+  assert.deepEqual(Object.keys(user).filter((key) => ["password", "_id", "tokenVersion"].includes(key)), [], "nothing private");
 });
 
 test("profile: a Google token Google won't confirm links nothing", async () => {

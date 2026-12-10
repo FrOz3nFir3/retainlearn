@@ -1,21 +1,23 @@
-// A match (/stadium/match, PLAN 5.4, the prototype's Battle.jsx), full screen: the board always in view, a panel beside it
-// (wide screens) or under it (phones) with the intro, a card of yours read, the card in play or the result, and the
-// dock with your hand. Dealt by the server when the page opens (against the bot the stadium showed: ?bot=&seed=, on
-// ?subject=&topic= with &set= or &path=; or a path's final exam: ?exam=), kicked off from its intro (timed or relaxed,
-// with extra time or not), played here on core's rules (the bot choosing and answering from the match's seed), and
-// sent at the final whistle, to be replayed and checked before it counts. Leaving after kick-off asks first and counts
-// as a loss; closing the tab sends what you'd done, so your answers still count.
+// A match (/stadium/match, PLAN 5.4), full screen: the board always in view, a panel beside it (wide screens) or under
+// it (phones) with the intro, a card of yours read, the card in play or the result, and the dock with your hand. Dealt
+// by the server when the page opens (against the bot the stadium showed: ?bot=&seed=, on ?subject=&topic= with &set=
+// or &path=; or a path's final exam: ?exam=), kicked off from its intro (timed or relaxed, with extra time or not),
+// played here on core's rules (the bot choosing and answering from the match's seed), and sent at the final whistle, to
+// be replayed and checked before it counts. Leaving after kick-off asks first and counts as a loss; closing the tab
+// sends what you'd done, so your answers still count.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { BOTS, BOT_LEVELS, MATCH, advance, affordable, answerCard, answerSeconds, arenaKey, botMove, botReply, botThinkMs, isDoubled, isUnlocked, meetBots, nextCard, passTurn, plainText, playCard, startMatch, takeTimeOut } from "@retainlearn/core";
+import { ANSWER_TIME, BOTS, BOT_LEVELS, MATCH, advance, affordable, answerCard, answerSeconds, arenaKey, botMove, botReply, botThinkMs, isDoubled, isUnlocked, meetBots, nextCard, passTurn, plainText, playCard, startMatch, takeTimeOut } from "@retainlearn/core";
 import type { AnswerPick, MatchAction, MatchQuestion, MatchResult, MatchStart, MatchState, Side } from "@retainlearn/core";
 import { problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
+import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Confirm } from "#components/ui/Confirm.tsx";
 import { toast } from "#components/ui/Toast.tsx";
-import { browserTimeZone, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
+import { useSaveSettingsMutation } from "#features/campus/campusApi.ts";
 import { useMedia } from "#hooks/useMedia.ts";
 import { cx } from "#utils/cx.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import { matchHref, stadiumHref } from "./addresses.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { Board } from "./Board.tsx";
@@ -25,12 +27,13 @@ import type { BotMoment } from "./botLines.ts";
 import { EmoteMenu, Hand, Idle, Preview, PreviewActions, Question, QuestionFooter, Result } from "./MatchPanels.tsx";
 import type { Entry } from "./MatchPanels.tsx";
 import { CardDialog, clip } from "./PlayerCard.tsx";
-import { COST_COLOR, LETTERS, shuffledAnswers } from "./stadiumView.ts";
+import { COST_COLOR, LETTERS, focusOnMount, shuffledAnswers } from "./stadiumView.ts";
 import type { Shown } from "./stadiumView.ts";
 import { cardView } from "./MatchPanels.tsx";
 import { useFinishMatchMutation, useGetStadiumQuery, useKickOffMatchMutation, useStartMatchMutation } from "./stadiumApi.ts";
+import { useCountdown } from "./useCountdown.ts";
 import { WhyDialog } from "./WhyDialog.tsx";
-import { FrameMessage, KICK_OFF, MatchFrame, MatchIntro, MatchSkeleton, StadiumHeader, StadiumPanel, TurnLabel, WIDE, matchAsked } from "./MatchSkeleton.tsx";
+import { FrameMessage, MatchFrame, MatchIntro, MatchSkeleton, StadiumHeader, StadiumPanel, TurnLabel, WIDE, matchAsked } from "./MatchSkeleton.tsx";
 
 const wait = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -85,12 +88,19 @@ function MatchScreen() {
   const [relaxed, setRelaxed] = useState(false);
   const [extraTime, setExtraTime] = useState(false);
   const [s, setS] = useState<MatchState | null>(null);
+  // The match as it is now, for what acts on it from a timer or a key (the bot's moves, a clock running out, your
+  // answer): each acts only on this one, so one that comes late, after the match has moved on, does nothing rather than
+  // add a second move to a turn (the server refuses a match with one).
+  const latest = useRef<MatchState | null>(null);
+  const move = (next: MatchState | null) => {
+    latest.current = next;
+    setS(next);
+  };
   const actions = useRef<MatchAction[]>([]);
   const [log, setLog] = useState<Entry[]>([]);
   const [shown, setShown] = useState<Shown[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [peek, setPeek] = useState(false);
-  const [clock, setClock] = useState<{ limit: number; left: number } | null>(null);
   const answerSince = useRef(0);
   const timeOutUsed = useRef(false);
   const [looking, setLooking] = useState<Exclude<AnswerPick, null> | null>(null);
@@ -101,6 +111,7 @@ function MatchScreen() {
   const [pop, setPop] = useState<Pop | null>(null);
   const [say, setSay] = useState<Record<Side, Said>>({ me: null, bot: null });
   const [muted, setMuted] = useState(false);
+  const mutedNow = useRef(false); // read when a line is due, so muting also silences what the bot was about to say
   const [result, setResult] = useState<MatchResult | null>(null);
   const [finishError, setFinishError] = useState<string | null>(null);
   const leaving = useRef(false); // Leave confirmed: on the way out
@@ -111,14 +122,22 @@ function MatchScreen() {
 
   const speak = useCallback((side: Side, text: string | null, delay = 0) => {
     if (!text) return;
-    setTimeout(() => setSay((now) => ({ ...now, [side]: { text, key: Date.now() } })), delay);
+    setTimeout(() => {
+      if (side === "bot" && mutedNow.current) return;
+      setSay((now) => ({ ...now, [side]: { text, key: Date.now() } }));
+    }, delay);
   }, []);
   useEffect(() => {
     if (!say.me && !say.bot) return;
     const t = setTimeout(() => setSay({ me: null, bot: null }), 2800);
     return () => clearTimeout(t);
   }, [say]);
-  const botSays = (moment: BotMoment, delay = 900) => !muted && speak("bot", botLine(moment), delay);
+  const botSays = (moment: BotMoment, delay = 900) => speak("bot", botLine(moment), delay);
+  const mute = () => {
+    mutedNow.current = !mutedNow.current;
+    setMuted(mutedNow.current);
+    if (mutedNow.current) setSay((now) => ({ ...now, bot: null }));
+  };
 
   // A card on its way: the dot crosses on its clock (null: no clock, a relaxed match).
   const send = (by: Side, card: MatchQuestion, ms: number | null) => {
@@ -126,75 +145,80 @@ function MatchScreen() {
     setStage({ id: ++seq.current, by, cost: card.cost, level: card.level, power: card.power * (s && isDoubled(s) ? 2 : 1), start: at, end: ms == null ? null : at + ms });
   };
 
+  // Your answer clock (none in a relaxed match): running out is a miss.
+  const answerClock = useCountdown(() => {
+    const from = latest.current;
+    if (from?.phase === "answer" && from.play?.by === "bot") resolve(from, null);
+  });
+
   // The card in play answered (picked: an answer, or null when time ran out): what came of it, on the board and in the
-  // story; your answer to the bot's card is recorded with how long it took.
+  // story. Your answer to the bot's card is recorded with how long it took; given after your clock ran out (a busy or
+  // hidden tab can be late to say so), it counts as none, as the server counts it.
   const resolve = (from: MatchState, picked: AnswerPick) => {
     const play = from.play;
-    const next = answerCard(from, picked);
-    if (!play?.card || !next?.play) return;
+    if (from !== latest.current || !play?.card) return;
     const card = cards.get(play.card.id);
     if (!card) return;
-    if (play.by === "bot") actions.current.push({ kind: "answer", picked, ms: Math.round(performance.now() - answerSince.current), timeOut: timeOutUsed.current });
+    const ms = Math.round(performance.now() - answerSince.current);
+    const late = play.by === "bot" && !relaxed && ms > (answerSeconds(card.seconds, extraTime) + (timeOutUsed.current ? ANSWER_TIME.timeOut : 0)) * 1000;
+    const pick = late ? null : picked;
+    const next = answerCard(from, pick);
+    if (!next?.play) return;
+    if (play.by === "bot") actions.current.push({ kind: "answer", picked: pick, ms, timeOut: timeOutUsed.current });
     const result = next.play.result === "goal" ? "goal" : "stop";
     const defender: Side = play.by === "me" ? "bot" : "me";
-    setLog((l) => [...l, { turn: from.turn, by: play.by, card, picked, result, points: next.play?.points ?? 0, shown }]);
+    setLog((l) => [...l, { turn: from.turn, by: play.by, card, picked: pick, result, points: next.play?.points ?? 0, shown }]);
     setPop({ key: `${seq.current}-${Date.now()}`, kind: result, side: defender, points: next.play.points });
     setStage((st) => (st && !st.resolvedAt ? { ...st, result, resolvedAt: performance.now() } : st));
-    setClock(null);
+    answerClock.stop();
     setLooking(null);
     botSays(play.by === "me" ? (result === "goal" ? "hitBy" : "blocked") : result === "goal" ? "hits" : "youBlock", 1100);
-    setS(next);
+    move(next);
   };
   const pass = (from: MatchState) => {
+    if (from !== latest.current) return;
     const next = passTurn(from);
     if (!next) return;
     if (from.active === "me") actions.current.push({ kind: "pass" });
     setLog((l) => [...l, { turn: from.turn, by: from.active, card: null, picked: null, result: "pass", points: 0, shown: [] }]);
     setPop({ key: `${++seq.current}-${Date.now()}`, kind: "pass", side: from.active, points: 0 });
     setStage({ id: seq.current, by: from.active, cost: 0, level: 0, power: 0, start: performance.now(), end: null, pass: true, resolvedAt: performance.now() });
-    setS(next);
+    move(next);
   };
   const play = (cardId: string) => {
-    if (!s) return;
-    const next = playCard(s, cardId);
+    const from = latest.current;
+    const next = from && playCard(from, cardId);
     const card = cards.get(cardId);
     if (!next || !card) return;
     actions.current.push({ kind: "play", card: cardId });
     setSelected(null);
     setPeek(false);
     setShown(shuffledAnswers(card));
-    setS(next);
+    move(next);
   };
 
   // The bot's turn: a moment to choose, like a person, then a card (its clock starts yours) or a pass.
   useEffect(() => {
     if (!s || !bot || !match || s.phase !== "choose" || s.active !== "bot") return;
+    const from = s;
     const t = setTimeout(() => {
-      const card = botMove(s, bot, match.seed, misses);
-      if (!card) return pass(s);
+      if (from !== latest.current) return;
+      const card = botMove(from, bot, match.seed, misses);
+      if (!card) return pass(from);
       const question = cards.get(card.id);
-      const next = playCard(s, card.id);
+      const next = playCard(from, card.id);
       if (!question || !next) return;
       const limit = answerSeconds(card.seconds, extraTime);
       setShown(shuffledAnswers(question));
-      setClock(relaxed ? null : { limit, left: limit });
       answerSince.current = performance.now();
       timeOutUsed.current = false;
+      if (!relaxed) answerClock.start(limit, answerSince.current);
       send("bot", question, relaxed ? null : limit * 1000);
-      setS(next);
+      move(next);
     }, wait(1600, 3200));
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once each time the bot's turn comes
   }, [s?.phase, s?.active, s?.turn]);
-
-  // Your answer clock: running out is a miss.
-  useEffect(() => {
-    if (!s || s.phase !== "answer" || s.play?.by !== "bot" || !clock) return;
-    if (clock.left <= 0) return resolve(s, null);
-    const t = setTimeout(() => setClock((c) => c && { ...c, left: c.left - 1 }), 1000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the clock's tick
-  }, [s?.phase, clock]);
 
   // The bot answering your card, as a person would: it reads, looks over an answer or two, settles on one (4 to 18 s,
   // quicker when sure), and the reveal shows its pick. Meanwhile you can look at your own card's answer.
@@ -217,60 +241,41 @@ function MatchScreen() {
 
   // After each answer the match moves on by itself: a countdown you can see, longer after your own miss (the moment to
   // learn). It waits while Why? or one of your cards is open. Relaxed matches wait for you.
-  const [revealLeft, setRevealLeft] = useState<number | null>(null);
-  const revealTotal = useRef(1);
-  const reading = useRef(false);
-  reading.current = whyOpen || Boolean(readCard);
+  const nextTurn = useCountdown(() => onContinue(), whyOpen || Boolean(readCard));
   const onContinue = () => {
-    if (!s || s.phase !== "reveal") return;
+    const from = latest.current;
+    if (from?.phase !== "reveal") return;
     setWhyOpen(false);
     setPop(null);
-    const next = advance(s);
-    if (next) setS(next);
+    const next = advance(from);
+    if (next) move(next);
   };
   useEffect(() => {
-    if (!s || s.phase !== "reveal" || relaxed) return setRevealLeft(null);
+    if (!s || s.phase !== "reveal" || relaxed) return nextTurn.stop();
     const last = s.play;
-    revealTotal.current = !last?.card ? 5 : last.by === "bot" && last.result === "goal" ? 25 : last.result === "goal" ? 12 : 10;
-    setRevealLeft(revealTotal.current);
+    nextTurn.start(!last?.card ? 5 : last.by === "bot" && last.result === "goal" ? 25 : last.result === "goal" ? 12 : 10);
   }, [s?.phase, s?.turn, relaxed]); // eslint-disable-line react-hooks/exhaustive-deps
-  const counting = revealLeft != null;
-  useEffect(() => {
-    if (!counting) return;
-    const t = setInterval(() => {
-      if (!reading.current) setRevealLeft((n) => (n == null ? n : n - 1));
-    }, 1000);
-    return () => clearInterval(t);
-  }, [counting]);
-  useEffect(() => {
-    if (revealLeft === 0) onContinue();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the countdown runs out
-  }, [revealLeft]);
 
   // Your turn has a clock too, so a match can't stall: 30 s (45 with extra time) to send a card, then one is sent for
   // you (the one you're reading if you can afford it, else your cheapest), or you pass with none affordable.
   const myTurn = started && s?.phase === "choose" && s.active === "me";
   const playable = useMemo(() => new Set(myTurn && s ? affordable(s.me).map((c) => c.id) : []), [myTurn, s]);
-  const pickSeconds = MATCH.pickSeconds * (extraTime ? 1.5 : 1);
-  const [pickLeft, setPickLeft] = useState<number | null>(null);
-  useEffect(() => setPickLeft(myTurn && !relaxed ? pickSeconds : null), [myTurn, s?.turn, relaxed, pickSeconds]);
-  useEffect(() => {
-    if (pickLeft == null || !myTurn || !s) return;
-    if (pickLeft <= 0) {
-      const chosen = selected && playable.has(selected) ? selected : (affordable(s.me).toSorted((a, b) => a.cost - b.cost)[0]?.id ?? null);
-      if (chosen) {
-        toast(`Time's up: your ${cards.get(chosen) ? cardView(cards.get(chosen) as MatchQuestion).role : "card"} was sent`, "bell");
-        play(chosen);
-      } else {
-        toast("Time's up: you passed", "bell");
-        pass(s);
-      }
-      return;
+  const pickSeconds = answerSeconds(MATCH.pickSeconds, extraTime);
+  const pickClock = useCountdown(() => {
+    const from = latest.current;
+    if (from?.phase !== "choose" || from.active !== "me") return;
+    const chosen = selected && playable.has(selected) ? selected : (affordable(from.me).toSorted((a, b) => a.cost - b.cost)[0]?.id ?? null);
+    const card = chosen ? cards.get(chosen) : undefined;
+    if (chosen) {
+      toast(`Time's up: your ${card ? cardView(card).role : "card"} was sent`, "bell");
+      play(chosen);
+    } else {
+      toast("Time's up: you passed", "bell");
+      pass(from);
     }
-    const t = setTimeout(() => setPickLeft((n) => (n == null ? n : n - 1)), 1000);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the pick clock's tick
-  }, [pickLeft, myTurn]);
+  });
+  useEffect(() => (myTurn && !relaxed ? pickClock.start(pickSeconds) : pickClock.stop()), [myTurn, s?.turn, relaxed, pickSeconds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickLeft = myTurn ? pickClock.left : null;
   // Out of cards (a small scope): nothing to send, so you pass, as the bot does.
   useEffect(() => {
     if (!myTurn || !s || s.me.hand.length) return;
@@ -303,12 +308,15 @@ function MatchScreen() {
   const ladder = useGetStadiumQuery({ tz, subject: place.subject, topic: place.topic }, { skip: !relaxedWin });
 
   // Leaving after kick-off: asked first (a loss), then what you'd done is sent, so your answers count. Closing the tab
-  // sends it too, as it goes (a request kept alive past the page).
+  // sends it too, as it goes (a request kept alive past the page). If the browser kept the page (for Back) and shows it
+  // again after that, the match it shows is over: it loads afresh.
   const live = started && !over;
+  const sentLeft = useRef(false);
   const leaveNow = useCallback(
     async (keepalive = false) => {
       if (!match || sent.current) return;
       sent.current = true;
+      sentLeft.current = true;
       try {
         await finishMatch({ id: match._id, tz, actions: actions.current, left: true, keepalive }).unwrap();
       } catch {
@@ -329,12 +337,19 @@ function MatchScreen() {
       window.removeEventListener("pagehide", gone);
     };
   }, [live, match, leaveNow]);
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted && sentLeft.current) window.location.reload();
+    };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   const leave = () => navigate(backTo);
 
   const rematch = () => {
     sent.current = false;
     actions.current = [];
-    setS(null);
+    move(null);
     setMatch(null);
     setLog([]);
     setResult(null);
@@ -384,7 +399,7 @@ function MatchScreen() {
       return;
     }
     if (extraTime !== match.extraTime) void saveSettings({ extraTime });
-    setS(startMatch(match.mine, match.theirs, match.first));
+    move(startMatch(match.mine, match.theirs, match.first));
   };
 
   const current = s?.play?.card ? cards.get(s.play.card.id) : null;
@@ -426,7 +441,9 @@ function MatchScreen() {
       footer: (
         <div className="flex items-center gap-3">
           <span className="text-xs text-white/55">{match.first === "me" ? "You go first." : `${bot.name} goes first.`}</span>
-          <KickOff busy={kicking.isLoading} onKickOff={kickOffNow} />
+          <Button ref={focusOnMount} tone="amber" disabled={kicking.isLoading} className="ml-auto" onClick={() => void kickOffNow()}>
+            Kick off
+          </Button>
         </div>
       ),
     };
@@ -440,21 +457,16 @@ function MatchScreen() {
       body: <Result log={log} winner={s.winner} goldenGoal={s.goldenGoal} points={{ me: s.me.points, bot: s.bot.points }} bot={bot} result={result} error={finishError} exam={match.exam} />,
       footer: (
         <div className="flex flex-wrap justify-end gap-2">
-          <Link to={backTo} className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20">
+          <Link to={backTo} className={buttonClass("dark")}>
             {exam ? "Back to the path" : "Back to the stadium"}
           </Link>
           {/* A new deal waits for this match's result too: dealing sooner would leave this one before it counts. */}
-          <button
-            type="button"
-            disabled={!result && !finishError}
-            className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold text-white hover:bg-white/20 disabled:cursor-wait disabled:opacity-60"
-            onClick={rematch}
-          >
+          <Button tone="dark" disabled={!result && !finishError} className="disabled:cursor-wait!" onClick={rematch}>
             Rematch
-          </button>
+          </Button>
           {/* The next bot once the result's in, for the same reason: the one this win opened, or one already open. */}
           {won && result && nextBot && nextLevel && !exam && (!relaxed || isUnlocked(nextLevel, beaten)) && (
-            <Link to={matchHref(place, { level: nextLevel, seed })} replace className="rounded-xl bg-bell px-3 py-2 text-sm font-semibold text-night hover:bg-amber-400">
+            <Link to={matchHref(place, { level: nextLevel, seed })} replace className={buttonClass("amber")}>
               {result.unlocked ? `${BOTS[nextLevel].name} bot unlocked: play ${nextBot.name}` : `Play ${nextBot.name} (${BOTS[nextLevel].name})`}
             </Link>
           )}
@@ -478,18 +490,19 @@ function MatchScreen() {
           entry={entry}
           phase={phase}
           botName={bot.name}
-          clock={clock}
+          clock={answerClock.left != null ? { limit: answerClock.total, left: answerClock.left } : null}
           timeOuts={s.me.timeOuts}
           thinkingSince={thinkingSince}
-          revealLeft={revealLeft}
-          revealTotal={revealTotal.current}
+          revealLeft={nextTurn.left}
+          revealTotal={nextTurn.total}
           onTimeOut={() => {
-            const next = takeTimeOut(s);
+            const from = latest.current;
+            const next = from && takeTimeOut(from);
             if (!next) return;
             timeOutUsed.current = true;
-            setS(next);
-            setClock((c) => c && { limit: c.limit + 20, left: c.left + 20 });
-            setStage((st) => (st?.end ? { ...st, end: st.end + 20_000 } : st));
+            move(next);
+            answerClock.add(ANSWER_TIME.timeOut);
+            setStage((st) => (st?.end ? { ...st, end: st.end + ANSWER_TIME.timeOut * 1000 } : st));
           }}
           onWhy={() => setWhyOpen(true)}
           onContinue={onContinue}
@@ -536,7 +549,7 @@ function MatchScreen() {
               speak("me", text);
               botSays("reply", 1400);
             }}
-            onMute={() => setMuted((m) => !m)}
+            onMute={mute}
           />
         )}
       </StadiumHeader>
@@ -565,11 +578,11 @@ function MatchScreen() {
           {!wide && panel}
           {showDock && s && (
             <footer className="shrink-0 border-t border-white/10 bg-[#15123A]/70 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {pickLeft != null && myTurn && (
+              {pickLeft != null && (
                 <div className="mx-auto mb-1 h-1 max-w-2xl overflow-hidden rounded-full bg-white/10" aria-hidden="true">
                   <div
                     className={cx("h-full rounded-full transition-[width] duration-1000 ease-linear", pickLeft <= 5 ? "bg-rose-500" : pickLeft <= 10 ? "bg-bell" : "bg-mint")}
-                    style={{ width: `${(pickLeft / pickSeconds) * 100}%` }}
+                    style={{ width: `${(pickLeft / pickClock.total) * 100}%` }}
                   />
                 </div>
               )}
@@ -587,7 +600,7 @@ function MatchScreen() {
               <div className="mx-auto mt-2 flex max-w-2xl items-center gap-2 px-4 text-xs text-white/60">
                 <span className="min-w-0 flex-1 truncate">
                   {hint}
-                  {pickLeft != null && myTurn && <strong className={cx("ml-1.5 tabular-nums", pickLeft <= 10 ? "text-bell" : "text-white/80")}>{pickLeft <= 10 ? `, sent for you in ${pickLeft}s` : `, ${pickLeft}s`}</strong>}
+                  {pickLeft != null && <strong className={cx("ml-1.5 tabular-nums", pickLeft <= 10 ? "text-bell" : "text-white/80")}>{pickLeft <= 10 ? `, sent for you in ${pickLeft}s` : `, ${pickLeft}s`}</strong>}
                 </span>
                 {/* The card you'll draw next: more of its question on hover (title), as it's cut short here. */}
                 {upNext && (
@@ -600,9 +613,9 @@ function MatchScreen() {
                   </span>
                 )}
                 {myTurn && (
-                  <button type="button" className="shrink-0 rounded-lg bg-white/10 px-3 py-1.5 font-semibold text-white hover:bg-white/20" onClick={() => pass(s)}>
+                  <Button tone="dark" size="sm" className="shrink-0" onClick={() => pass(s)}>
                     Pass (+1 energy)
-                  </button>
+                  </Button>
                 )}
               </div>
               <p className="sr-only" aria-live="polite">
@@ -618,7 +631,7 @@ function MatchScreen() {
         <CardDialog
           card={cardView(readCard)}
           onClose={() => setReadCard(null)}
-          actions={revealLeft != null ? <span className="text-xs text-ink/50">The match waits while you read</span> : undefined}
+          actions={nextTurn.left != null ? <span className="text-xs text-ink/50">The match waits while you read</span> : undefined}
         />
       )}
       {whyOpen && entry?.card && (
@@ -627,7 +640,7 @@ function MatchScreen() {
           right={entry.result === "stop"}
           picked={entry.picked === null ? null : (entry.shown.find((o) => o.pick === entry.picked)?.html ?? null)}
           who={entry.by === "me" ? bot.name : "You"}
-          paused={revealLeft != null}
+          paused={nextTurn.left != null}
           onClose={() => setWhyOpen(false)}
           onContinue={s?.phase === "reveal" ? onContinue : null}
         />
@@ -650,16 +663,5 @@ function MatchScreen() {
         />
       )}
     </MatchFrame>
-  );
-}
-
-function KickOff({ busy, onKickOff }: { busy: boolean; onKickOff: () => void }) {
-  // Kick off gets the focus, without scrolling anything (autoFocus can).
-  const ref = useRef<HTMLButtonElement>(null);
-  useEffect(() => ref.current?.focus({ preventScroll: true }), []);
-  return (
-    <button ref={ref} type="button" disabled={busy} className={KICK_OFF} onClick={onKickOff}>
-      Kick off
-    </button>
   );
 }

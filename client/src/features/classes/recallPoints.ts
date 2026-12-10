@@ -1,11 +1,12 @@
-// Recall points: a flashcard's answer split into the parts you mark as remembered in a review (PLAN 5.x, the
-// prototype's data/points.js). It reads the answer's structure (bold lead-ins, lists, titled parts, code), so it needs
-// the browser's DOM, and lives here rather than in packages/core. The answer is parsed into a document that's never
-// shown, so nothing in it runs; a point's html is shown later through RichText, which sanitizes it.
+// Recall points: a flashcard's answer split into the parts you mark as remembered in a review (PLAN 5.x). It reads the
+// answer's structure (bold lead-ins, lists, titled parts, code), so it needs the browser's DOM, and lives here rather
+// than in packages/core. The answer is parsed into a document that's never shown, so nothing in it runs; a point's html
+// is shown later through RichText, which sanitizes it.
 // Each point has a key (its part and label), kept in your progress with what you marked, so the same point lines up
-// across reviews. The keys match the prototype's. A flashcard's editors can change what was worked out (its recall,
-// core's RecallOverrides): review it as one card, or per point, by key, rename a prompt, stop asking a point, split a
-// list into a point per bullet, or make a part no point asks a point (withOverrides).
+// across reviews. A flashcard's editors can change what was worked out (its recall, core's RecallOverrides): review it
+// as one card, or per point, by key, rename a prompt, stop asking a point, split a list into a point per bullet, or
+// make a part no point asks a point (withOverrides). Marks and overrides are stored by these keys, so a change to how
+// points are found must keep the keys, or move what's stored over.
 import type { RecallOverrides } from "@retainlearn/core";
 
 export type RecallPoint = {
@@ -46,6 +47,19 @@ const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const firstWords = (s: string, n = 5) => `${clean(s).split(" ").slice(0, n).join(" ")}…`;
 const wordCount = (s: string) => (clean(s).match(/\S+/g) ?? []).length;
 const trimTitle = (s: string) => s.replace(/[\s:.]+$/, "");
+// Text that's a title by its look: up to 90 characters, all or nearly all bold, as authors title the parts of a long
+// answer. The one rule for it, read alike here (a part of the recall points), by a question's why (why.ts) and by an
+// answer read whole (Note.tsx); each adds its own (a heading is a title here; the other two want 3 characters or more,
+// and recall points' keys, which marks are kept by, depend on this one's staying as it is).
+export function looksLikeTitle(el: Element): boolean {
+  const text = clean(el.textContent ?? "");
+  const bold = clean([...el.querySelectorAll("strong, b")].map((s) => s.textContent ?? "").join(" "));
+  return text.length <= 90 && bold.length >= text.length * 0.8;
+}
+
+// A part's title without its subtitle, where there's little room: "var - The Legacy Keyword" → "var".
+export const shortTitle = (title: string): string => title.split(/\s[-–—]\s/)[0] ?? title;
+
 // Captions and asides name what follows ("Output:" above a code block); they never start a part of the answer.
 const ASIDE = /^(notes?|tips?|important|warning|caution|examples?|for example|output|results?|usage|syntax|code)$/i;
 // The real editor wraps code in a div with a header bar ("code-block-wrapper"); pasted code is a bare <pre>.
@@ -115,8 +129,7 @@ function boldTerm(el: Element | undefined): string | null {
 function readParagraph(el: Element): { title: string; rest?: { text: string; html: string; el: Element } | null } | null {
   const text = clean(el.textContent ?? "");
   if (!text) return null;
-  const bold = clean([...el.querySelectorAll("strong, b")].map((s) => s.textContent ?? "").join(" "));
-  if (/^H[1-6]$/.test(el.tagName) || (text.length <= 90 && bold.length >= text.length * 0.8)) return { title: trimTitle(text) };
+  if (/^H[1-6]$/.test(el.tagName) || looksLikeTitle(el)) return { title: trimTitle(text) };
   const split = splitLead(el);
   if (split && split.lead.length <= 90 && (split.br || split.lead.endsWith(":"))) {
     const rest = clean(split.rest.textContent ?? "");

@@ -1,52 +1,16 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react-swc";
-import path from "path";
+import react from "@vitejs/plugin-react";
+import path from "node:path";
 import { analyzer } from "vite-bundle-analyzer";
-import compression from "compression";
-// TODO: check this later
-// import { cloudflare } from "@cloudflare/vite-plugin";
+
+// The fonts every first screen shows: the body's and the headings' upright latin faces (app/main.jsx imports them
+// all). Preloaded from the page's head: the app is drawn by JavaScript, so the browser would otherwise ask for them
+// only once the first screen is drawn, and the text would change font then. Only these two: preloading every face
+// would hold up the rest (guide: performance, "preload critical fonts", "don't preload all fonts").
+const FIRST_FONTS = [/\/plus-jakarta-sans-latin-wght-normal-[\w-]+\.woff2$/, /\/fraunces-latin-opsz-normal-[\w-]+\.woff2$/];
 
 export default defineConfig(() => {
-  const plugins = [
-    react({}),
-    // Custom compression plugin for dev mode
-    {
-      name: "dev-compression",
-      configureServer(server) {
-        console.log("🔧 Configuring compression middleware...");
-
-        server.middlewares.use(
-          compression({
-            level: 1, // Fast gzip compression (1-9, where 1 is fastest)
-
-            // Enable brotli with optimized settings for dev
-            brotli: {
-              enabled: true,
-              zlib: {
-                level: 1, // Fast brotli compression (0-11, where 1 is fast)
-                chunkSize: 1024, // Smaller chunks for faster processing
-              },
-            },
-
-            filter: (req) => {
-              // Skip HMR and dev-specific requests
-              if (req.url?.includes("/__vite_ping")) {
-                return false;
-              }
-
-              return true;
-            },
-
-            threshold: 512, // Compress files larger than 512 bytes
-          })
-        );
-
-        console.log(
-          "✅ Compression middleware (gzip + brotli) enabled for dev server"
-        );
-      },
-    },
-  ];
+  const plugins = [react()];
 
   // The build fails if any chunks import each other, directly or round a ring (static imports; a lazy page's dynamic
   // import isn't one): in a loop one chunk can run before another is ready, and a chunk failing as it loads reloads the
@@ -62,6 +26,25 @@ export default defineConfig(() => {
     },
   });
 
+  // The first fonts' preloads, once the build has named their files (with a hash). It fails if a font isn't found
+  // (renamed in a new version of its package), rather than ship a page without them.
+  let base = "/";
+  plugins.push({
+    name: "preload-first-fonts",
+    apply: "build",
+    configResolved(config) {
+      base = config.base;
+    },
+    transformIndexHtml: {
+      order: "post",
+      handler(_, { bundle }) {
+        const files = Object.keys(bundle ?? {}).filter((name) => FIRST_FONTS.some((font) => font.test(`/${name}`)));
+        if (files.length !== FIRST_FONTS.length) throw new Error(`preload-first-fonts: found ${files.join(", ") || "none"} for ${FIRST_FONTS.join(", ")}`);
+        return files.map((file) => ({ tag: "link", attrs: { rel: "preload", href: `${base}${file}`, as: "font", type: "font/woff2", crossorigin: true }, injectTo: "head" }));
+      },
+    },
+  });
+
   // Only add analyzer in analyze mode
   if (process.env.ANALYZE === "true") {
     plugins.push(analyzer());
@@ -72,10 +55,8 @@ export default defineConfig(() => {
     root: "src",
     publicDir: "../public",
     build: {
-      outDir: path.resolve(__dirname, "..", "server", "public"),
+      outDir: path.resolve(import.meta.dirname, "..", "server", "public"),
       emptyOutDir: true,
-      // Disable source maps in production to avoid size issues
-      sourcemap: false,
       // Never inline assets as base64 — small font subsets were getting
       // inlined into CSS as data: URIs, which the CSP correctly blocks
       // since font-src/style-src don't allow the data: scheme.
@@ -94,15 +75,6 @@ export default defineConfig(() => {
           },
         },
       },
-    },
-    resolve: {
-      alias: {
-        "highlight.js": path.resolve(__dirname, "node_modules/highlight.js"),
-      },
-    },
-    server: {
-      // increases asset size when perfroming build runs vite file server on same port fix this later
-      port: 5173,
     },
   };
 });

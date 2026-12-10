@@ -1,12 +1,8 @@
-import React, { Suspense, lazy } from "react";
-import {
-  createBrowserRouter,
-  RouterProvider,
-  Outlet,
-  ScrollRestoration,
-  useLocation,
-} from "react-router-dom";
+import { Suspense, lazy } from "react";
+import type { ComponentType } from "react";
+import { createBrowserRouter, RouterProvider, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { Helmet, HelmetProvider } from "@dr.pogodin/react-helmet";
+import type { ClassMode } from "@retainlearn/core";
 
 import { SiteFooter } from "#components/layout/SiteFooter.tsx";
 import { CrashScreen } from "#components/layout/CrashScreen.tsx";
@@ -62,7 +58,7 @@ const ReviewClass = lazy(() => import("#features/classes/ReviewClass.tsx"));
 const QuizClass = lazy(() => import("#features/classes/QuizClass.tsx"));
 const Editor = lazy(() => import("#features/editor/Editor.tsx"));
 
-const classRoute = (Class, mode, label) => (
+const classRoute = <M extends ClassMode>(Class: ComponentType<{ mode: M }>, mode: M, label: string) => (
   <Suspense fallback={<ClassSkeleton label={label} mode={mode} />}>
     <Class mode={mode} />
   </Suspense>
@@ -81,7 +77,7 @@ const HomeRoute = () =>
 // Each page's one address, for search engines (the site the server's sitemap names): its path without a trailing slash
 // and without anything after it (a search, a filter), so every variant of a page counts as that page (P2-10).
 const SITE = "https://retainlearn.com";
-const canonicalOf = (pathname) => `${SITE}${pathname.replace(/\/+$/, "") || "/"}`;
+const canonicalOf = (pathname: string): string => `${SITE}${pathname.replace(/\/+$/, "") || "/"}`;
 
 // The root layout: the top bar, the page, the footer, and on phones the tab bar; a class, and signing in or up, take
 // the whole screen instead. The page area is at least the screen's height under the top bar, so the footer always
@@ -111,7 +107,7 @@ const RootLayout = () => {
       {!inClass && <TabBar />}
       <Toasts />
       <ScrollRestoration
-        getKey={(location, matches) => {
+        getKey={(location) => {
           // Pages whose address changes as you use them (a search, the editor's tabs and filter) keep their place.
           if (location.search.includes("search") || location.pathname.startsWith("/subjects") || location.pathname.endsWith("/edit")) {
             return location.pathname;

@@ -1,4 +1,4 @@
-// The campus's light by the time of day (daylight.ts, the prototype's scene/Sky.jsx): the sky and fog colour, the sky
+// The campus's light by the time of day (daylight.ts): the sky and fog colour, the sky
 // and ground light, and the sun, which moves across the sky and casts the shadows (the moon after dark). After dark
 // the windows glow, the street lamps come on, and walls stop lighting themselves (setSkyLight). A new hour (a part
 // of the day you chose) eases in over a moment; with reduced motion it's there at once. g: the campus's size, which
@@ -6,9 +6,9 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { blankSky, mixSky, setSkyLight, skyAt, sunPosition } from "./daylight.ts";
 import type { SkyState } from "./daylight.ts";
-import { prefersReducedMotion } from "./util.ts";
 
 const EASE = 1.6; // seconds to move to a new sky
 

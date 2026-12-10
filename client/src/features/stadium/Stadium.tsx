@@ -1,10 +1,10 @@
-// The stadium (/stadium, PLAN 5.3, the prototype's screens/arena/Stadium.jsx): what you play on is chosen once, in the
+// The stadium (/stadium, PLAN 5.3): what you play on is chosen once, in the
 // "Questions from" bar at the top, for both tabs; it's remembered for next time (and your other devices), and a link
 // (?subject=…&topic=…, with &set= or &path=) chooses for you. Play: Up next (the match to play, or what you need
 // first), today's penalties and training (or your cards), and the bots of the topic's ladder. Player cards: yours in
 // what you play on. In 3D, a panel over the campus (D-20), as the paths list.
-// Fixed from the prototype: the bots are met once a visit (switching tabs drew new ones), and a link naming only a
-// topic keeps your study set or path in it (it reset them).
+// The bots are met once a visit (switching tabs doesn't draw new ones), and a link naming only a topic keeps your study
+// set or path in it (rather than resetting them).
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BOTS, BOT_LEVELS, MATCH, PENALTIES, READY, TEMPERAMENTS, arenaKey, isUnlocked, matchReadiness, meetBots, newSeed, unlockedBy } from "@retainlearn/core";
@@ -17,11 +17,10 @@ import { Icon } from "#components/ui/Icon.tsx";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { TabPanel, Tabs, useTabsId } from "#components/ui/Tabs.tsx";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { classPath, setPath } from "#features/classes/modes.ts";
 import { cx } from "#utils/cx.ts";
-import { plural } from "#utils/format.ts";
+import { browserTimeZone, plural } from "#utils/format.ts";
 import { matchHref, penaltiesHref, stadiumHref, trainingHref } from "./addresses.ts";
 import type { StadiumPlace } from "./addresses.ts";
 import { ScopePicker } from "./ScopePicker.tsx";

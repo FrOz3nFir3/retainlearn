@@ -1,6 +1,5 @@
 // What to do next in a study set, decided in one place for everywhere that suggests it: the classroom's Up next, the
-// subject page's "Up next here" and its sets (and the coach and paths, to come). Ported from the prototype's
-// data/next.js.
+// subject page's "Up next here" and its sets (and the coach and paths, to come).
 //
 // One next step, so nothing suggests two things at once:
 // 1. a class you left halfway today, carried on;
@@ -16,6 +15,7 @@ import { MIX_READY, mixableCount, nextReview, nextRound, quizDone, upNext } from
 import type { Round, RoundState } from "./rounds.ts";
 import type { ClassInProgress, StudyView } from "./api.ts";
 import type { ClassMode } from "./timetable.ts";
+import { itemOf } from "./types.ts";
 import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types.ts";
 
 // A class to start: its kind, and which of the set's items (a round, the ones named, or a mixed quiz).
@@ -48,7 +48,6 @@ type ProgressLike = { flashcards?: ItemMap<FlashcardProgress>; questions?: ItemM
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // "quiz questions", not "questions": a flashcard has a question too.
 const count = (flashcards: number, questions: number) => [flashcards && plural(flashcards, "flashcard"), questions && plural(questions, "quiz question")].filter(Boolean).join(", ");
-const itemOf = <T>(map: ItemMap<T> | undefined, id: string): T | undefined => (map instanceof Map ? map.get(id) : map?.[id]);
 
 // A round class left halfway today, with something done (not one you only opened, nor one of picked items: a retry,
 // the flashcards you missed): its round ("mix" for a mixed quiz) and how far it got. Its key says what it is ("quiz:3:…").
@@ -70,7 +69,7 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
   view: StudyView; // as chosen: what the set has decides in the end
   loadOf: (flashcard: C) => number; // a flashcard's recall points, as for setRounds
   // A match in the stadium is ready in the set's topic (its questions, and your cards there: matchReadiness): set, the
-  // set alone has enough for one. Offered once you hold player cards from this set, as the prototype.
+  // set alone has enough for one. Offered once you hold player cards from this set.
   stadium?: { set: boolean; topic: string } | null;
 }): StudyPlan {
   const { rounds, states, progress, when, loadOf } = input;

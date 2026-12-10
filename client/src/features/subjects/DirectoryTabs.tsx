@@ -1,6 +1,5 @@
-// The directory's two lists (the prototype's Directory tabs): every subject, and skill paths. Links, as each is a page
-// with its own address; the one on show is the current page (NavLink marks it aria-current). Loaded with the app, as
-// both lists' skeletons show it.
+// The directory's two lists: every subject, and skill paths. Links, as each is a page with its own address; the one on
+// show is the current page (NavLink marks it aria-current). Loaded with the app, as both lists' skeletons show it.
 import { NavLink } from "react-router-dom";
 import { TABLIST_CLASS, tabClass } from "#components/ui/Tabs.tsx";
 import { cx } from "#utils/cx.ts";

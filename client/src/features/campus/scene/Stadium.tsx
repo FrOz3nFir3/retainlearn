@@ -1,4 +1,4 @@
-// The stadium on the campus (the prototype's scene/Stadium.jsx): the venue a match is played in (stadium/scene/
+// The stadium on the campus: the venue a match is played in (stadium/scene/
 // Venue.tsx), drawn to fit its plot, so walking in shows the same place up close, with supporters in the stands. Its
 // long side faces the quad. The LED boards and its label say what today's match period is (the timetable's third:
 // a match, or the daily penalties, in its own topic); the label tags it while it's still to play. A tap walks you over

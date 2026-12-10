@@ -1,5 +1,5 @@
-// The time of day where you are, for the 3D campus's sky (scene/Sky.tsx) and the clock in the top bar (the prototype's
-// data/daytime.js). The browser knows your time zone, so no location is needed. No three.js here: the top bar loads
+// The time of day where you are, for the 3D campus's sky (scene/Sky.tsx) and the clock in the top bar. The browser
+// knows your time zone, so no location is needed. No three.js here: the top bar loads
 // before the 3D scene.
 import { useEffect, useState } from "react";
 import type { Sky } from "@retainlearn/core";

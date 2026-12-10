@@ -27,9 +27,9 @@ export const SECTION = "rounded-2xl border border-ink/[0.07] bg-surface p-4";
 export const SECTION_TITLE = "font-semibold";
 export const SETS_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 
-// Display's rows (the prototype's): the campus in 3D or as the 2D map, the theme, and the 3D campus's sky, each with
-// what it does and where else it's found, then its choice. Where WebGL doesn't run, the campus is the 2D map, with no
-// switch on it and no sky, so only the theme's row shows.
+// Display's rows: the campus in 3D or as the 2D map, the theme, and the 3D campus's sky, each with what it does and
+// where else it's found, then its choice. Where WebGL doesn't run, the campus is the 2D map, with no switch on it and
+// no sky, so only the theme's row shows.
 export function DisplayRows({ campus, theme, sky }: { campus: ReactNode; theme: ReactNode; sky: ReactNode }) {
   const row = (title: string, hint: string, choice: ReactNode) => (
     <div className="space-y-2 border-t border-ink/6 py-3 last:pb-0">

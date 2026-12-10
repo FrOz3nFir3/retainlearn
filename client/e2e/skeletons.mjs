@@ -4,7 +4,8 @@
 // Needs: a fresh seed (then setup-paths.mjs for the path pages, else they're left out, and setup-stadium.mjs for the
 // stadium's); the API and the client's dev server.
 // Run from client/: node e2e/skeletons.mjs [label]   (label prefixes the screenshots, e.g. before / after; else "now")
-// ONLY=classroom,quiz: just those pages. GUEST=1: as a guest (the class pages show a guest's note), else as Lee.
+// ONLY=classroom,quiz: just those pages. GUEST=1: as a guest (the class pages show a guest's note), else as Lee; with
+// ONLY naming the pages a guest has (a guest's / is the home page, which has no skeleton).
 // WEBGL=1: with WebGL (the stadium in 3D for Lee), else without (the 2D campus).
 import { API, BASE, SHOTS, collectErrors, launch, reportErrors, sessionOf } from "./lib.mjs";
 

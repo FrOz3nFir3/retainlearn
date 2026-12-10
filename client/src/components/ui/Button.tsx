@@ -1,28 +1,34 @@
 // A button with the kit's look. tone: primary for the one main action on a screen, quiet for the others, danger for
-// what can't be undone. An icon goes before the text where it helps say what the button does. buttonClass gives a
-// link the same look.
+// what can't be undone; on the stadium's night frame, amber for its main action, surface for going on (Continue,
+// Next) and dark for the others; link for one that reads as a link (Start over, Show all): no box, and the size of
+// the text around it unless given one (with an icon: flex classes of its own). An icon goes before the text where it
+// helps say what the button does. buttonClass gives a link the same look.
 import type { ComponentPropsWithRef } from "react";
 import { cx } from "#utils/cx.ts";
 import { Icon } from "./Icon.tsx";
 import type { IconName } from "./Icon.tsx";
 
-export type ButtonTone = "primary" | "quiet" | "danger";
+export type ButtonTone = "primary" | "quiet" | "danger" | "amber" | "surface" | "dark" | "link";
 export type ButtonSize = "md" | "sm";
 
-const TONES: Record<ButtonTone, string> = {
-  primary: "bg-brand text-white hover:bg-brand-deep",
-  quiet: "border border-ink/10 bg-surface text-ink hover:bg-ink/[0.04]",
-  danger: "bg-danger text-white hover:bg-danger-deep",
+// Each boxed tone with its focus ring: brand on the app's pages, white on the night frame, where brand would show at
+// under 3:1 (guide: accessibility).
+const TONES: Record<Exclude<ButtonTone, "link">, string> = {
+  primary: "bg-brand text-white hover:bg-brand-deep focus-visible:outline-brand",
+  quiet: "border border-ink/10 bg-surface text-ink hover:bg-ink/[0.04] focus-visible:outline-brand",
+  danger: "bg-danger text-white hover:bg-danger-deep focus-visible:outline-brand",
+  amber: "bg-bell text-night hover:bg-amber-400 focus-visible:outline-white",
+  surface: "bg-surface text-ink hover:bg-mist focus-visible:outline-white",
+  dark: "bg-white/10 text-white hover:bg-white/20 focus-visible:outline-white",
 };
 const SIZES: Record<ButtonSize, string> = { md: "px-3.5 py-2 text-sm", sm: "px-2.5 py-1.5 text-xs" };
+const STATES = "focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45";
+const LINK = "cursor-pointer font-semibold text-brand underline-offset-2 hover:underline focus-visible:outline-brand";
 
 export const buttonClass = (tone: ButtonTone = "quiet", size: ButtonSize = "md"): string =>
-  cx(
-    "inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-colors",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45",
-    TONES[tone],
-    SIZES[size],
-  );
+  tone === "link"
+    ? cx(LINK, STATES)
+    : cx("inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl font-semibold transition-colors", STATES, TONES[tone], SIZES[size]);
 
 type Props = ComponentPropsWithRef<"button"> & { tone?: ButtonTone; size?: ButtonSize; icon?: IconName };
 

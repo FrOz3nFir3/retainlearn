@@ -1,11 +1,10 @@
-// A study set's classroom (/study-sets/:id, the prototype's Classroom): how you stand in it; Study, with what each
-// round shows (both its review and its quiz, or one of them: a setting), what to do next, going over or retrying what
-// you missed, a mixed quiz of what you hold, and the rounds, in your order or the author's ("Change order"), each opening
-// in place to its flashcards and quiz questions; then the teacher's desk (the editor's parts, with their counts), About
-// (what it is, who made it and when, and the way to change its details: the editor's Details dialog,
-// /edit?details=open) and the noticeboard (the latest changes). While the set, your progress and your settings load,
-// its skeleton. Someone not signed in can study, and is told signing in saves it. The description is the editor's
-// HTML, shown as user content.
+// A study set's classroom (/study-sets/:id): how you stand in it; Study, with what each round shows (both its review
+// and its quiz, or one of them: a setting), what to do next, going over or retrying what you missed, a mixed quiz of
+// what you hold, and the rounds, in your order or the author's ("Change order"), each opening in place to its
+// flashcards and quiz questions; then the teacher's desk (the editor's parts, with their counts), About (what it is,
+// who made it and when, and the way to change its details: the editor's Details dialog, /edit?details=open) and the
+// noticeboard (the latest changes). While the set, your progress and your settings load, its skeleton. Someone not
+// signed in can study, and is told signing in saves it. The description is the editor's HTML, shown as user content.
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -25,20 +24,18 @@ import type { IconName } from "#components/ui/Icon.tsx";
 import { Page } from "#components/ui/Page.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
-import { browserTimeZone, useCampus, useToday } from "#features/campus/campusApi.ts";
+import { useCampus, useToday } from "#features/campus/campusApi.ts";
 import { subjectPath } from "#features/campus/subjects.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { guestProgress, keptSnapshot, onKeptChange } from "#features/classes/guestClasses.ts";
 import { setPath, stepPath } from "#features/classes/modes.ts";
 import { recallPoints } from "#features/classes/recallPoints.ts";
 import { useGetHistoryInfiniteQuery, useGetSuggestionsQuery } from "#features/editor/editorApi.ts";
-import { daysAgo } from "#features/editor/shared.ts";
-import { daysAgoInWords } from "#features/report-card/reportCardStats.ts";
 import { stadiumHref } from "#features/stadium/addresses.ts";
 import { useGetStadiumQuery } from "#features/stadium/stadiumApi.ts";
 import { stadiumReady } from "#features/stadium/stadiumView.ts";
 import { cx } from "#utils/cx.ts";
-import { pct, plural } from "#utils/format.ts";
+import { browserTimeZone, daysAgo, daysAgoInWords, pct, plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
 import { useGetProgressQuery, useGetStudySetQuery, useReportStudySetMutation } from "./classroomApi.ts";
 import { ABOUT_LABEL, ClassroomGuestNote, ClassroomSkeleton, DESK_ROW, STUDY_VIEWS_ITEMS } from "./ClassroomSkeleton.tsx";
@@ -282,9 +279,9 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
   );
 }
 
-// The set's editor, by its parts (the prototype's teacher's desk): each a link to that tab, with its count, and who
-// you are here (its author, one of its reviewers, or someone whose edits are suggestions). Its reviewers are a count
-// for everyone; only they can open the list.
+// The set's editor, by its parts: each a link to that tab, with its count, and who you are here (its author, one of its
+// reviewers, or someone whose edits are suggestions). Its reviewers are a count for everyone;
+// only they can open the list.
 function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signedIn: boolean; reviewer: boolean }) {
   const suggestions = useGetSuggestionsQuery(set._id, { skip: !signedIn });
   const me = useMyUsername();
@@ -336,8 +333,8 @@ function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signe
   );
 }
 
-// What the set is (the prototype's About): its topic, subtopic and description, when it was made and last changed and
-// by whom, and the way to change its details: the editor, with its Details open (changes are made there, with the rest).
+// What the set is: its topic, subtopic and description, when it was made and last changed and by whom, and the way to
+// change its details: the editor, with its Details open (changes are made there, with the rest).
 const onDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null);
 
 export function About({ set, signedIn, reviewer }: { set: StudySetContent; signedIn: boolean; reviewer: boolean }) {
@@ -391,7 +388,7 @@ function AboutRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-// The latest changes to the set (the prototype's noticeboard): three, and the way to all of them.
+// The latest changes to the set: three, and the way to all of them.
 function Noticeboard({ set }: { set: StudySetContent }) {
   const history = useGetHistoryInfiniteQuery({ setId: set._id, search: "" });
   const latest = (history.data?.pages[0]?.entries ?? []).slice(0, 3);

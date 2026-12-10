@@ -3,8 +3,8 @@
 // readable); then the topic it's from and as much of the question as fits, its last line fading out; at its foot what
 // a goal from it is worth and how well you know it (level pips, and a gold star from level 4). The same card
 // everywhere: a quiz's "New card!", a quiz's end, your hand in a match and your cards. It holds up at 6rem wide (its
-// own width decides, a container query). Read in full in "Your card" (CardDialog). Ported from the prototype's
-// GameCard.jsx and CardDetails.jsx; the levels it shows are the ones it plays at (the prototype's words gave the other).
+// own width decides, a container query). Read in full in "Your card" (CardDialog). The levels it shows are the ones it
+// plays at.
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { DIFFICULTY, STAR_LEVEL, plainText, roleOf } from "@retainlearn/core";
@@ -17,7 +17,7 @@ import { RichText } from "#components/ui/RichText.tsx";
 import { Why } from "#features/classes/Why.tsx";
 import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { cx } from "#utils/cx.ts";
-import { COST_COLOR } from "./stadiumView.ts";
+import { COST_COLOR, LETTERS } from "./stadiumView.ts";
 
 // Each cost's deeper colour, for the band and the topic line.
 const COST_DEEP = ["", "#475569", "#0F766E", "#3730A3", "#6D3FB8"] as const;
@@ -189,7 +189,7 @@ export function CardDetails({ card, set, reveal = false }: { card: PlayerCardVie
           return (
             <li key={String(a.pick)} className={cx("flex items-start gap-2.5 rounded-xl border px-3 py-2", right ? "border-mint/50 bg-mint-wash" : "border-ink/10")}>
               <span className={cx("mt-px grid size-5 shrink-0 place-items-center rounded-md text-[10px] font-bold", right ? "bg-mint text-white" : "bg-ink/6 text-ink/55")} aria-hidden="true">
-                {"ABCDEFGH"[i]}
+                {LETTERS[i]}
               </span>
               <RichText html={a.text} className="min-w-0 flex-1 text-sm" />
               {right && (

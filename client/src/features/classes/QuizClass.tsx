@@ -1,22 +1,19 @@
 // A quiz class: /study-sets/:id/quiz (?round=n, ?mix=1 or ?ids=…) and /study-sets/:id/retry-missed (retry what
-// you missed); either on a path's step (?step=, its questions), or testing out of one (?testout=1&step=). While the set and your progress load, the class's skeleton. The same class left halfway today is
-// carried on (resume.ts), with the answers given before (what you picked, where the class said), and the way to start
-// afresh. The questions are chosen once, as the class starts, so saving answers (which updates your progress) never
-// reshuffles them. A class with no questions says where to add them, or, on a step whose questions all wait for a
-// retry, takes you there.
+// you missed); either on a path's step (?step=, its questions), or testing out of one (?testout=1&step=). ClassLoader
+// loads the set, your progress and the step first. The same class left halfway today is carried on (resume.ts), with
+// the answers given before (what you picked, where the class said), and the way to start afresh. The questions are
+// chosen once, as the class starts, so saving answers (which updates your progress) never reshuffles them. A class
+// with no questions says where to add them, or, on a step whose questions all wait for a retry, takes you there.
 import { useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { dayKey, reviewLoad } from "@retainlearn/core";
-import type { ProgressView, StudySetContent, When } from "@retainlearn/core";
-import { useSession } from "#app/session.ts";
+import type { When } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Empty } from "#components/ui/Empty.tsx";
-import { browserTimeZone } from "#features/campus/campusApi.ts";
-import { useGetProgressQuery, useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
-import { useStepScope } from "#features/paths/useStepScope.ts";
-import type { StepScope } from "#features/paths/useStepScope.ts";
+import { browserTimeZone } from "#utils/format.ts";
+import { ClassLoader } from "./ClassLoader.tsx";
+import type { LoadedClass } from "./ClassLoader.tsx";
 import { ClassShell } from "./ClassShell.tsx";
-import { ClassSkeleton } from "./ClassSkeleton.tsx";
 import { guestProgress, keptSnapshot } from "./guestClasses.ts";
 import { classPath, setPath } from "./modes.ts";
 import { planQuiz } from "./quizPlan.ts";
@@ -29,33 +26,21 @@ import { answeredBefore, carryOn, keyRound } from "./resume.ts";
 type Mode = "quiz" | "retryMissed";
 
 export default function QuizClass({ mode }: { mode: Mode }) {
-  const { id = "" } = useParams();
-  const [params] = useSearchParams();
-  const session = useSession();
-  const signedIn = session === "in";
-  const set = useGetStudySetQuery(id);
-  const progress = useGetProgressQuery(id, { skip: !signedIn });
-  const scope = useStepScope(id);
-  if (set.isError) {
-    return (
-      <div className="fixed inset-0 z-50 grid place-items-center bg-mist p-4">
-        <Empty icon="x" title="This study set isn't here" body="It may have been deleted, or the link is wrong." action={<Link to="/subjects" className={buttonClass("primary")}>Find a set</Link>} />
-      </div>
-    );
-  }
-  if (!set.data || session === "checking" || (signedIn && progress.isLoading) || scope === undefined) return <ClassSkeleton label="Loading the quiz" mode={mode} />;
-  return <QuizStart key={`${mode}:${id}?${params}`} set={set.data} progress={progress.data ?? null} guest={!signedIn} mode={mode} params={params} scope={scope} />;
+  return (
+    <ClassLoader mode={mode} label="Loading the quiz">
+      {(loaded) => <QuizStart {...loaded} mode={mode} />}
+    </ClassLoader>
+  );
 }
 
 // earlier: in a class carried on, the questions answered before leaving and how they went (resume.ts).
 type Run = { plan: QuizPlan; keyRound: string; start: number; earlier: Earlier[]; resume: { key: string; seq: number } | null; id: number };
 
-type StartProps = { set: StudySetContent; progress: ProgressView | null; guest: boolean; mode: Mode; params: URLSearchParams; scope: StepScope | null };
-function QuizStart({ set, progress: fromServer, guest, mode, params, scope }: StartProps) {
-  // A guest's progress is the classes they've tried on this device (guestClasses.ts), read as this class starts: what
-  // the class keeps as it goes doesn't change it under the class, as a signed-in player's, read once, doesn't.
-  const [kept] = useState(() => (guest ? guestProgress(set, keptSnapshot()) : null));
-  const progress = guest ? kept : fromServer;
+function QuizStart({ set, progress: loaded, guest, mode, params, scope }: LoadedClass & { mode: Mode }) {
+  // Your progress as the class starts, kept for the class: a guest's from the classes tried on this device
+  // (guestClasses.ts), a signed-in player's as loaded. Each batch saved updates the loaded copy (classesApi.ts), which
+  // must change neither the questions nor the summary's "before".
+  const [progress] = useState(() => (guest ? guestProgress(set, keptSnapshot()) : loaded));
   const [when] = useState<When>(() => {
     const timeZone = browserTimeZone();
     return { today: dayKey(new Date(), timeZone), timeZone };

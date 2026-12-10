@@ -1,8 +1,8 @@
-// The editor's flashcards (the prototype's FlashcardsTab) on your changes (PLAN 14.14): a list to search, each flashcard
-// with its recall points and its quiz questions (a link to them in the next tab), marked while your changes to it
-// aren't saved, with its Undo, and its buttons: edit, add a quiz question linked to it, move it up or down, delete it.
-// Select several to delete them at once, or paste several to add them. Deleting a flashcard deletes the questions
-// linked to it, as it always has. A guest can open each one to read it.
+// The editor's flashcards on your changes (PLAN 14.14): a list to search, each flashcard with its recall points and its
+// quiz questions (a link to them in the next tab), marked while your changes to it aren't saved, with its Undo, and its
+// buttons: edit, add a quiz question linked to it, move it up or down, delete it. Select several to delete them at
+// once, or paste several to add them. Deleting a flashcard deletes the questions linked to it, as it always has. A
+// guest can open each one to read it.
 import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { EDITING } from "@retainlearn/core";

@@ -1,7 +1,9 @@
 // The stadium (Phase 4): its page, your player cards, matches, the daily penalties and training (/api/stadium). A match,
 // the penalties or training changes your campus (XP, the streak, the timetable's match period), your report card and
 // your progress in the sets whose questions you answered, so each marks those out of date when it counts. A training
-// session's cards hold still while it's on (fixed when it starts), so saving its answers doesn't fetch them again.
+// session's cards hold still while it's on (fixed when it starts), so saving its answers doesn't fetch them again; nor
+// the campus, which the session reads (to play in 3D or not): training marks it out of date once, as you leave
+// (Training.tsx), not after every answer.
 import type {
   MatchFinishBody,
   MatchKickoffBody,
@@ -19,7 +21,7 @@ import type {
   StadiumScopeBody,
   TrainingView,
 } from "@retainlearn/core";
-import { apiSlice } from "#api/apiSlice.js";
+import { apiSlice } from "#api/apiSlice.ts";
 import type { StadiumPlace } from "./addresses.ts";
 
 const scope = ({ subject, topic, set, path }: StadiumPlace) => ({ subject, topic, ...(set ? { set } : {}), ...(path ? { path } : {}) });
@@ -74,7 +76,7 @@ export const stadiumApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Stadium", "
     }),
     saveTraining: build.mutation<SavedTraining, SaveTrainingBody & { tz: string }>({
       query: ({ tz, ...body }) => ({ url: "/stadium/training", method: "POST", params: { tz }, body }),
-      invalidatesTags: (_saved, error) => (error ? [] : [...counted]),
+      invalidatesTags: (_saved, error) => (error ? [] : counted.filter((tag) => tag !== "Campus")),
     }),
   }),
 });

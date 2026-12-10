@@ -1,7 +1,7 @@
 // A match in the stadium (PLAN 5.4): you and a bot take turns, each turn sending one player card at the other side, who
 // must answer it. A miss is a goal worth the card's power; a right answer stops it, and whoever stopped it gains an
 // energy point. First to 20 wins, over 12 turns (6 each), the last three doubled; a tie at full time goes to a golden
-// goal of up to 4 more turns. Ported from the prototype's game/battle.js and game/cards.js.
+// goal of up to 4 more turns.
 //
 // Played in the browser on these rules, and checked by the server: it deals both sides and keeps them, and at the end
 // replays what you did (replayMatch) with the same seed, so the bot does exactly what it did on your screen, before
@@ -62,6 +62,8 @@ export const yourCard = (card: PoolCard, level: number): MatchCard => ({ ...card
 
 // ---------- Dealing ----------
 
+// Not the shared shuffle (random.ts): a match is replayed from its seed to check it, so its deal must stay the one this
+// gives (a match under way while a new release went out would otherwise be refused).
 const shuffled = <T>(list: readonly T[], random: () => number): T[] =>
   list
     .map((item) => [random(), item] as const)
@@ -205,7 +207,7 @@ export function answerCard(s: MatchState, picked: AnswerPick): MatchState | null
 
 // After the reveal: the card played is used up (a question never comes back in the same match) and its side draws, or a
 // pass gains its energy point; then the end is checked, or the turn goes over, the next side gaining its energy (from
-// each side's second turn: the prototype added it from turn 2, so whoever went second started with 5).
+// each side's second turn: from the match's turn 2, whoever went second would start with 5).
 export function advance(s: MatchState): MatchState | null {
   if (s.phase !== "reveal" || !s.play) return null;
   const { by, card } = s.play;

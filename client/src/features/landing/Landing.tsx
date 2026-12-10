@@ -1,11 +1,11 @@
-// The home page for a visitor (/ signed out; the prototype's Landing, with what today's page did well, P2-13): the
-// promise beside a class happening (ClassDemo), a class to try with no account (the most-written subject's first set,
-// as a guest: kept on the device till they sign in), free and open source said up front, today's numbers from the
-// subjects, how it works (HowItWorks: the loop, step by step), and one closing call beside a campus a few weeks in (a
-// screenshot of the 3D campus at night, from a local test account: public/images/campus-night-*). A round is built to
-// about 16 recall points, about four minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app
-// (most visitors land here), so it needs no skeleton of its own: its two live parts have a placeholder (today's
-// numbers) and a way on meanwhile (Browse subjects).
+// The home page for a visitor (/ signed out; with what the old home page did well, P2-13): the promise beside a class
+// happening (ClassDemo), a class to try with no account (the most-written subject's first set, as a guest: kept on the
+// device till they sign in), free and open source said up front, today's numbers from the subjects, how it works
+// (HowItWorks: the loop, step by step), and one closing call beside a campus a few weeks in (a screenshot of the 3D
+// campus at night, from a local test account: public/images/campus-night-*). A round is built to about 16 recall
+// points, about four minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app (most visitors land
+// here), so it needs no skeleton of its own: its two live parts have a placeholder (today's numbers) and a way on
+// meanwhile (Browse subjects).
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -146,7 +146,7 @@ export default function Landing() {
   );
 }
 
-// "Not sure where to start?" (the prototype's landing): a few public paths, each opening its page, and all of them.
+// "Not sure where to start?": a few public paths, each opening its page, and all of them.
 // Nothing when there are none yet.
 function StartWithAPath() {
   const paths = useGetPathsQuery({ search: "", subject: null, mine: false, page: 1 }).data?.paths.slice(0, 3) ?? [];

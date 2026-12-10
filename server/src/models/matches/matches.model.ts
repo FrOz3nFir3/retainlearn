@@ -4,8 +4,7 @@ import { Types } from "mongoose";
 import Match from "#models/matches/matches.mongo.ts";
 import type { MatchDoc } from "#models/matches/matches.mongo.ts";
 import type { MatchCard } from "@retainlearn/core";
-
-const oid = (id: string) => new Types.ObjectId(id);
+import { oid } from "#models/db.ts";
 
 // A match of yours still playing (one at most: a new one leaves it first). On the userId + status index.
 export const playingMatch = (userId: string): Promise<MatchDoc | null> => Match.findOne({ userId: oid(userId), status: "playing" }).lean<MatchDoc>();

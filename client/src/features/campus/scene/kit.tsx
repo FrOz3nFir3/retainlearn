@@ -1,7 +1,7 @@
-// The campus's look (the prototype's scene/kit.jsx, "kit" look): Kenney's CC0 kits (kenney.nl), Modular Buildings for
-// walls, Nature Kit for trees and Mini Characters for people, in public/models (README there). No Draco or Meshopt:
-// their decoders need WebAssembly, which the site's CSP doesn't allow. The people use KHR_mesh_quantization instead,
-// which three reads natively, and textures stay separate files because the CSP also blocks blob: images.
+// The campus's look: Kenney's CC0 kits (kenney.nl), Modular Buildings for walls, Nature Kit for trees and Mini
+// Characters for people, in public/models (README there). No Draco or Meshopt: their decoders need WebAssembly, which
+// the site's CSP doesn't allow. The people use KHR_mesh_quantization instead, which three reads natively, and textures
+// stay separate files because the CSP also blocks blob: images.
 // The stadium's crowds are baked here from the same characters (useFans), and its team kits are the clothes cut here
 // (the coach wears one).
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
@@ -339,7 +339,7 @@ function dominantBones(geometry: THREE.BufferGeometry, skeleton: THREE.Skeleton)
   });
 }
 
-// Clothes cut from a character's own body mesh, face by face (the prototype's team kit, which the stadium's players
+// Clothes cut from a character's own body mesh, face by face (the team kit the stadium's players
 // wear): the shirt (torso and sleeves), shorts, socks and boots, gloves for a keeper and a captain's armband, each
 // pushed out a hair along its normals so it sits on top, and a patch on the back of the torso for the shirt's number.
 // All keep the body's skinning, so they move with every animation. Cut once per character.
@@ -515,7 +515,7 @@ export const KitPerson = forwardRef<PersonApi, PersonProps>(function KitPerson({
 
 // ---------- crowds ----------
 
-// Fans for the stadium (the prototype's): the first six characters baked once into still poses, standing and mid-jump
+// Fans for the stadium: the first six characters baked once into still poses, standing and mid-jump
 // with their arms up, so a whole bowl draws as a few instanced meshes. Each pose comes with its shirt as a layer of its
 // own (the clothes cut above), which the crowd colours fan by fan for the team they support.
 export const FAN_VARIANTS = 6;

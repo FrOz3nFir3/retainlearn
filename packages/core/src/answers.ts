@@ -1,10 +1,11 @@
 // What an answer or a review changes in your progress. This is the only file that changes progress: progress.ts only
-// reads it. Ported from the prototype store's recordClass. Each function takes one item's progress (or nothing, for an
-// item you've never answered) and returns its new progress, leaving the one it was given alone. The server saves what
-// they return (P1-07), and the client shows it straight away.
+// reads it. Each function takes one item's progress (or nothing, for an item you've never answered) and returns its new
+// progress, leaving the one it was given alone. The server saves what they return (P1-07), and the client shows it
+// straight away.
 import { dayKey, daysSince } from "./days.ts";
 import { MAX_LEVEL, isPlayerCard } from "./playerCards.ts";
 import { knewFlashcard, xpForFlashcard, xpForQuestion } from "./rewards.ts";
+import { itemOf } from "./types.ts";
 import type { DateLike, FlashcardProgress, Id, ItemMap, Progress, QuestionItem, QuestionProgress, RecallMark } from "./types.ts";
 
 // When an answer was given, and where: the player's time zone decides which day it was.
@@ -65,8 +66,6 @@ export const linkedQuestionIds = (set: { questions: readonly QuestionItem[] }, f
 export type GivenAnswer =
   | { kind: "question"; itemId: string; correct: boolean }
   | { kind: "flashcard"; itemId: string; knew: boolean; points?: readonly { key: string; knew: boolean }[] };
-
-const itemOf = <T>(map: ItemMap<T> | undefined, id: string): T | undefined => (map instanceof Map ? map.get(id) : map?.[id]);
 
 // A batch of a class's answers applied to a set's progress, in order. Returns only the items it changed (so the server
 // can $set just those), how many player cards it earned, and the XP it earned. A flashcard counts as known from 80%

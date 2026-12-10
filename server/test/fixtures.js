@@ -26,7 +26,7 @@ export const users = () => [
   { _id: ids.learner, name: "Lee Learner", username: "lee_learner", email: "lee@example.test", password: PASSWORD },
 ];
 
-export const cards = () => [
+export const studySets = () => [
   {
     _id: ids.js,
     topic: "JavaScript",

@@ -1,8 +1,8 @@
-// Your profile (/profile; the prototype's Profile): who you are and a link to how others see you, your details to
-// change (checked like signing up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky),
-// your Google account (linked from a token Google gives this app, which the server checks with Google), the study sets
-// you made, and your data and privacy. Your details come with the session; only the sets you made are fetched (and
-// your campus, which the top bar reads anyway). Signed out, the way to sign in, and back here after.
+// Your profile (/profile): who you are and a link to how others see you, your details to change (checked like signing
+// up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky), your Google account (linked
+// from a token Google gives this app, which the server checks with Google), the study sets you made, and your data and
+// privacy. Your details come with the session; only the sets you made are fetched (and your campus, which the top bar
+// reads anyway). Signed out, the way to sign in, and back here after.
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -28,7 +28,7 @@ import { PHASES } from "#features/campus/daytime.ts";
 import type { Phase } from "#features/campus/daytime.ts";
 import { shows3d, useBroken, usePickView } from "#features/campus/view.ts";
 import { GOOGLE_CLIENT_ID } from "#features/sign-in/GoogleSignIn.tsx";
-import useLogout from "#hooks/useLogout.js";
+import { useLogout } from "#hooks/useLogout.ts";
 import {
   AuthoredSetCard,
   AuthoredSetsSkeleton,
@@ -136,8 +136,8 @@ function EditDetails({ user }: { user: SessionUser }) {
     const changed = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== user[key as keyof typeof next]));
     if (!Object.keys(changed).length) return setNotice({ tone: "done", text: "Nothing to save: that's how it is already." });
     try {
-      await update(changed).unwrap();
-      dispatch(updateUserProfile(changed));
+      const { user: stored } = await update(changed).unwrap();
+      dispatch(updateUserProfile(stored));
       setNotice({ tone: "done", text: "Saved." });
     } catch (error) {
       setNotice({ tone: "failed", text: problemOf(error, "Your details weren't saved. Check your connection, then try again.") });
@@ -274,8 +274,8 @@ function LinkGoogle() {
     onSuccess: async (token) => {
       setProblem(null);
       try {
-        const answer = await update({ googleAccessToken: token.access_token }).unwrap();
-        if (answer.googleId) dispatch(updateUserProfile({ googleId: answer.googleId }));
+        const { user: stored } = await update({ googleAccessToken: token.access_token }).unwrap();
+        dispatch(updateUserProfile(stored));
       } catch (error) {
         setProblem(problemOf(error, "Google wasn't linked. Check your connection, then try again."));
       }

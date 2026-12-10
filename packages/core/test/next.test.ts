@@ -1,4 +1,4 @@
-// What to do next in a study set: one next step, in the prototype's order. Each test is a rule written as an example.
+// What to do next in a study set: one next step, in the order next.ts gives. Each test is a rule written as an example.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { roundState, setRounds, studyPlan } from "@retainlearn/core";
@@ -96,7 +96,7 @@ test("a match ready in the stadium: Up next once every round is done and nothing
     [["Play in the stadium", "Matches on this study set"]],
   );
 
-  // Not without a player card from here, nor in Review only (as the prototype).
+  // Not without a player card from here, nor in Review only.
   assert.ok(![withStadium(all, { set: false, topic: "JavaScript" }).next, ...withStadium(all, { set: false, topic: "JavaScript" }).others].some((s) => s?.kind === "stadium"));
   const reviewOnly = withStadium({ ...all, questions: cardsFirst(set, 8, 1, "2026-11-24") }, { set: false, topic: "JavaScript" }, "review");
   assert.ok(![reviewOnly.next, ...reviewOnly.others].some((s) => s?.kind === "stadium"));

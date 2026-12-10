@@ -10,7 +10,8 @@
 // Every HTML field a change brings is sanitised here, before it's compared or stored, as the old editor did. A new set
 // is made here too, with its first history entry.
 import { Types } from "mongoose";
-import { EDITING, HISTORY_PER_PAGE, applyChanges, changeNeeds, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
+import type { QueryFilter } from "mongoose";
+import { DAY_MS, EDITING, HISTORY_PER_PAGE, applyChanges, changeNeeds, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
 import type { Change, Clash, HistoryEntryView, PersonShown, StudySetReportBody, SuggestionStatus, SuggestionView } from "@retainlearn/core";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import StudySetHistory from "#models/studySetHistory/studySetHistory.mongo.ts";
@@ -25,9 +26,8 @@ import { sanitizeHTML } from "#utils/dom.js";
 import { escapeRegex } from "#utils/textNormalization.js";
 import { EDITABLE_FIELDS, contentVersionOf, editableOf, insertStudySet, isNameTakenError, nameTaken, storedOf } from "./studySets.model.ts";
 import type { SetName, StoredSet } from "./studySets.model.ts";
+import { isDuplicateKey, oid } from "#models/db.ts";
 
-const oid = (id: string | Types.ObjectId) => new Types.ObjectId(String(id));
-const DAY = 864e5;
 const TRIES = 3;
 
 // ---------- who ----------
@@ -124,7 +124,7 @@ export async function createStudySet(by: string, name: SetName): Promise<Made> {
   const listAt = trustedFrom(author);
   const isNew = listAt > new Date();
   const perDay = isNew ? TRUST.SETS_PER_DAY_NEW_ACCOUNT : TRUST.SETS_PER_DAY;
-  const dayAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - DAY) / 1000)); // a set's _id holds when it was made
+  const dayAgo = Types.ObjectId.createFromTime(Math.floor((Date.now() - DAY_MS) / 1000)); // a set's _id holds when it was made
   if ((await StudySet.countDocuments({ author, _id: { $gte: dayAgo } })) >= perDay) return { status: "cap", perDay };
   if (await nameTaken(name)) return { status: "taken" };
   const at = new Date();
@@ -167,7 +167,7 @@ function suggestionView(doc: SuggestionOut, viewer: string, people: Map<string, 
 // The open suggestions, the latest sent first: every one for the set's editors; for anyone else, their own, open or
 // decided (until it goes), so they see what became of it.
 export async function suggestionsFor(setId: string, viewer: string, editor: boolean): Promise<SuggestionView[]> {
-  const filter = editor ? { setId: oid(setId), status: { $in: ["open", "legacy"] } } : { setId: oid(setId), by: oid(viewer) };
+  const filter: QueryFilter<StudySetSuggestionDoc> = editor ? { setId: oid(setId), status: { $in: ["open", "legacy"] } } : { setId: oid(setId), by: oid(viewer) };
   const docs = await StudySetSuggestion.find(filter).sort({ sentAt: -1 }).limit(100).lean<SuggestionOut[]>();
   const people = await peopleById(docs.flatMap((d) => [d.by, d.reviewedBy]));
   return docs.map((d) => suggestionView(d, viewer, people));
@@ -185,20 +185,20 @@ export async function suggestChanges(setId: string, by: string, body: { version:
   const { results, problems } = applyChanges(editableOf(stored), changes);
   if (problems.length) return { status: "problems", problems };
   const now = new Date();
-  const open = { setId: stored._id, by: oid(by), status: "open" };
+  const open: QueryFilter<StudySetSuggestionDoc> = { setId: stored._id, by: oid(by), status: "open" };
   const mine = await StudySetSuggestion.exists(open);
-  if (!mine && (await StudySetSuggestion.countDocuments({ by: oid(by), sentAt: { $gte: new Date(now.getTime() - DAY) } })) >= EDITING.suggestionsPerDay) return { status: "cap" };
+  if (!mine && (await StudySetSuggestion.countDocuments({ by: oid(by), sentAt: { $gte: new Date(now.getTime() - DAY_MS) } })) >= EDITING.suggestionsPerDay) return { status: "cap" };
   const update = {
-    $set: { changes: changes.map((change) => ({ _id: new Types.ObjectId(), change, status: "open" })), version: body.version, note: body.note, sentAt: now, expiresAt: new Date(now.getTime() + EDITING.suggestionDays * DAY) },
+    $set: { changes: changes.map((change) => ({ _id: new Types.ObjectId(), change, status: "open" })), version: body.version, note: body.note, sentAt: now, expiresAt: new Date(now.getTime() + EDITING.suggestionDays * DAY_MS) },
     $setOnInsert: { at: now },
   };
   let doc: SuggestionOut | null = null;
   try {
-    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { upsert: true, new: true }).lean<SuggestionOut>();
+    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { upsert: true, returnDocument: "after" }).lean<SuggestionOut>();
   } catch (error) {
     // Two sent at once: the unique index let one in; the other replaces it.
-    if ((error as { code?: number }).code !== 11000) throw error;
-    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { new: true }).lean<SuggestionOut>();
+    if (!isDuplicateKey(error)) throw error;
+    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { returnDocument: "after" }).lean<SuggestionOut>();
   }
   if (!doc) return { status: "missing" };
   return { status: "sent", suggestion: suggestionView(doc, by, await peopleById([doc.by])), clashes: results.filter((r): r is Clash => r.status === "clash") };
@@ -347,8 +347,8 @@ export async function reportSet(setId: string, by: string, body: { reason: Study
   const set = await StudySet.findById(oid(setId), { author: 1 }).lean<{ author?: Types.ObjectId }>();
   if (!set) return "missing";
   if (String(set.author) === by) return "own";
-  await StudySetReport.updateOne({ setId: oid(setId), by: oid(by) }, { $setOnInsert: { reason: body.reason, note: body.note, at: new Date() } }, { upsert: true }).catch((error: { code?: number }) => {
-    if (error.code !== 11000) throw error; // the same report sent twice at once
+  await StudySetReport.updateOne({ setId: oid(setId), by: oid(by) }, { $setOnInsert: { reason: body.reason, note: body.note, at: new Date() } }, { upsert: true }).catch((error: unknown) => {
+    if (!isDuplicateKey(error)) throw error; // the same report sent twice at once
   });
   const reports = await StudySetReport.countDocuments({ setId: oid(setId) });
   if (reports >= TRUST.REPORTS_TO_UNLIST && (await unlist(setId))) await cacheService.invalidateByTags(["Card"]);

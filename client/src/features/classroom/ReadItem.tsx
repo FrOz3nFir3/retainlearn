@@ -1,5 +1,5 @@
-// A flashcard or a quiz question opened from a round, to read (the prototype's ReadModal and QuestionModal), in a wide
-// dialog: answers are long and often hold code. Its button is the item's round, never a class of one.
+// A flashcard or a quiz question opened from a round, to read, in a wide dialog: answers are long and often hold code.
+// Its button is the item's round, never a class of one.
 // - A flashcard: its question, and its answer behind "Show the answer", so opening it doesn't hand you the answer
 //   before you've tried to recall it.
 // - A question: the question, then once you've tried it (you hold it, or you missed it) its answer and why (the

@@ -1,4 +1,4 @@
-// The 3D campus (the prototype's scene/Campus.jsx), its own chunk, loaded only for a signed-in player in 3D: your
+// The 3D campus, its own chunk, loaded only for a signed-in player in 3D: your
 // subjects' buildings round the quad, the clock tower in the middle, your coach's office, the fountain once you've won
 // it, trees, lamps, the bus and hills, under the sky of your time of day; students about the quad, you, and your coach
 // (People.tsx). The map: drag to move, pinch or scroll to zoom, right-drag or two fingers to turn; the HUD's map
@@ -13,8 +13,9 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { Campus } from "@retainlearn/core";
-import type { Coach as CoachLook } from "../coach.ts";
-import type { MapCommand, WorldView } from "../view.ts";
+import type { Coach as CoachLook } from "#features/campus/coach.ts";
+import type { MapCommand, WorldView } from "#features/campus/view.ts";
+import { prefersReducedMotion } from "#utils/motion.ts";
 import { Building, FreePlot } from "./Building.tsx";
 import { floorsInside } from "./Interior.tsx";
 import type { Inside } from "./Interior.tsx";
@@ -25,13 +26,13 @@ import type { CampusBuilding } from "./layout.ts";
 import { navFor } from "./nav.ts";
 import { Coach, Students, You } from "./People.tsx";
 import type { Door } from "./People.tsx";
-import { NOTICEBOARD, OFFICE, STADIUM } from "./places.ts";
+import { BASE_HALF, NOTICEBOARD, OFFICE, STADIUM } from "./places.ts";
 import type { XZ } from "./places.ts";
 import { Trail } from "./Trail.tsx";
 import { Bus, BusStop, ClockTower, CoachOffice, Fountain, Hills, Lamps, Noticeboard, Trees } from "./Props.tsx";
 import { Stadium } from "./Stadium.tsx";
 import { Sky } from "./Sky.tsx";
-import { COLORS, doorPoint, facingCenter, prefersReducedMotion, roundedRectShape } from "./util.ts";
+import { COLORS, doorPoint, facingCenter, roundedRectShape } from "./util.ts";
 import type { Place } from "./util.ts";
 import { you, walkTo } from "./you.ts";
 
@@ -72,9 +73,9 @@ preloadKit();
 const UP = new THREE.Vector3(0, 1, 0);
 const isNarrow = () => typeof window !== "undefined" && window.innerWidth < 768;
 const HOME_TARGET = new THREE.Vector3(7, 0, 7);
-// The campus grows a ring at a time: the view, its limits, the fog and the shadows grow with it. 42 is half the lot's
-// width with the first two rings.
-const grow = (half: number) => half / 42;
+// The campus grows a ring at a time: the view, its limits, the fog and the shadows grow with it, from their size with
+// the first two rings.
+const grow = (half: number) => half / BASE_HALF;
 // Phones are tall and narrow: pull back so the whole campus fits the width.
 const homeOffset = (half: number) => new THREE.Vector3(66, 64, 66).multiplyScalar((isNarrow() ? 1.75 : 1) * grow(half));
 
@@ -223,7 +224,7 @@ function interiorGoal({ b, floors, roomOpen }: Shot) {
   const dist = 20 + b.size[0] * 1.15 + floors * 2.4 + (narrow ? 30 : 0);
   return { target, position: target.clone().add(n.multiplyScalar(dist)).add(new THREE.Vector3(0, 2.5 + floors * 0.7, 0)) };
 }
-// Framing for the stadium while its page is open (the prototype's): from the quad side, high enough to see the whole
+// Framing for the stadium while its page is open: from the quad side, high enough to see the whole
 // bowl. Wide screens: shifted so the panel on the right doesn't cover it (the stadium left of centre). Phones: further
 // back, and its sheet comes up from the bottom, so the aim is below the stadium (it lands in the band between the top
 // bar and the sheet at its tallest).
@@ -400,7 +401,7 @@ export default function World({ campus, view, category, inside, coach, hour, com
   const mastery = campus.subjects.length ? campus.subjects.reduce((sum, s) => sum + s.mastery, 0) / campus.subjects.length : 0;
 
   // The last bell rings (once a day, today's timetable done): on the campus itself, the camera turns to the clock tower
-  // from about 72 m (the prototype's), once any talk with the coach is over, as the toast waits for it (Campus3D.tsx).
+  // from about 72 m, once any talk with the coach is over, as the toast waits for it (Campus3D.tsx).
   // With reduced motion it stays where it is.
   const live = useRef({ onCampus, talking: coach.talking });
   live.current = { onCampus, talking: coach.talking };
@@ -414,9 +415,9 @@ export default function World({ campus, view, category, inside, coach, hour, com
     if (live.current.talking) bellDue.current = true;
     else toTower();
   };
+  // As a talk ends (toTower reads only refs, so it isn't one of the effect's dependencies).
   useEffect(() => {
     if (!coach.talking && bellDue.current) toTower();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as a talk ends
   }, [coach.talking]);
 
   // Going in: you come back out of this door.
