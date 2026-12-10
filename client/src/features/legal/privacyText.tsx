@@ -1,8 +1,8 @@
-// The Privacy Policy's text (last updated December 9, 2026: what the browser keeps, and the visit counts). Its page is
+// The Privacy Policy's text (last updated December 10, 2026: what the browser keeps, and the visit counts). Its page is
 // Legal.tsx.
 import type { LegalSection } from "./LegalSkeleton.tsx";
 
-export const PRIVACY_UPDATED = "December 9, 2026";
+export const PRIVACY_UPDATED = "December 10, 2026";
 
 export const PRIVACY: LegalSection[] = [
   {
