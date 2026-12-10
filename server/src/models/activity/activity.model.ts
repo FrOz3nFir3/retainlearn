@@ -45,7 +45,7 @@ export async function activityOf(userId: string, day: Day, plan: () => Promise<P
     const saved = await Activity.findOneAndUpdate(
       filter,
       { $set: { timetable: timetable.map((p) => (p.kind === "class" ? { ...p, setId: oid(p.setId) } : p)), fading, faded } },
-      { upsert: true, new: true },
+      { upsert: true, returnDocument: "after" },
     ).lean<ActivityDoc>();
     return fromDoc(saved);
   } catch (error) {
@@ -72,7 +72,7 @@ export async function finishPeriod(userId: string, day: Day, setId: string, mode
   const ticked = await Activity.findOneAndUpdate(
     { ...filter, timetable: { $elemMatch: { kind: "class", setId: oid(setId), mode, done: false } } },
     { $set: { "timetable.$.done": true } },
-    { new: true },
+    { returnDocument: "after" },
   ).lean<ActivityDoc>();
   return ringBell(filter, ticked, at);
 }
@@ -81,7 +81,7 @@ export async function finishPeriod(userId: string, day: Day, setId: string, mode
 // timetable is a suggestion). Returns the bonus given (0 or 50).
 export async function finishMatchPeriod(userId: string, day: Day, at: Date): Promise<number> {
   const filter = { userId: oid(userId), day };
-  const ticked = await Activity.findOneAndUpdate({ ...filter, timetable: { $elemMatch: { kind: "match", done: false } } }, { $set: { "timetable.$.done": true } }, { new: true }).lean<ActivityDoc>();
+  const ticked = await Activity.findOneAndUpdate({ ...filter, timetable: { $elemMatch: { kind: "match", done: false } } }, { $set: { "timetable.$.done": true } }, { returnDocument: "after" }).lean<ActivityDoc>();
   return ringBell(filter, ticked, at);
 }
 
@@ -91,7 +91,7 @@ export async function finishMatchPeriod(userId: string, day: Day, at: Date): Pro
 export async function dropRetryPeriods(userId: string, day: Day, setId: string, at: Date): Promise<number> {
   const filter = { userId: oid(userId), day };
   const retry = { kind: "class", setId: oid(setId), mode: "retryMissed", done: false };
-  const pulled = await Activity.findOneAndUpdate({ ...filter, timetable: { $elemMatch: retry } }, { $pull: { timetable: retry } }, { new: true }).lean<ActivityDoc>();
+  const pulled = await Activity.findOneAndUpdate({ ...filter, timetable: { $elemMatch: retry } }, { $pull: { timetable: retry } }, { returnDocument: "after" }).lean<ActivityDoc>();
   return ringBell(filter, pulled, at);
 }
 

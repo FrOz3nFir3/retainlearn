@@ -76,10 +76,10 @@ export async function generateUniqueUsername(email) {
   return username;
 }
 
-// The updated user, with only the fields in `projection`. Given through select(): Mongoose 8 drops an `_id: 0` from
-// findOneAndUpdate's projection option, so the account's id came back with every profile change.
+// The updated user, with only the fields in `projection`. Given through select(): Mongoose (8 and 9) drops an `_id: 0`
+// from findOneAndUpdate's projection option, which would put the account's id in a profile change's answer.
 export async function updateUser(userId, userDetails, projection) {
-  return Users.findOneAndUpdate({ _id: { $eq: userId } }, userDetails, { new: true }).select(projection).lean();
+  return Users.findOneAndUpdate({ _id: { $eq: userId } }, userDetails, { returnDocument: "after" }).select(projection).lean();
 }
 
 /**

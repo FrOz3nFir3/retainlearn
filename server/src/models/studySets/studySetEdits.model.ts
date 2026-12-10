@@ -10,6 +10,7 @@
 // Every HTML field a change brings is sanitised here, before it's compared or stored, as the old editor did. A new set
 // is made here too, with its first history entry.
 import { Types } from "mongoose";
+import type { QueryFilter } from "mongoose";
 import { DAY_MS, EDITING, HISTORY_PER_PAGE, applyChanges, changeNeeds, missingNeeds, reverseChanges, summarizeChanges } from "@retainlearn/core";
 import type { Change, Clash, HistoryEntryView, PersonShown, StudySetReportBody, SuggestionStatus, SuggestionView } from "@retainlearn/core";
 import StudySet from "#models/studySets/studySets.mongo.ts";
@@ -166,7 +167,7 @@ function suggestionView(doc: SuggestionOut, viewer: string, people: Map<string, 
 // The open suggestions, the latest sent first: every one for the set's editors; for anyone else, their own, open or
 // decided (until it goes), so they see what became of it.
 export async function suggestionsFor(setId: string, viewer: string, editor: boolean): Promise<SuggestionView[]> {
-  const filter = editor ? { setId: oid(setId), status: { $in: ["open", "legacy"] } } : { setId: oid(setId), by: oid(viewer) };
+  const filter: QueryFilter<StudySetSuggestionDoc> = editor ? { setId: oid(setId), status: { $in: ["open", "legacy"] } } : { setId: oid(setId), by: oid(viewer) };
   const docs = await StudySetSuggestion.find(filter).sort({ sentAt: -1 }).limit(100).lean<SuggestionOut[]>();
   const people = await peopleById(docs.flatMap((d) => [d.by, d.reviewedBy]));
   return docs.map((d) => suggestionView(d, viewer, people));
@@ -184,7 +185,7 @@ export async function suggestChanges(setId: string, by: string, body: { version:
   const { results, problems } = applyChanges(editableOf(stored), changes);
   if (problems.length) return { status: "problems", problems };
   const now = new Date();
-  const open = { setId: stored._id, by: oid(by), status: "open" };
+  const open: QueryFilter<StudySetSuggestionDoc> = { setId: stored._id, by: oid(by), status: "open" };
   const mine = await StudySetSuggestion.exists(open);
   if (!mine && (await StudySetSuggestion.countDocuments({ by: oid(by), sentAt: { $gte: new Date(now.getTime() - DAY_MS) } })) >= EDITING.suggestionsPerDay) return { status: "cap" };
   const update = {
@@ -193,11 +194,11 @@ export async function suggestChanges(setId: string, by: string, body: { version:
   };
   let doc: SuggestionOut | null = null;
   try {
-    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { upsert: true, new: true }).lean<SuggestionOut>();
+    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { upsert: true, returnDocument: "after" }).lean<SuggestionOut>();
   } catch (error) {
     // Two sent at once: the unique index let one in; the other replaces it.
     if (!isDuplicateKey(error)) throw error;
-    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { new: true }).lean<SuggestionOut>();
+    doc = await StudySetSuggestion.findOneAndUpdate(open, update, { returnDocument: "after" }).lean<SuggestionOut>();
   }
   if (!doc) return { status: "missing" };
   return { status: "sent", suggestion: suggestionView(doc, by, await peopleById([doc.by])), clashes: results.filter((r): r is Clash => r.status === "clash") };

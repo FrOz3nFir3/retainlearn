@@ -70,7 +70,8 @@ export async function resetQuiz(userId: string, setId: string): Promise<{ view: 
           },
         },
       ],
-      { new: true },
+      // A pipeline (the update reads the document's own values), which Mongoose 9 takes only when asked.
+      { returnDocument: "after", updatePipeline: true },
     ).lean<ProgressDoc>(),
     reviews(userId, setId),
   ]);

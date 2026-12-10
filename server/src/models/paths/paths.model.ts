@@ -216,7 +216,7 @@ export async function putSuggestion(input: { pathId: string; by: string; version
   const at = new Date();
   const set = { at, expiresAt: new Date(at.getTime() + PATH_SUGGESTION_DAYS * DAY_MS), version: input.version, before: input.before, after: input.after, summary: input.summary, note: "" };
   const write = () =>
-    PathSuggestion.findOneAndUpdate({ pathId: oid(input.pathId), by: oid(input.by), status: "open" }, { $set: set }, { upsert: true, new: true }).lean<PathSuggestionDoc>();
+    PathSuggestion.findOneAndUpdate({ pathId: oid(input.pathId), by: oid(input.by), status: "open" }, { $set: set }, { upsert: true, returnDocument: "after" }).lean<PathSuggestionDoc>();
   // Two sent at the same moment: the second finds the first's.
   const saved = await write().catch((error: unknown) => {
     if (isDuplicateKey(error)) return write();

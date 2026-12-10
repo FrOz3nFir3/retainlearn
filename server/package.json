@@ -39,7 +39,7 @@
     "jsdom": "^26.1.0",
     "jsonwebtoken": "^9.0.2",
     "lru-cache": "^11.1.0",
-    "mongoose": "^8.24.12",
+    "mongoose": "^9.13.2",
     "redis": "^5.8.3"
   },
   "devDependencies": {
