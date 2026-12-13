@@ -10,7 +10,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { skipToken } from "@reduxjs/toolkit/query";
-import { XP } from "@retainlearn/core";
+import { XP, topicsOf } from "@retainlearn/core";
 import type { Campus } from "@retainlearn/core";
 import { useMyUsername } from "#app/hooks.ts";
 import { Loading } from "#components/ui/Skeleton.tsx";
@@ -21,7 +21,7 @@ import type { CoachAct } from "./coach.ts";
 import { skyHour, useLocalHour } from "./daytime.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { useReportCard } from "#features/report-card/reportCardApi.ts";
-import { matchesSearch, roomsPage, subjectProgress } from "#features/subjects/subjectProgress.ts";
+import { buildingRooms, holdsTopics, matchesSearch, pickedTopic, roomsPage, subjectProgress } from "#features/subjects/subjectProgress.ts";
 import { useGetSubjectQuery } from "#features/subjects/subjectsApi.ts";
 import { useToday } from "./campusApi.ts";
 import { ADD_SUBJECT_HREF, subjectPath } from "./subjects.ts";
@@ -89,18 +89,21 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
   const subject = useGetSubjectQuery(insideOf ?? skipToken);
   const card = useReportCard(!insideOf);
   const when = useToday();
+  // The building holds the topics you study there; its page's ?topic= shows one of them, as its lobby's panel does.
+  const studied = insideOf ? (campus.subjects.find((s) => s.category === insideOf)?.topics ?? null) : null;
   const inside = useMemo((): Inside | null => {
     if (!insideOf || !subject.data || subject.data.name !== insideOf) return null;
     const along = followed.data ? alongPath(followed.data, when) : null;
-    const rooms = inPathOrder(subjectProgress(subject.data, card.data ?? null, when).rooms, along);
+    const topic = view.kind === "building" ? pickedTopic(topicsOf(subject.data.sets), params.get("topic"), studied) : null;
+    const rooms = inPathOrder(buildingRooms(subjectProgress(subject.data, card.data ?? null, when).rooms, studied, topic), along);
     const search = view.kind === "building" ? (params.get("search") ?? "").trim() : "";
     const found = rooms.filter((r) => matchesSearch(r.set, search));
     const asked = view.kind === "building" ? Number(params.get("page")) || null : null;
-    const page = roomsPage(found, { page: asked, roomId: view.kind === "room" ? view.setId : null, search });
-    const newHref = `${subjectPath(insideOf)}?new=1`;
+    const page = roomsPage(found, { page: asked, roomId: view.kind === "room" ? view.setId : null, search, grouped: !along && holdsTopics(found) });
+    const newHref = `${subjectPath(insideOf)}?new=1${topic ? `&topic=${encodeURIComponent(topic)}` : ""}`;
     return { page, roomId: view.kind === "room" ? view.setId : null, onOpen: (id) => navigate(setPath(id), { state: { building: insideOf } }), onNew: () => navigate(newHref), newHref, badges: stepBadges(along) };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- navigate is stable
-  }, [insideOf, subject.data, card.data, when, view, params, followed.data]);
+  }, [insideOf, subject.data, card.data, when, view, params, followed.data, studied]);
   const [command, setCommand] = useState<MapCommand | null>(null);
   const send = (kind: MapCommand["kind"], value: number) => setCommand((c) => ({ kind, value, n: (c?.n ?? 0) + 1 }));
   const rung = campus.timetable.length > 0 && campus.timetable.every((p) => p.done);

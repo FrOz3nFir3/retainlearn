@@ -9,6 +9,7 @@ import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
 import { testOutHref } from "#features/paths/pathView.ts";
 import { matchPeriodHref, trainingHref } from "#features/stadium/addresses.ts";
 import { plural } from "#utils/format.ts";
+import { setTitleOn } from "./subjects.ts";
 
 // key: what the line is about, so the coach comes over only with something you haven't heard. act: its button, a
 // page or a class (null: "Thanks"); a class's subject (category), so the 3D campus can walk you to its building first.
@@ -62,7 +63,7 @@ const tour = (name: string): CoachLine[] => [
 ];
 
 // The timetable's next period, in the coach's words, with its button: a class, or the day's match.
-function periodLine(p: Campus["timetable"][number], i: number): CoachLine {
+function periodLine(p: Campus["timetable"][number], i: number, campus: Campus): CoachLine {
   const opener = i === 0 ? "First up today" : "Next on your timetable";
   if (p.kind === "match") {
     return p.mode === "match"
@@ -81,9 +82,9 @@ function periodLine(p: Campus["timetable"][number], i: number): CoachLine {
   }
   return {
     key: `period:${i}:${p.setId}:${p.mode}`,
-    text: `${opener}: ${p.set?.subtopic ?? "a study set"}, in ${p.set?.category ?? "your subjects"}. ${whySaid(p.why, p.set?.category)} ${CLASS_KINDS[p.mode].label}, about ${MINUTES[p.mode]} minutes.`,
+    text: `${opener}: ${p.set ? setTitleOn(p.set, campus) : "a study set"}, in ${p.set?.category ?? "your subjects"}. ${whySaid(p.why, p.set?.category)} ${CLASS_KINDS[p.mode].label}, about ${MINUTES[p.mode]} minutes.`,
     act: { label: "Let's go", to: periodPath(p), category: p.set?.category },
-    chip: { label: `Next: ${p.set?.subtopic ?? "a class"}`, icon: ICON[p.mode] },
+    chip: { label: `Next: ${p.set ? setTitleOn(p.set, campus) : "a class"}`, icon: ICON[p.mode] },
   };
 }
 
@@ -105,7 +106,7 @@ export function coachLines(campus: Campus, username: string | null | undefined):
   const tourLength = lines.length;
   const nextIndex = timetable.findIndex((p) => !p.done);
   const nextPeriod = timetable[nextIndex];
-  const next: CoachLine | null = nextPeriod ? periodLine(nextPeriod, nextIndex) : null;
+  const next: CoachLine | null = nextPeriod ? periodLine(nextPeriod, nextIndex, campus) : null;
   const fadingCount = fading.reduce((n, f) => n + f.count, 0);
 
   // Back after days away: what changed, without shaming, and the easiest way back in. The cards that started fading are

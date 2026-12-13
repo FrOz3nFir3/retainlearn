@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { CampusSubject } from "@retainlearn/core";
 import { CELL, layoutCampus } from "./layout.ts";
 
-const subject = (category: string, plot: number, sets = 3): CampusSubject => ({ category, plot, sets, started: 1, mastery: 0.5, missed: 0, lastAt: null, status: "warm" });
+const subject = (category: string, plot: number, sets = 3): CampusSubject => ({ category, plot, sets, started: 1, mastery: 0.5, missed: 0, lastAt: null, status: "warm", topics: null, topicCount: 1 });
 
 test("a subject keeps its plot, and the first free plot is for adding one", () => {
   const layout = layoutCampus([subject("Programming", 0), subject("Biology", 2)]);

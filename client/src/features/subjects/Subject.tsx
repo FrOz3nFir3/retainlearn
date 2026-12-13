@@ -4,8 +4,14 @@
 // progress comes from your report card and your campus, which the app keeps already, so the page asks for the subject's
 // sets, and for one set's content and your progress in it: Up next here's, to show its next class as its classroom
 // does. The search, the order and the page are in the address.
+// A subject with two or more topics (JavaScript and Python in Programming) has a bar to pick one (?topic=, in the
+// address too), on one row that scrolls sideways however many there are, its sets grouped by topic under All while
+// they're a few, and, on your campus, the topics you study there: what your building, Up next and your timetable hold,
+// changed in a dialog. The search finds topics by name, and cards too (SubjectSearch.tsx).
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { largestFirst, sameTopic, setTitle, studiesTopic, topicsOf } from "@retainlearn/core";
 import type { CampusSubject, ReportCard, Subject as SubjectData } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
@@ -31,15 +37,19 @@ import { UpNext, UpNextSkeleton } from "#features/classroom/UpNext.tsx";
 import type { UpNextView } from "#features/classroom/UpNext.tsx";
 import { useNextClass, useUpNext } from "#features/classroom/useNextClass.ts";
 import { trainingHref } from "#features/stadium/addresses.ts";
+import { useAddressSearch } from "#hooks/useAddressSearch.ts";
 import { cx } from "#utils/cx.ts";
 import { browserTimeZone, daysAgoInWords, pct, plural } from "#utils/format.ts";
 import { useReportCard } from "#features/report-card/reportCardApi.ts";
 import { NewStudySet } from "./NewStudySet.tsx";
-import { FLOORS_PER_PAGE, SETS_PER_PAGE, alsoNeedsAttention, matchesSearch, ordered, roomsPage, subjectProgress, upNextHere } from "./subjectProgress.ts";
+import { FLOORS_PER_PAGE, SETS_PER_PAGE, alsoNeedsAttention, buildingRooms, holdsTopics, inBuilding, inTopic, matchesSearch, ordered, pickedTopic, roomsPage, subjectProgress, topicsMatching, upNextHere } from "./subjectProgress.ts";
 import type { Order, Room } from "./subjectProgress.ts";
 import { problemOf } from "#api/problem.ts";
-import { useAddSubjectMutation, useGetSubjectQuery, useRemoveSubjectMutation } from "./subjectsApi.ts";
-import { ADD_ON_PHONE, OffCampusNote, SETS_GRID, SETS_HEADING, SubjectSkeleton } from "./SubjectSkeleton.tsx";
+import { useAddSubjectMutation, useGetSubjectQuery, useRemoveSubjectMutation, useStudyTopicsMutation } from "./subjectsApi.ts";
+import { FoundCards } from "./SubjectSearch.tsx";
+import { TopicsDialog } from "./SubjectTopics.tsx";
+import { TopicChip } from "./TopicChip.tsx";
+import { ADD_ON_PHONE, GROUP_COUNT, GROUP_HEADING, ORDERS, OffCampusNote, PATH_ORDERS, SETS_GRID, SETS_HEADING, SubjectSkeleton, TOPICS_LINE, studiedInWords } from "./SubjectSkeleton.tsx";
 import { skipToken } from "@reduxjs/toolkit/query";
 import type { PathView } from "@retainlearn/core";
 import { along as alongPath, inPathOrder, pickedClass, stepBadges } from "#features/paths/pathView.ts";
@@ -48,15 +58,9 @@ import { StepBadge } from "#features/paths/StepBadge.tsx";
 import { useGetPathQuery } from "#features/paths/pathsApi.ts";
 import { FollowedHere, PathsHereLinks } from "#features/paths/PathsHere.tsx";
 
-const ORDERS = [
-  { value: "building", label: "Building order" },
-  { value: "attention", label: "Needs attention" },
-] as const;
-// With the path you follow here, the building's order is the path's.
-const PATH_ORDERS = [
-  { value: "building", label: "Path order" },
-  { value: "attention", label: "Needs attention" },
-] as const;
+// Under the search, the topics it names, up to this many; in the lobby, the topics you don't study, named up to this many.
+const TOPICS_FOUND_SHOWN = 6;
+const OTHERS_SHOWN = 4;
 
 export default function Subject() {
   const { name = "" } = useParams();
@@ -119,13 +123,22 @@ type Notice = { tone: "done" | "failed"; text: string };
 // room's step badge.
 type ViewProps = { subject: SubjectData; card: ReportCard | null; onCampus: CampusSubject | false | null; signedIn: boolean; overWorld: boolean; in3d: boolean; path: PathView | null };
 function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path }: ViewProps) {
-  const lobby = overWorld && !!onCampus;
   const when = useToday();
   const [params, setParams] = useSearchParams();
   const search = (params.get("search") ?? "").trim();
+  const { rooms, stats } = useMemo(() => subjectProgress(subject, card, when), [subject, card, when]);
+  // Its topics, when it has two or more: the one picked in the address, else the one you study here; what you study
+  // here (null: all of them, as for a subject off your campus); and the rooms that are yours, for Up next: your
+  // building's, or for a subject off your campus the picked topic's.
+  const topics = useMemo(() => topicsOf(subject.sets), [subject.sets]);
+  const studied = onCampus ? onCampus.topics : null;
+  const topic = pickedTopic(topics, params.get("topic"), studied);
+  const notStudied = !!onCampus && topic !== null && !studiesTopic(studied, topic);
+  const yours = useMemo(() => (onCampus ? inBuilding(rooms, studied) : inTopic(rooms, topic)), [rooms, onCampus, studied, topic]);
+  // Over the world, the lobby of your building; a topic you don't study isn't in it, so its panel lists that topic.
+  const lobby = overWorld && !!onCampus && !notStudied;
   // The lobby keeps the building's order: the floors don't reshuffle, so rooms stay where you left them.
   const order: Order = signedIn && !lobby && params.get("order") === "attention" ? "attention" : "building";
-  const { rooms, stats } = useMemo(() => subjectProgress(subject, card, when), [subject, card, when]);
   const followed = useMemo(() => (path ? alongPath(path, when) : null), [path, when]);
   const badges = useMemo(() => stepBadges(followed), [followed]);
   const step = followed?.current ?? null;
@@ -134,18 +147,24 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   // the classroom's Up next button: a picked step's own class, Training for a set whose player cards are fading, else
   // the class its classroom would start, worked out from its content and your progress, fetched as the page opens
   // (useUpNext: its skeleton until then).
-  const nextRoom = signedIn ? (stepRoom ?? upNextHere(rooms)) : null;
+  const nextRoom = signedIn ? (stepRoom ?? upNextHere(yours)) : null;
   const stepClass = path && step && stepRoom && step.step.flashcardIds != null ? pickedClass(path._id, step) : null;
   const own: UpNextView | null = !nextRoom ? null : stepClass ? { to: stepClass.href, icon: stepClass.icon, label: stepClass.label, note: stepClass.note } : nextRoom.status.key === "fading" ? trainingFor(subject.name, nextRoom) : null;
   const upNext = useUpNext(nextRoom && !own ? nextRoom.set._id : null);
   const upNextButton = own ?? upNext.next;
-  const attention = signedIn ? alsoNeedsAttention(rooms, nextRoom) : [];
+  const attention = signedIn ? alsoNeedsAttention(yours, nextRoom) : [];
   const classes = useNextClass();
   const here = useLocation();
   const returnTo = `${here.pathname}${here.search}`; // where a class started here comes back to
   const navigate = useNavigate();
-  const found = useMemo(() => (followed && order === "building" ? inPathOrder(rooms, followed) : ordered(rooms, order)).filter((r) => matchesSearch(r.set, search)), [rooms, followed, order, search]);
-  const { items: shown, page, pages, newRoom } = roomsPage(found, { page: Number(params.get("page")) || null, search });
+  // The rooms listed: your building's in its lobby (alike in 3D: Campus3D.tsx), else the picked topic's or all of them,
+  // grouped by topic in the building's order when they hold two or more.
+  const listed = useMemo(() => (lobby ? buildingRooms(rooms, studied, topic) : inTopic(rooms, topic)), [lobby, rooms, studied, topic]);
+  const found = useMemo(() => (followed && order === "building" ? inPathOrder(listed, followed) : ordered(listed, order)).filter((r) => matchesSearch(r.set, search)), [listed, followed, order, search]);
+  const grouped = order === "building" && !followed && holdsTopics(found);
+  // The search finds cards as well as sets: in any subject with cards (or more sets than a page).
+  const searchable = stats.flashcards + stats.questions > 0 || rooms.length > SETS_PER_PAGE;
+  const { items: shown, slots, page, pages, newRoom } = roomsPage(found, { page: Number(params.get("page")) || null, search, grouped });
   const heading = usePageHeading(page);
   const [newOpen, setNewOpen] = useState(false);
   // The building's "+ New study set" room links here with ?new=1: the form opens, and the address loses the flag.
@@ -159,12 +178,23 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   }, [params.has("new")]);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [addSubject, adding] = useAddSubjectMutation();
+  const [studyTopics, changing] = useStudyTopicsMutation();
   const [removeSubject, removing] = useRemoveSubjectMutation();
+  const [choosing, setChoosing] = useState(false);
   const home = subjectPath(subject.name);
+  // The topic bar: in your building's lobby the topics you study (the others are named under it, as a list each), else
+  // every topic; with All first.
+  const barTopics = lobby ? topics.filter((t) => studiesTopic(studied, t.name)) : topics;
+  const others = lobby ? topics.filter((t) => !studiesTopic(studied, t.name)) : [];
+  const startedTopics = (card?.sets ?? []).filter((s) => s.category === subject.name).map((s) => s.topic);
+  // The topic as the address keeps it: left out when it's the one shown anyway, empty for All when it isn't.
+  const fallback = pickedTopic(topics, null, studied);
 
-  // The address for a change of search, order or page (page 1, the building order and no search are left out).
-  const paramsWith = (change: { search?: string; order?: Order; page?: number }) => {
+  // The address for a change of topic, search, order or page (page 1, the building order and no search are left out).
+  const paramsWith = (change: { topic?: string | null; search?: string; order?: Order; page?: number }) => {
     const query = new URLSearchParams();
+    const t = change.topic !== undefined ? change.topic : topic;
+    if (t !== fallback) query.set("topic", t ?? "");
     const s = change.search ?? search;
     const o = change.order ?? order;
     const p = change.page ?? page;
@@ -173,6 +203,42 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
     if (p > 1) query.set("page", String(p));
     return query;
   };
+  // The search box leads while you type, and what's typed goes in the address once you pause, or at once with Enter, as
+  // on Subjects: a box tied to the address itself lost a fast typist's letters while the address caught up.
+  const [typed, setTyped] = useAddressSearch(search, (text) => setParams(paramsWith({ search: text, page: 1 }), { replace: true }));
+  const settleSearch = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setParams(paramsWith({ search: typed.trim(), page: 1 }), { replace: true });
+    (e.currentTarget.elements.namedItem("search") as HTMLInputElement | null)?.blur(); // the phone's keyboard goes
+  };
+  const searchBox = (className: string) => (
+    <search className={className}>
+      <form action={home} method="get" onSubmit={settleSearch}>
+        <SearchInput
+          name="search"
+          label={`Search ${subject.name}'s ${topics.length >= 2 ? "topics, study sets and cards" : "study sets and cards"}`}
+          placeholder={topics.length >= 2 ? "Find a topic, set or card" : "Find a set or card"}
+          value={typed}
+          onChange={setTyped}
+          maxLength={100}
+        />
+      </form>
+    </search>
+  );
+  // The topics the search names (not the one shown): the way to any of them, however many there are, as the bar shows a
+  // few at a time.
+  const topicsFound = topicsMatching(topics, search).filter((t) => t.name !== topic);
+  const topicsLine = (className: string) =>
+    topicsFound.length > 0 && (
+      <p className={cx("flex flex-wrap items-center gap-1.5 text-xs text-ink/55", className)}>
+        {topicsFound.length === 1 ? "Topic:" : "Topics:"}
+        {topicsFound.slice(0, TOPICS_FOUND_SHOWN).map((t) => (
+          <TopicChip key={t.name} topic={t} to={`${home}?${paramsWith({ topic: t.name, search: "", page: 1 }).toString()}`} />
+        ))}
+        {topicsFound.length > TOPICS_FOUND_SHOWN && `and ${topicsFound.length - TOPICS_FOUND_SHOWN} more: type more of the name`}
+      </p>
+    );
+  const foundSaid = search ? `${plural(found.length, "study set")}${topicsFound.length ? ` and ${plural(topicsFound.length, "topic")}` : ""} found` : "";
   const hrefFor = (p: number) => {
     const query = paramsWith({ page: p }).toString();
     return query ? `${home}?${query}` : home;
@@ -187,8 +253,17 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
       setNotice({ tone: "failed", text: problemOf(error, failed) });
     }
   };
+  // From a topic, the subject goes on your campus with that topic alone; from All, with all of them.
   const addToCampus = () =>
-    void run(() => addSubject({ name: subject.name, tz: browserTimeZone() }).unwrap(), `${subject.name} is on your campus now.`, `${subject.name} wasn't added. Check your connection, then try again.`);
+    void run(
+      () => addSubject({ name: subject.name, tz: browserTimeZone(), ...(topic ? { topics: [topic] } : {}) }).unwrap(),
+      topic ? `${subject.name} is on your campus now: you study ${topic} there.` : `${subject.name} is on your campus now.`,
+      `${subject.name} wasn't added. Check your connection, then try again.`,
+    );
+  const addLabel = topic ? `Add ${topic} to my campus` : "Add to my campus";
+  // A topic you don't study here, studied too: in your building from now on.
+  const studyToo = (also: string) =>
+    void run(() => studyTopics({ name: subject.name, topics: [...(studied ?? []), also], tz: browserTimeZone() }).unwrap(), `You study ${also} here too now.`, `${also} wasn't added. Check your connection, then try again.`);
   // Taken off, the subject has no building on your campus any more: you're taken home, and a toast says so.
   const takeOff = async () => {
     setNotice(null);
@@ -213,7 +288,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
       actions={
         onCampus === false && (
           <Button tone="primary" size="sm" icon="plus" disabled={adding.isLoading} onClick={addToCampus} className="max-sm:hidden">
-            Add to my campus
+            {addLabel}
           </Button>
         )
       }
@@ -222,12 +297,56 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
         {onCampus === false && in3d && <OffCampusNote />}
         {onCampus === false && (
           <Button tone="primary" icon="plus" disabled={adding.isLoading} onClick={addToCampus} className={ADD_ON_PHONE}>
-            Add to my campus
+            {addLabel}
           </Button>
         )}
         <div role="status" className="empty:hidden">
           {notice && <p className={notice.tone === "done" ? "rounded-2xl bg-mint-wash px-3.5 py-2.5 text-sm text-mint-ink" : "rounded-2xl bg-rose-wash px-3.5 py-2.5 text-sm text-rose-ink"}>{notice.text}</p>}
         </div>
+
+        {topics.length >= 2 && (
+          <section aria-label={`Topics in ${subject.name}`} className="space-y-2">
+            {onCampus && (
+              <p className={TOPICS_LINE}>
+                <span>{studiedInWords(studied, topics.length)}</span>
+                <Button tone="link" className="text-sm" onClick={() => setChoosing(true)}>
+                  Change
+                </Button>
+              </p>
+            )}
+            {barTopics.length >= 2 && (
+              <Segmented
+                variant="row"
+                label={`Topics in ${subject.name}`}
+                items={[{ value: "", label: `All ${barTopics.reduce((n, t) => n + t.sets, 0)}` }, ...largestFirst(barTopics).map((t) => ({ value: t.name, label: `${t.name} ${t.sets}` }))]}
+                value={topic !== null && barTopics.some((t) => t.name === topic) ? topic : ""}
+                onChange={(value) => setParams(paramsWith({ topic: value || null, page: 1 }), { replace: true })}
+              />
+            )}
+            {others.length > 0 && (
+              <p className="text-xs text-ink/55">
+                {"Also here: "}
+                {largestFirst(others)
+                  .slice(0, OTHERS_SHOWN)
+                  .map((t, i) => (
+                    <span key={t.name}>
+                      {i > 0 && ", "}
+                      <Link to={`${home}?${paramsWith({ topic: t.name, search: "", page: 1 }).toString()}`} className={buttonClass("link")}>
+                        {t.name}
+                      </Link>
+                      {` (${plural(t.sets, "set")})`}
+                    </span>
+                  ))}
+                {others.length > OTHERS_SHOWN && ` and ${plural(others.length - OTHERS_SHOWN, "other topic")} (the search finds them)`}
+              </p>
+            )}
+            {notStudied && topic && (
+              <Button size="sm" icon="plus" disabled={changing.isLoading} onClick={() => studyToo(topic)}>
+                {`Study ${topic} here too`}
+              </Button>
+            )}
+          </section>
+        )}
 
         {signedIn && stats.started > 0 && (
           // Over the world, the page is a panel already: no card in it (and in the lobby, short on a phone, not there).
@@ -249,10 +368,10 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
         {nextRoom ? (
           <section aria-label="Up next here" className="space-y-3">
             {upNextButton ? (
-              <UpNext next={upNextButton} eyebrow={`Up next here · ${nextRoom.set.subtopic}`} returnTo={returnTo} />
+              <UpNext next={upNextButton} eyebrow={`Up next here · ${setTitle(nextRoom.set, topics.length)}`} returnTo={returnTo} />
             ) : (
-              <Loading label={`Loading your next class in ${nextRoom.set.subtopic}`}>
-                <UpNextSkeleton eyebrow={`Up next here · ${nextRoom.set.subtopic}`} />
+              <Loading label={`Loading your next class in ${setTitle(nextRoom.set, topics.length)}`}>
+                <UpNextSkeleton eyebrow={`Up next here · ${setTitle(nextRoom.set, topics.length)}`} />
               </Loading>
             )}
             {attention.length > 0 && (
@@ -261,7 +380,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
                 <ul>
                   {attention.map((r) => (
                     <li key={r.set._id}>
-                      <AttentionRow room={r} subject={subject.name} classes={classes} />
+                      <AttentionRow room={r} title={setTitle(r.set, topics.length)} subject={subject.name} classes={classes} />
                     </li>
                   ))}
                 </ul>
@@ -295,19 +414,9 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
                 </Button>
               )}
             </div>
-            {(rooms.length > SETS_PER_PAGE || search) && (
+            {(searchable || search) && (
               <div className="flex items-center gap-2">
-                <search className="min-w-0 flex-1">
-                  <form action={home} method="get" onSubmit={(e) => e.preventDefault()}>
-                    <SearchInput
-                      name="search"
-                      label={`Search ${subject.name}'s study sets`}
-                      placeholder="Search this building"
-                      value={params.get("search") ?? ""}
-                      onChange={(value) => setParams(paramsWith({ search: value, page: 1 }), { replace: true })}
-                    />
-                  </form>
-                </search>
+                {searchBox("min-w-0 flex-1")}
                 {pages > 1 && (
                   <div role="group" aria-label="Lift" className="flex shrink-0 items-center rounded-xl border border-ink/10 bg-surface">
                     <IconButton icon="chevronUp" size="sm" label="Up a page of floors" disabled={page >= pages} onClick={() => setParams(paramsWith({ page: page + 1 }))} />
@@ -316,12 +425,14 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
                 )}
               </div>
             )}
+            {topicsLine("mt-2")}
             <p role="status" className="sr-only">
-              {search ? `${plural(found.length, "study set")} found` : ""}
+              {foundSaid}
             </p>
             <p className="mt-1.5 text-[11px] text-ink/50">
-              {pages > 1 ? `Floors ${(page - 1) * FLOORS_PER_PAGE + 1}–${(page - 1) * FLOORS_PER_PAGE + classFloors(shown.length + (newRoom ? 1 : 0))}. The lift shows the next ${SETS_PER_PAGE} study sets.` : "Tap a classroom to open it."}
+              {pages > 1 ? `Floors ${(page - 1) * FLOORS_PER_PAGE + 1}–${(page - 1) * FLOORS_PER_PAGE + classFloors(slots.length + (newRoom ? 1 : 0))}. The lift shows the next floors.` : "Tap a classroom to open it."}
             </p>
+            <FoundCards subject={subject.name} search={search} topic={topic} topicCount={topics.length} card={card} when={when} returnTo={returnTo} />
             <PathsHereLinks subject={subject.name} followedId={path?._id ?? null} />
           </section>
         ) : (
@@ -341,28 +452,17 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
                 </Link>
               )}
             </div>
-            {(rooms.length > SETS_PER_PAGE || search || (signedIn && rooms.length > 1)) && (
+            {(searchable || search || (signedIn && listed.length > 1)) && (
               <div className="mb-3 flex flex-wrap items-center gap-3">
-                {(rooms.length > SETS_PER_PAGE || search) && (
-                  <search className="min-w-0 flex-1 basis-56">
-                    <form action={home} method="get" onSubmit={(e) => e.preventDefault()}>
-                      <SearchInput
-                        name="search"
-                        label={`Search ${subject.name}'s study sets`}
-                        placeholder="Search these study sets"
-                        value={params.get("search") ?? ""}
-                        onChange={(value) => setParams(paramsWith({ search: value, page: 1 }), { replace: true })}
-                      />
-                    </form>
-                  </search>
-                )}
-                {signedIn && rooms.length > 1 && (
+                {(searchable || search) && searchBox("min-w-0 flex-1 basis-56")}
+                {signedIn && listed.length > 1 && (
                   <Segmented label="Order of the study sets" items={followed ? PATH_ORDERS : ORDERS} value={order} onChange={(value) => setParams(paramsWith({ order: value, page: 1 }), { replace: true })} />
                 )}
               </div>
             )}
+            {topicsLine("mb-3")}
             <p role="status" className="sr-only">
-              {search ? `${plural(found.length, "study set")} found` : ""}
+              {foundSaid}
             </p>
 
             {rooms.length === 0 ? (
@@ -383,7 +483,28 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
                 }
               />
             ) : shown.length === 0 ? (
-              <Empty icon="search" title={`Nothing matches “${search}”`} body="Try a different word, or clear the search." />
+              search ? (
+                <p className="text-sm text-ink/60">{`No study set's name has “${search}”.`}</p>
+              ) : (
+                <Empty icon="layers" title={`No study sets in ${topic ?? subject.name} yet`} body="Make the first: give it a topic and the part of it it covers, then add its flashcards." />
+              )
+            ) : grouped ? (
+              // Under All, each topic's sets under its name, as each starts a floor of its own in the building.
+              groupsOf(shown).map((group) => (
+                <section key={group.topic} aria-label={group.topic} className="mb-5 last:mb-0">
+                  <h3 className={GROUP_HEADING}>
+                    {topics.find((t) => sameTopic(t.name, group.topic))?.name ?? group.topic}
+                    <span className={GROUP_COUNT}>{plural(found.filter((r) => sameTopic(r.set.topic, group.topic)).length, "study set")}</span>
+                  </h3>
+                  <ul className={SETS_GRID}>
+                    {group.rooms.map((room) => (
+                      <li key={room.set._id}>
+                        <RoomCard room={room} subject={subject.name} signedIn={signedIn} classes={classes} badge={badges.get(room.set._id)} grouped />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))
             ) : (
               <ul className={SETS_GRID}>
                 {shown.map((room) => (
@@ -394,11 +515,12 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
               </ul>
             )}
             <Pager page={page} pages={pages} href={hrefFor} label={`Pages of ${subject.name}'s study sets`} />
+            <FoundCards subject={subject.name} search={search} topic={topic} topicCount={topics.length} card={card} when={when} returnTo={returnTo} />
             <PathsHereLinks subject={subject.name} followedId={path?._id ?? null} />
           </section>
         )}
 
-        {onCampus && onCampus.started === 0 && (
+        {onCampus && onCampus.started === 0 && !startedTopics.length && (
           <div className="flex justify-center border-t border-ink/7 pt-5">
             <Button size="sm" disabled={removing.isLoading} onClick={() => void takeOff()}>
               Take it off my campus
@@ -406,9 +528,23 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
           </div>
         )}
       </div>
-      {newOpen && <NewStudySet subject={subject.name} onCampus={Boolean(onCampus)} onClose={() => setNewOpen(false)} />}
+      {newOpen && <NewStudySet subject={subject.name} onCampus={Boolean(onCampus)} topics={topics.map((t) => t.name)} topic={topic} onClose={() => setNewOpen(false)} />}
+      {choosing && onCampus && (
+        <TopicsDialog subject={subject.name} topics={topics} studied={studied} started={startedTopics} onClose={() => setChoosing(false)} onSaved={(said) => setNotice({ tone: "done", text: said })} />
+      )}
     </Page>
   );
+}
+
+// Rooms grouped by topic (in order already: subjectProgress.ts byTopic), as runs of one topic each.
+function groupsOf(rooms: readonly Room[]): { topic: string; rooms: Room[] }[] {
+  const groups: { topic: string; rooms: Room[] }[] = [];
+  for (const room of rooms) {
+    const last = groups.at(-1);
+    if (last && sameTopic(last.topic, room.set.topic)) last.rooms.push(room);
+    else groups.push({ topic: room.set.topic, rooms: [room] });
+  }
+  return groups;
 }
 
 // What a set's status looks like as an icon: missed, fading, or a class to do.
@@ -426,7 +562,7 @@ const trainingFor = (subject: string, room: Room): UpNextView => ({
 // A set in "Also needs attention", as a row that does what it says: Training for fading cards, else its next class in
 // one tap (fetched ahead on hover or focus).
 const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default";
-function AttentionRow({ room, subject, classes }: { room: Room; subject: string; classes: ReturnType<typeof useNextClass> }) {
+function AttentionRow({ room, title, subject, classes }: { room: Room; title: string; subject: string; classes: ReturnType<typeof useNextClass> }) {
   const { set, status } = room;
   const training = status.key === "fading";
   const inside = (
@@ -435,7 +571,7 @@ function AttentionRow({ room, subject, classes }: { room: Room; subject: string;
         <Icon name={statusIcon(room)} className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold">{set.subtopic}</span>
+        <span className="block truncate text-[13px] font-semibold">{title}</span>
         <span className="block truncate text-[11px] text-ink/55">{training ? "Training" : classes.opening === set._id ? "Opening…" : "Next class"}</span>
       </span>
       <Chip tone={SET_STATUS_TONE[status.key]} className="shrink-0">
@@ -445,13 +581,13 @@ function AttentionRow({ room, subject, classes }: { room: Room; subject: string;
     </>
   );
   return training ? (
-    <Link to={trainingFor(subject, room).to} aria-label={`Training for ${set.subtopic}: ${status.label}`} className={ROW}>
+    <Link to={trainingFor(subject, room).to} aria-label={`Training for ${title}: ${status.label}`} className={ROW}>
       {inside}
     </Link>
   ) : (
     <button
       type="button"
-      aria-label={`Next class in ${set.subtopic}: ${status.label}`}
+      aria-label={`Next class in ${title}: ${status.label}`}
       disabled={classes.opening !== null}
       onClick={() => void classes.open(set._id)}
       onPointerEnter={() => classes.prefetch(set._id)}
@@ -465,18 +601,20 @@ function AttentionRow({ room, subject, classes }: { room: Room; subject: string;
 
 // A study set in the subject (guide: card): its subtopic links to its classroom, over the whole card. Signed in, its
 // one status, your mastery, and what to do in it one tap away (above the card's link): Training for fading cards, else
-// its next class. Signed out, a set with nothing in it yet still says so.
-type RoomProps = { room: Room; subject: string; signedIn: boolean; classes: ReturnType<typeof useNextClass>; badge: StepBadgeInfo | undefined };
-function RoomCard({ room, subject, signedIn, classes, badge }: RoomProps) {
+// its next class. Signed out, a set with nothing in it yet still says so. grouped: under its topic's heading, so its
+// title is a level below that and it doesn't name the topic again.
+type RoomProps = { room: Room; subject: string; signedIn: boolean; classes: ReturnType<typeof useNextClass>; badge: StepBadgeInfo | undefined; grouped?: boolean };
+function RoomCard({ room, subject, signedIn, classes, badge, grouped = false }: RoomProps) {
   const { set, stats, status } = room;
+  const Title = grouped ? "h4" : "h3";
   return (
     <article className={cardClass}>
-      <p className="text-xs text-ink/50">{set.topic}</p>
-      <h3 className="font-semibold text-balance">
+      {!grouped && <p className="text-xs text-ink/50">{set.topic}</p>}
+      <Title className="font-semibold text-balance">
         <Link to={setPath(set._id)} data-card-link className={cardLinkClass}>
           {set.subtopic}
         </Link>
-      </h3>
+      </Title>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {badge && <StepBadge badge={badge} />}
         {(signedIn || stats.empty) && <Chip tone={SET_STATUS_TONE[status.key]}>{status.label}</Chip>}

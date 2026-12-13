@@ -17,16 +17,18 @@ import { Note } from "#features/classes/Note.tsx";
 import { Why } from "#features/classes/Why.tsx";
 import type { Reading } from "./Rounds.tsx";
 
-type Props = { set: StudySetContent; item: Reading; progress: ProgressView | null; returnTo: string; onClose: () => void };
+// eyebrow: what the set is called above the item (its subtopic in its own classroom; with its topic where that isn't
+// said, as in a subject's search).
+type Props = { set: StudySetContent; item: Reading; progress: ProgressView | null; returnTo: string; onClose: () => void; eyebrow?: string };
 
-export function ReadItem({ set, item, progress, returnTo, onClose }: Props) {
+export function ReadItem({ set, item, progress, returnTo, onClose, eyebrow = set.subtopic }: Props) {
   const [shown, setShown] = useState(false);
   const r = item.round;
   if (item.kind === "flashcard") {
     return (
       <Dialog
         title={`Flashcard ${item.index + 1}`}
-        eyebrow={set.subtopic}
+        eyebrow={eyebrow}
         onClose={onClose}
         wide
         footer={
@@ -61,7 +63,7 @@ export function ReadItem({ set, item, progress, returnTo, onClose }: Props) {
   return (
     <Dialog
       title={`Quiz question ${item.index + 1}`}
-      eyebrow={set.subtopic}
+      eyebrow={eyebrow}
       onClose={onClose}
       wide
       footer={

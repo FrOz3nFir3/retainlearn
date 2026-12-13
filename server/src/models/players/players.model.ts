@@ -7,9 +7,10 @@ import { BOT_LEVELS, currentStreak, daysBetween, levelOf, streakAfterClass, trop
 import type { BotLevel, Campus, CoachPatchBody, Day, ReportCard, SettingsPatchBody, StadiumChoice, Streak } from "@retainlearn/core";
 import { isDuplicateKey } from "#models/db.ts";
 
-// A subject's summary, as the rules work it out from your progress in it (services/campus.ts). Stored on the player
-// with its plot: the place of its building on the campus.
-export type SubjectSummary = { category: string; started: number; mastery: number; missed: number; lastAt: Date | null };
+// A subject's summary, as the rules work it out from your progress in the topics you study there (services/campus.ts).
+// Stored on the player with its plot: the place of its building on the campus. topics: the topics you study, when they
+// change with the summary (a class in another topic, a subject put up, your choice); left out, they stay as kept.
+export type SubjectSummary = { category: string; started: number; mastery: number; missed: number; lastAt: Date | null; topics?: string[] | null };
 type StoredSubject = PlayerDoc["subjects"][number];
 
 const streakOf = (player: Pick<PlayerDoc, "streak"> | null): Streak => ({
@@ -114,6 +115,24 @@ export async function refreshSubject(userId: string, subject: SubjectSummary): P
   );
 }
 
+// The topics you study in a subject on your campus (null: all of them), or null when it isn't on your campus.
+export async function campusTopicsOf(userId: string, category: string): Promise<{ topics: string[] | null } | null> {
+  const player = await Player.findOne({ _id: userId, "subjects.category": category }, { "subjects.$": 1 }).lean<Pick<PlayerDoc, "subjects">>();
+  const entry = player?.subjects?.[0];
+  return entry ? { topics: entry.topics ? [...entry.topics] : null } : null;
+}
+
+// The topics you study in a subject on your campus, changed, with its summary in them: one update of that subject
+// alone, as refreshSubject. false when the subject isn't on your campus.
+export async function setSubjectTopics(userId: string, subject: SubjectSummary & { topics: string[] | null }): Promise<boolean> {
+  const { category, started, mastery, missed, lastAt, topics } = subject;
+  const result = await Player.updateOne(
+    { _id: userId, "subjects.category": category },
+    { $set: { "subjects.$.started": started, "subjects.$.mastery": mastery, "subjects.$.missed": missed, "subjects.$.lastAt": lastAt, "subjects.$.topics": topics } },
+  );
+  return result.matchedCount > 0;
+}
+
 // The most subjects a campus can have put on it by hand (POST /api/campus/subjects): a cap on what one account can
 // add to its player. Subjects you study are added however many there are.
 export const SUBJECTS_ADDED_MAX = 100;
@@ -185,17 +204,21 @@ export async function finishClass(userId: string, today: Day, subject: SubjectSu
 // ---------- The stadium (Phase 4) ----------
 
 // Your standing in the stadium: your last choice, each topic's trophies and the bots beaten there, the extra time
-// setting, and the subjects on your campus (the stadium lists their topics first). Read only: no player is made here.
+// setting, and the subjects on your campus (the stadium lists their topics first) with the topics you study in each
+// (null: all; a finished match keeps them). Read only: no player is made here.
 export type Standing = { key: string; trophies: number; beaten: BotLevel[] };
-export type StadiumPlayer = { last: StadiumChoice | null; arenas: Standing[]; extraTime: boolean; subjects: string[] };
+export type StadiumPlayer = { last: StadiumChoice | null; arenas: Standing[]; extraTime: boolean; subjects: string[]; topics: Map<string, string[] | null> };
 export async function stadiumOf(userId: string): Promise<StadiumPlayer> {
-  const player = await Player.findById(userId, { stadium: 1, "settings.extraTime": 1, "subjects.category": 1 }).lean<Pick<PlayerDoc, "stadium" | "settings" | "subjects">>();
+  const player = await Player.findById(userId, { stadium: 1, "settings.extraTime": 1, "subjects.category": 1, "subjects.topics": 1 }).lean<
+    Pick<PlayerDoc, "stadium" | "settings" | "subjects">
+  >();
   const last = player?.stadium?.last as StadiumChoice | null | undefined;
   return {
     last: last?.subject && last.topic ? { subject: last.subject, topic: last.topic, set: last.set ?? null, path: last.path ?? null } : null,
     arenas: (player?.stadium?.arenas ?? []).map((a) => ({ key: a.key, trophies: a.trophies ?? 0, beaten: (a.botsBeaten ?? []).filter((b): b is BotLevel => (BOT_LEVELS as readonly string[]).includes(b)) })),
     extraTime: player?.settings?.extraTime ?? SETTINGS_DEFAULTS.extraTime,
     subjects: (player?.subjects ?? []).map((s) => s.category),
+    topics: new Map((player?.subjects ?? []).map((s) => [s.category, s.topics ?? null])),
   };
 }
 

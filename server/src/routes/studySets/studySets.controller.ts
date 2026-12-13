@@ -10,8 +10,8 @@ import { getPublicUserByUsername } from "#models/users/users.model.js";
 import { progressView, resetQuiz, saveAnswers, setOrder } from "#models/progress/progress.model.ts";
 import { logAnswers } from "#models/answers/answers.model.ts";
 import { countAnswers, dropRetryPeriods, finishPeriod } from "#models/activity/activity.model.ts";
-import { addBellBonus, addXp, finishClass, playerOf, refreshSubject, setClassLeft } from "#models/players/players.model.ts";
-import { subjectSummary, subjectsFromProgress } from "#services/campus.ts";
+import { addBellBonus, addXp, campusTopicsOf, finishClass, playerOf, refreshSubject, setClassLeft } from "#models/players/players.model.ts";
+import { subjectSummary, subjectsFromProgress, summaryAfter } from "#services/campus.ts";
 
 export const setInput = { params: SetParams };
 export const answersInput = { params: SetParams, body: SaveAnswers };
@@ -59,7 +59,8 @@ export async function deleteQuizProgress(req: Request, res: Response) {
     const when: When = { today: dayKey(at, query.tz), timeZone: query.tz };
     const bonus = await dropRetryPeriods(userId, when.today, params.id, at);
     await addBellBonus(userId, bonus);
-    if (reset.category) await refreshSubject(userId, await subjectSummary(userId, reset.category, when));
+    const onCampus = reset.category ? await campusTopicsOf(userId, reset.category) : null;
+    if (reset.category && onCampus) await refreshSubject(userId, await subjectSummary(userId, reset.category, when, onCampus.topics));
   } catch (error) {
     console.error("After resetting a quiz:", error);
   }
@@ -78,7 +79,7 @@ export async function postAnswers(req: Request, res: Response) {
 
   const at = new Date();
   const when: When = { today: dayKey(at, body.timeZone), timeZone: body.timeZone };
-  await playerOf(userId, body.timeZone, () => subjectsFromProgress(userId, when));
+  const player = await playerOf(userId, body.timeZone, () => subjectsFromProgress(userId, when));
   const saved = await saveAnswers(userId, set, body, at);
   if (!saved.saved) return res.json({ saved: false, flashcards: {}, questions: {}, earned: 0, xp: 0 } satisfies SavedAnswers);
 
@@ -92,7 +93,10 @@ export async function postAnswers(req: Request, res: Response) {
     if (body.finished) {
       bonus = await finishPeriod(userId, when.today, set._id, body.mode, at);
       await addBellBonus(userId, bonus);
-      const { streak, firstToday } = await finishClass(userId, when.today, await subjectSummary(userId, set.category, when), body.classKey);
+      // The subject's summary with the topics you study then: a class in a topic you didn't study adds it.
+      const onCampus = player.subjects?.find((s) => s.category === set.category);
+      const subject = await summaryAfter(userId, { category: set.category, topic: set.topic, kind: "class" }, onCampus, when);
+      const { streak, firstToday } = await finishClass(userId, when.today, subject, body.classKey);
       finished = { streak: streak.count, firstToday, timetableDone: bonus > 0 };
     } else if (saved.firstOfSitting) {
       await setClassLeft(userId, { setId: set._id, key: body.classKey, day: when.today });

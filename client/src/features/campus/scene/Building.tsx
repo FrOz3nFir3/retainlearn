@@ -83,7 +83,9 @@ export function Building({ b, labels = true, celebrate = false, inside = null, o
   const rot = facingCenter(b.pos);
   const windows = kitWindows(b.cells[0], b.floors);
   const lit = useSteppedCount(empty ? 0 : Math.round(subject.mastery * windows));
-  const sign = useLabelTexture(b.name);
+  // A building that holds one of its subject's topics says it, its subject under it.
+  const oneTopic = subject.topicCount >= 2 && subject.topics?.length === 1 ? subject.topics[0] : undefined;
+  const sign = useLabelTexture(oneTopic ?? b.name, { sub: oneTopic ? b.name : "" });
   const style = useMemo(() => [...b.id].reduce((n, ch) => n + ch.charCodeAt(0), 0), [b.id]);
   const tap = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();

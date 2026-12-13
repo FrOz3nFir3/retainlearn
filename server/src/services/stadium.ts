@@ -82,7 +82,7 @@ import { cardOf, createMatch, dropDealt, endMatch, kickOff, playingMatch } from 
 import type { MatchDoc } from "#models/matches/matches.mongo.ts";
 import { doneOf, finishPenalties, penaltiesOn, penaltiesTable, penaltiesTry, startPenalties } from "#models/dailyPenalties/dailyPenalties.model.ts";
 import type { DailyPenaltiesDoc } from "#models/dailyPenalties/dailyPenalties.mongo.ts";
-import { subjectSummary } from "#services/campus.ts";
+import { summaryAfter } from "#services/campus.ts";
 
 // A refusal: its status and what to say.
 export type Refused = { status: number; error: string };
@@ -505,7 +505,8 @@ export async function finishMatch(userId: string, match: MatchDoc, body: z.infer
   const outcome: Outcome = outcomeOf(replayed);
   const isExam = Boolean(match.exam);
   const change = trophyChange(outcome, { relaxed: match.relaxed ?? false, exam: isExam });
-  const before = (await stadiumOf(userId)).arenas.find((a) => a.key === match.arena)?.beaten ?? [];
+  const standing = await stadiumOf(userId);
+  const before = standing.arenas.find((a) => a.key === match.arena)?.beaten ?? [];
   const beat = outcome === "win" && !match.relaxed && !isExam ? botOf(match.bot).level : null;
   const unlocked = beat && !before.includes(beat) ? (BOT_LEVELS[BOT_LEVELS.indexOf(beat) + 1] ?? null) : null;
   const xp = replayed.finished ? MATCH_XP[outcome] : 0;
@@ -535,7 +536,9 @@ export async function finishMatch(userId: string, match: MatchDoc, body: z.infer
       bonus = await finishMatchPeriod(userId, when.today, at);
       await addBellBonus(userId, bonus);
     }
-    const subject = answers.length ? await subjectSummary(userId, match.subject, when) : null;
+    // The subject's summary in the topics you study there, which a match leaves as they are.
+    const onCampus = standing.topics.has(match.subject) ? { topics: standing.topics.get(match.subject) ?? null } : undefined;
+    const subject = answers.length ? await summaryAfter(userId, { category: match.subject, topic: match.topic, kind: "match" }, onCampus, when) : null;
     const done = await finishStadium(userId, when.today, { keepStreak: replayed.finished, subject, arena: isExam ? null : { key: match.arena, change, beaten: beat } });
     streak = { count: done.streak.count, firstToday: done.firstToday };
     trophies = done.trophies;

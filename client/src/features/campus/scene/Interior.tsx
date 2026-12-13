@@ -1,7 +1,7 @@
 // Inside a subject's building: the same kit building with its front half taken away (KitShell open), the lobby on
 // the ground floor, then this page of the subject's study sets in classrooms, 3 to a floor (subjectProgress.ts
-// roomsPage, the lobby panel's lift). On the first page that's the building you saw outside; a later page, or a
-// search, shows the floors it needs. Each room shows how you're doing with its set: the lights on once you've
+// roomsPage, the lobby panel's lift). On the first page that's the building you saw outside; a later page, a topic or a
+// search shows the floors it needs. With two or more topics, each starts on a floor of its own, named after it. Each room shows how you're doing with its set: the lights on once you've
 // started, a yellow sticky note on the board for each thing you missed (up to 5), a trophy on the teacher's desk
 // once it's mastered, and classmates at the desks when you've studied it in the last few days. A tap on a room
 // opens its classroom; its label is its link, for the keyboard and screen readers. A tap anywhere on the building
@@ -9,6 +9,7 @@
 import { Suspense, useState } from "react";
 import type { ReactNode } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
+import { setTitle } from "@retainlearn/core";
 import * as THREE from "three";
 import { Chip } from "#components/ui/Chip.tsx";
 import { SET_STATUS_TONE } from "#features/campus/subjects.ts";
@@ -53,8 +54,8 @@ export type Inside = { page: RoomsPage; roomId: string | null; onOpen: (setId: s
 export type ShellLook = { cols: number; lit: number; state: "warm" | "cooling" | "cold"; style: number };
 
 
-// How many floors this page of the building shows: the lobby, then a floor for each 3 rooms (with the new set's room).
-export const floorsInside = (page: RoomsPage): number => storeys(page.items.length + (page.newRoom ? 1 : 0));
+// How many floors this page of the building shows: the lobby, then a floor for each 3 places (with the new set's room).
+export const floorsInside = (page: RoomsPage): number => storeys(page.slots.length + (page.newRoom ? 1 : 0));
 
 // pennant: the building's flag on its roof (given the roof's height), as outside; lobby: how many people study there.
 type Props = { b: CampusBuilding; rot: number; shell: ShellLook; lobby: number; sign: THREE.Texture | null; inside: Inside; pennant: (roofTop: number) => ReactNode };
@@ -62,7 +63,7 @@ export function Interior({ b, rot, shell, lobby, sign, inside, pennant }: Props)
   const [w, d] = b.size;
   const rw = w / ROOMS_PER_FLOOR;
   const { page } = inside;
-  const slotsUsed = page.items.length + (page.newRoom ? 1 : 0);
+  const slotsUsed = page.slots.length + (page.newRoom ? 1 : 0);
   const floors = storeys(slotsUsed);
   // The rooms fill the front half, against the back half's own walls (the middle of the building).
   const wallZ = 0;
@@ -117,17 +118,33 @@ export function Interior({ b, rot, shell, lobby, sign, inside, pennant }: Props)
             {/* Beside the building, so not on phones, where it fills the width (the lobby panel names the floors). */}
             <Label position={[-w / 2 - 1.2, y + STOREY / 2, front]}>
               <div className="hidden sm:block" aria-hidden="true">
-                <div className="scene-chip px-2! py-1! text-[10px]! text-ink/60">{f ? `Floor ${firstFloor + f}` : "Lobby"}</div>
+                <div className="scene-chip px-2! py-1! text-[10px]! text-ink/60">{f ? (page.floors[f - 1] ?? `Floor ${firstFloor + f}`) : "Lobby"}</div>
               </div>
             </Label>
           </group>
         );
       })}
       <Lobby w={w} back={wallZ + 0.01} front={front} people={lobby} sign={sign} accent={b.pennant} />
-      {page.items.map((r, i) => (
-        <Room key={r.set._id} room={r} {...roomAt(i)} {...room} selected={r.set._id === inside.roomId} accent={b.pennant} seed={i} onOpen={inside.onOpen} badge={inside.badges?.get(r.set._id)} />
-      ))}
-      {page.newRoom && <NewRoom {...roomAt(page.items.length)} {...room} href={inside.newHref} onNew={inside.onNew} />}
+      {page.slots.map((r, i) =>
+        r ? (
+          <Room
+            key={r.set._id}
+            room={r}
+            name={setTitle(r.set, page.topics)}
+            boardText={page.floors[Math.floor(i / ROOMS_PER_FLOOR)] ? r.set.subtopic : setTitle(r.set, page.topics)}
+            {...roomAt(i)}
+            {...room}
+            selected={r.set._id === inside.roomId}
+            accent={b.pennant}
+            seed={i}
+            onOpen={inside.onOpen}
+            badge={inside.badges?.get(r.set._id)}
+          />
+        ) : (
+          <EmptyRoom key={`gap${i}`} {...roomAt(i)} {...room} />
+        ),
+      )}
+      {page.newRoom && <NewRoom {...roomAt(page.slots.length)} {...room} href={inside.newHref} onNew={inside.onNew} />}
       {Array.from({ length: classFloors(slotsUsed) * ROOMS_PER_FLOOR - slotsUsed }, (_, k) => (
         <EmptyRoom key={k} {...roomAt(slotsUsed + k)} {...room} />
       ))}
@@ -161,15 +178,17 @@ const hover = (on: (v: boolean) => void) => ({
 });
 const pct = (x: number) => Math.round(x * 100);
 
-type RoomProps = { room: RoomData; x: number; y: number; rw: number; back: number; front: number; selected: boolean; accent: string; seed: number; onOpen: (setId: string) => void; badge: StepBadgeInfo | undefined };
+// name: the set's, with its topic where its building holds two or more ("Rust · Basics"), as its label says it.
+// boardText: on its whiteboard, the same, or just the set's own where its floor is named after its topic.
+type RoomProps = { room: RoomData; name: string; boardText: string; x: number; y: number; rw: number; back: number; front: number; selected: boolean; accent: string; seed: number; onOpen: (setId: string) => void; badge: StepBadgeInfo | undefined };
 // A classroom, from its back wall (back) to the open front: the subject's colour along the back wall, a whiteboard with
 // the set's name, desks with chairs, and the room itself showing how you're doing with it.
-function Room({ room, x, y, rw, back, front, selected, accent, seed, onOpen, badge }: RoomProps) {
+function Room({ room, name, boardText, x, y, rw, back, front, selected, accent, seed, onOpen, badge }: RoomProps) {
   const { set, stats, status } = room;
   const [hov, setHov] = useState(false);
   const lightOn = stats.started && !stats.empty;
   const floorColor = stats.empty ? "#FBF1E6" : !stats.started ? "#EEF0F7" : stats.mastery > 0.5 ? "#FFF3DC" : "#F8F1E4";
-  const board = useBoardTexture(set.subtopic, accent);
+  const board = useBoardTexture(boardText, accent);
   const [boardW, boardH] = boardSize(rw);
   const mid = (back + front) / 2;
   const notes = status.key === "missed" ? Math.min(5, stats.missedFlashcards + stats.missedQuestions) : 0;
@@ -268,7 +287,7 @@ function Room({ room, x, y, rw, back, front, selected, accent, seed, onOpen, bad
       <Label position={[0, 0.35, front - 1.1]}>
         <PlaceLink
           href={setPath(set._id)}
-          label={`${set.subtopic}: ${status.label}${badge ? `, path step ${badge.n}` : ""}`}
+          label={`${name}: ${status.label}${badge ? `, path step ${badge.n}` : ""}`}
           go={() => onOpen(set._id)}
           rank={null}
           chip={false}

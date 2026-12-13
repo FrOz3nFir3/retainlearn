@@ -56,8 +56,9 @@ export function doorPoint(b: Place, extra = 1.8): THREE.Vector3 {
 
 const FONT = '"Plus Jakarta Sans Variable", system-ui, sans-serif';
 
-// A sign drawn to a canvas texture, once the app's font has loaded (or failed to).
-export function useLabelTexture(text: string, { bg = COLORS.ink as string, fg = "#FFFFFF", width = 1024, height = 200 } = {}): THREE.CanvasTexture | null {
+// A sign drawn to a canvas texture, once the app's font has loaded (or failed to). sub: a smaller line under the text
+// (a building that holds one topic: the topic, its subject under it).
+export function useLabelTexture(text: string, { bg = COLORS.ink as string, fg = "#FFFFFF", width = 1024, height = 200, sub = "" } = {}): THREE.CanvasTexture | null {
   const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -74,10 +75,15 @@ export function useLabelTexture(text: string, { bg = COLORS.ink as string, fg = 
       ctx.roundRect(0, 0, width, height, 36);
       ctx.fill();
       ctx.fillStyle = fg;
-      ctx.font = `700 ${Math.round(height * 0.46)}px ${FONT}`;
+      ctx.font = `700 ${Math.round(height * (sub ? 0.4 : 0.46))}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(text, width / 2, height / 2 + 4);
+      ctx.fillText(text, width / 2, sub ? height * 0.38 : height / 2 + 4);
+      if (sub) {
+        ctx.globalAlpha = 0.72;
+        ctx.font = `600 ${Math.round(height * 0.2)}px ${FONT}`;
+        ctx.fillText(sub, width / 2, height * 0.77);
+      }
       tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 8;
@@ -88,7 +94,7 @@ export function useLabelTexture(text: string, { bg = COLORS.ink as string, fg = 
       cancelled = true;
       tex?.dispose();
     };
-  }, [text, bg, fg, width, height]);
+  }, [text, bg, fg, width, height, sub]);
   return texture;
 }
 

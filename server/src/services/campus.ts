@@ -1,7 +1,7 @@
 // The campus's summaries (PLAN 14.3b, 14.10), worked out with the shared rules from your progress and the study sets'
 // counts: each subject's numbers, and today's timetable and fading cards (and, back after days away, those that started
 // fading meanwhile).
-import { fadingByTopic, isFading, pathPeriod, pathProgress, planDay, subjectStats, testedOutKey } from "@retainlearn/core";
+import { dayKey, fadingByTopic, isFading, pathPeriod, pathProgress, planDay, studiesTopic, subjectStats, testedOutKey, topicsAfterClass, topicsOf } from "@retainlearn/core";
 import type { CampusPath, Day, PathPeriod, StadiumPeriod, When } from "@retainlearn/core";
 import { countedSets, stepSetsOf } from "#models/studySets/studySets.model.ts";
 import type { CountedSet } from "#models/studySets/studySets.model.ts";
@@ -34,11 +34,41 @@ export async function subjectsFromProgress(userId: string, when: When): Promise<
   return categories.map((category) => summaryOf(category, sets.filter((s) => s.category === category), bySet(progress), when));
 }
 
-// One subject's summary, refreshed after a class in it.
-export async function subjectSummary(userId: string, category: string, when: When): Promise<SubjectSummary> {
+// Your progress in a subject and its sets: its listed ones, and the ones you've studied.
+async function subjectRead(userId: string, category: string) {
   const progress = await allProgressOf(userId, category);
-  const sets = await countedSets([category], progress.map((p) => p.setId));
-  return summaryOf(category, sets.filter((s) => s.category === category), bySet(progress), when);
+  const sets = (await countedSets([category], progress.map((p) => p.setId))).filter((s) => s.category === category);
+  return { progress: bySet(progress), sets };
+}
+
+// One subject's summary in the topics you study there (null: all of them): refreshed after a quiz is reset, worked out
+// as it's put on your campus or its topics change.
+export async function subjectSummary(userId: string, category: string, when: When, topics: readonly string[] | null): Promise<SubjectSummary> {
+  const { progress, sets } = await subjectRead(userId, category);
+  return summaryOf(category, sets.filter((s) => studiesTopic(topics, s.topic)), progress, when);
+}
+
+// A subject's summary after a class or a match in one of its topics, with the topics you study then. A class in a
+// topic you don't study adds it; a match leaves them as they are (the stadium is its own place). A subject either puts
+// on your campus starts with that topic, in a subject with two or more (topicsAfterClass). onCampus: the subject's
+// entry on your campus, if it's there.
+export async function summaryAfter(
+  userId: string,
+  played: { category: string; topic: string; kind: "class" | "match" },
+  onCampus: { topics?: readonly string[] | null } | undefined,
+  when: When,
+): Promise<SubjectSummary & { topics: string[] | null }> {
+  const { progress, sets } = await subjectRead(userId, played.category);
+  const topics =
+    played.kind === "match" && onCampus ? (onCampus.topics ? [...onCampus.topics] : null) : topicsAfterClass(onCampus?.topics, Boolean(onCampus), played.topic, topicsOf(sets).length);
+  return { ...summaryOf(played.category, sets.filter((s) => studiesTopic(topics, s.topic)), progress, when), topics };
+}
+
+// Whether you've started a set in a subject, in any topic: a subject you have isn't taken off your campus. (Whether a
+// set is started doesn't depend on the day, so any day will do.)
+export async function startedIn(userId: string, category: string): Promise<boolean> {
+  const { progress, sets } = await subjectRead(userId, category);
+  return subjectStats(sets, progress, { today: dayKey(new Date(), "UTC"), timeZone: "UTC" }).started > 0;
 }
 
 // How many of your player cards in these sets started fading since a day: fading now, and not then.
@@ -47,22 +77,27 @@ function fadedSince(sets: readonly CountedSet[], progress: ReturnType<typeof byS
   return sets.reduce((n, set) => n + Object.values(progress[set._id]?.questions ?? {}).filter((q) => isFading(q, when) && !isFading(q, then)).length, 0);
 }
 
-// Today's timetable and fading cards across your subjects, for the day's first load. Each class keeps its set's
-// titles, so the campus shows them without looking the set up again. stadium: where the day's match is (the last
-// period), worked out by the stadium (services/stadium.ts, stadiumPeriod). since: back after days away, your last day
-// with a class; faded counts the player cards that started fading after it, for the coach's welcome back.
+// Today's timetable and fading cards across your subjects, for the day's first load: from the topics you study in
+// each, so a set in another topic is never picked, not even as new; the path you follow still comes first,
+// in any topic. Each class keeps its set's titles, so the campus shows them without looking the set up again. stadium:
+// where the day's match is (the last period), worked out by the stadium (services/stadium.ts, stadiumPeriod). since:
+// back after days away, your last day with a class; faded counts the player cards that started fading after it, for
+// the coach's welcome back.
 export async function planToday(
   userId: string,
-  categories: readonly string[],
+  subjects: readonly { category: string; topics?: readonly string[] | null }[],
   when: When,
   path: PathPeriod | null = null,
   stadium: StadiumPeriod | null = null,
   since: Day | null = null,
 ): Promise<PlannedDay> {
-  if (!categories.length) return { timetable: [], fading: [], faded: 0 };
+  if (!subjects.length) return { timetable: [], fading: [], faded: 0 };
+  const categories = subjects.map((s) => s.category);
+  const studied = new Map(subjects.map((s) => [s.category, s.topics ?? null]));
   const progress = bySet(await allProgressOf(userId));
-  const sets = (await countedSets(categories, Object.keys(progress))).filter((s) => categories.includes(s.category));
-  const titles = new Map(sets.map((s) => [s._id, { topic: s.topic, subtopic: s.subtopic, category: s.category }]));
+  const inSubjects = (await countedSets(categories, Object.keys(progress))).filter((s) => categories.includes(s.category));
+  const sets = inSubjects.filter((s) => studiesTopic(studied.get(s.category), s.topic));
+  const titles = new Map(inSubjects.map((s) => [s._id, { topic: s.topic, subtopic: s.subtopic, category: s.category }]));
   const timetable = planDay({ sets, progress, subjects: categories, today: when.today, timeZone: when.timeZone, path, stadium }).map((period) => ({
     ...period,
     set: period.kind === "class" ? (titles.get(period.setId) ?? null) : null,

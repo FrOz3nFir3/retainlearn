@@ -16,7 +16,7 @@ import type { ReviewFlashcard } from "./reviewPlan.ts";
 import { Ring } from "./Ring.tsx";
 
 type Props = {
-  shell: { set: { _id: string; category: string; subtopic: string }; mode: "review" | "reviewMissed"; progressText: string; track: ReactNode };
+  shell: { set: { _id: string; category: string; topic: string; subtopic: string }; mode: "review" | "reviewMissed"; progressText: string; track: ReactNode };
   flashcard: ReviewFlashcard;
   last: boolean;
   marks: Record<string, boolean>;
