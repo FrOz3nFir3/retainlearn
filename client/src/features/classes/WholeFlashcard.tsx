@@ -21,7 +21,7 @@ const RATINGS = [
 const isLong = (html: string) => textOf(html).length > 420 || /<(pre|ul|ol)\b/i.test(html);
 
 type Props = {
-  shell: { set: { _id: string; category: string; subtopic: string }; mode: "review" | "reviewMissed"; progressText: string; track: ReactNode };
+  shell: { set: { _id: string; category: string; topic: string; subtopic: string }; mode: "review" | "reviewMissed"; progressText: string; track: ReactNode };
   flashcard: ReviewFlashcard;
   onDone: (result: FlashcardResult) => void;
   notice?: ReactNode;

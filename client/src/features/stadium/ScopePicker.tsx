@@ -196,7 +196,7 @@ export function ScopePicker({ arenas, scope, onPick, onClose }: { arenas: Stadiu
         <SearchInput label="Search topics, paths and study sets" value={query} onChange={setQuery} />
         <Segmented
           label="Show"
-          wrap
+          variant="wrap"
           className="mt-2"
           items={(Object.keys(TYPES) as Type[]).map((t) => ({ value: t, label: t === "all" ? (needle ? `All ${total}` : TYPES.all) : `${TYPES[t]} ${found[t].length}` }))}
           value={type}

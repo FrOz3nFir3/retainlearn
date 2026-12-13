@@ -1,10 +1,12 @@
 // "New study set" in a subject: its topic and the part of it the set covers, checked as you leave each field and on
-// submit, by the rules the server checks them with. Created, its editor opens, to add its flashcards, and its subject
-// goes on your campus if it isn't there yet (your sets live in your buildings).
-import { useState } from "react";
+// submit, by the rules the server checks them with. The topic field suggests the subject's topics as you type (a
+// <datalist>, guide: forms), so "JS" doesn't start a topic of its own beside "JavaScript", and starts with the topic
+// picked on the page. Created, its editor opens, to add its flashcards, and its subject goes on your campus if it
+// isn't there yet (your sets live in your buildings): with that topic alone, when it's one of two or more already.
+import { useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { NewStudySet as NewStudySetBody, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC_MAX } from "@retainlearn/core";
+import { NewStudySet as NewStudySetBody, STUDY_SET_SUBTOPIC_MAX, STUDY_SET_TOPIC_MAX, sameTopic } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { Field, inputClass, schemaRule, useFieldErrors } from "#components/ui/Field.tsx";
@@ -15,8 +17,11 @@ import { useAddSubjectMutation, useCreateStudySetMutation } from "./subjectsApi.
 
 const FORM = "new-study-set";
 
-export function NewStudySet({ subject, onCampus, onClose }: { subject: string; onCampus: boolean; onClose: () => void }) {
+// topics: the subject's topics; topic: the one picked on its page (null: All).
+type Props = { subject: string; onCampus: boolean; topics: readonly string[]; topic: string | null; onClose: () => void };
+export function NewStudySet({ subject, onCampus, topics, topic, onClose }: Props) {
   const navigate = useNavigate();
+  const suggestions = useId();
   const [createStudySet, { isLoading }] = useCreateStudySetMutation();
   const [addSubject] = useAddSubjectMutation();
   const form = useFieldErrors({ topic: schemaRule(NewStudySetBody.shape.topic), subtopic: schemaRule(NewStudySetBody.shape.subtopic) });
@@ -28,8 +33,10 @@ export function NewStudySet({ subject, onCampus, onClose }: { subject: string; o
     if (!form.check(e.currentTarget)) return;
     const data = new FormData(e.currentTarget);
     try {
-      const set = await createStudySet({ topic: String(data.get("topic")), subtopic: String(data.get("subtopic")), category: subject }).unwrap();
-      if (!onCampus) void addSubject({ name: subject, tz: browserTimeZone() });
+      const named = String(data.get("topic"));
+      const set = await createStudySet({ topic: named, subtopic: String(data.get("subtopic")), category: subject }).unwrap();
+      const one = topics.length >= 2 ? topics.find((t) => sameTopic(t, named)) : undefined;
+      if (!onCampus) void addSubject({ name: subject, tz: browserTimeZone(), ...(one ? { topics: [one] } : {}) });
       navigate(`${setPath(set._id)}/edit`);
     } catch (error) {
       const duplicate = (error as { status?: unknown }).status === 409;
@@ -54,12 +61,32 @@ export function NewStudySet({ subject, onCampus, onClose }: { subject: string; o
       <form id={FORM} noValidate onSubmit={(e) => void submit(e)} className="space-y-4">
         <Field label="Topic" hint="What it's about. For example: JavaScript" error={form.errors.topic}>
           {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} {...form.field("topic")} required maxLength={STUDY_SET_TOPIC_MAX} autoComplete="off" enterKeyHint="next" className={inputClass} />
+            <>
+              <input
+                id={id}
+                aria-describedby={describedBy}
+                {...form.field("topic")}
+                defaultValue={topic ?? ""}
+                list={topics.length ? suggestions : undefined}
+                required
+                maxLength={STUDY_SET_TOPIC_MAX}
+                autoComplete="off"
+                enterKeyHint="next"
+                className={inputClass}
+              />
+              {topics.length > 0 && (
+                <datalist id={suggestions}>
+                  {topics.map((t) => (
+                    <option key={t} value={t} />
+                  ))}
+                </datalist>
+              )}
+            </>
           )}
         </Field>
         <Field label="Subtopic" hint="The part of it this set covers, short and specific. For example: Closures" error={form.errors.subtopic}>
           {({ id, describedBy }) => (
-            <input id={id} aria-describedby={describedBy} {...form.field("subtopic")} required maxLength={STUDY_SET_SUBTOPIC_MAX} autoComplete="off" enterKeyHint="done" className={inputClass} />
+            <input id={id} aria-describedby={describedBy} {...form.field("subtopic")} data-autofocus={topic ? true : undefined} required maxLength={STUDY_SET_SUBTOPIC_MAX} autoComplete="off" enterKeyHint="done" className={inputClass} />
           )}
         </Field>
         <div role="alert" className="empty:hidden">

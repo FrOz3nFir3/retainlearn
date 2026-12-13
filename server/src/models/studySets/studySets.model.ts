@@ -4,8 +4,8 @@ import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import { isDuplicateKey } from "#models/db.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
-import { SUBJECTS_PER_PAGE } from "@retainlearn/core";
-import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSet } from "@retainlearn/core";
+import { SEARCH_FOUND_MAX, SUBJECTS_PER_PAGE, plainText, sameTopic, topicsOf } from "@retainlearn/core";
+import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSearch, SubjectSet, TopicCount } from "@retainlearn/core";
 
 // The sets shown in the subjects, on a subject's page, in the sitemap and in paths (P0-14): every set except unlisted
 // ones whose day to be listed (`listAt`) hasn't come. Sets from before `listed` existed have no such field, so they show.
@@ -212,14 +212,19 @@ export async function countedSets(categories: readonly string[], setIds: readonl
   return rows.map((row) => ({ ...row, _id: String(row._id) }));
 }
 
-// How many listed study sets each of some subjects has (as their pages list them): the size of each one's building on
-// the 3D campus. One aggregation.
+// The topics of some subjects' listed study sets (as their pages list them), each with how many sets it has, in the
+// order they were added: a building's size on the 3D campus counts the sets in the topics you study there.
+// One aggregation.
 // lean-ctx: it reads the subjects' sets on each campus load (8 sets in production); cache it per subject, or index the
 // category, once there are thousands (P1-12).
-export async function setCounts(categories: readonly string[]): Promise<Map<string, number>> {
+export async function subjectTopics(categories: readonly string[]): Promise<Map<string, TopicCount[]>> {
   if (!categories.length) return new Map();
-  const rows = await StudySet.aggregate<{ _id: string; n: number }>([{ $match: { category: { $in: categories }, ...listedFilter() } }, { $group: { _id: "$category", n: { $sum: 1 } } }]);
-  return new Map(rows.map((r) => [r._id, r.n]));
+  const rows = await StudySet.aggregate<{ _id: string; topics: string[] }>([
+    { $match: { category: { $in: categories }, ...listedFilter() } },
+    { $sort: { _id: 1 } },
+    { $group: { _id: "$category", topics: { $push: "$topic" } } },
+  ]);
+  return new Map(rows.map((r) => [r._id, topicsOf(r.topics.map((topic) => ({ topic })))]));
 }
 
 // A subject's listed study sets with their counts, in the order they were added (its building's floors).
@@ -228,28 +233,101 @@ export async function subjectSets(name: string): Promise<SubjectSet[]> {
 }
 
 // The subjects with a listed study set, a page at a time, the most recently updated first (then by name, so a page
-// holds still), each with its sets', flashcards' and questions' counts: the page and the total in one aggregation.
-// search: the subjects with a word in their name that starts with it, in any case.
+// holds still), each with its sets', flashcards' and questions' counts and its topics: the page and the total in one
+// aggregation. search: the subjects with a word in their name, or in one of their topics, that starts with it, in any
+// case; found: the first topic it matched in a subject with two or more, when the name didn't match.
 // lean-ctx: it reads every listed set (8 in production, 2026-11-25); index the category, or use a search index, when
 // there are thousands (P1-12 checks the hot queries).
 export async function subjectsPage(search: string, page: number, perPage = SUBJECTS_PER_PAGE): Promise<{ subjects: SubjectListing[]; total: number }> {
-  const named = search ? { category: new RegExp(`(?:^|\\s)${escapeRegex(search)}`, "i") } : {};
-  type Row = { _id: string; sets: number; flashcards: number; questions: number; updatedAt?: Date | null };
+  const words = search ? new RegExp(`(?:^|\\s)${escapeRegex(search)}`, "i") : null;
+  type Row = { _id: string; sets: number; flashcards: number; questions: number; updatedAt?: Date | null; topics: string[] };
   const [result] = await StudySet.aggregate<{ page: Row[]; total: { n: number }[] }>([
-    { $match: { ...named, ...listedFilter() } },
-    { $group: { _id: "$category", sets: { $sum: 1 }, flashcards: { $sum: sizeOf("flashcards") }, questions: { $sum: sizeOf("questions") }, updatedAt: { $max: "$updatedAt" } } },
+    { $match: listedFilter() },
+    { $sort: { _id: 1 } },
+    {
+      $group: {
+        _id: "$category",
+        sets: { $sum: 1 },
+        flashcards: { $sum: sizeOf("flashcards") },
+        questions: { $sum: sizeOf("questions") },
+        updatedAt: { $max: "$updatedAt" },
+        topics: { $push: "$topic" },
+      },
+    },
+    ...(words ? [{ $match: { $or: [{ _id: words }, { topics: words }] } }] : []),
     { $facet: { page: [{ $sort: { updatedAt: -1, _id: 1 } }, { $skip: (page - 1) * perPage }, { $limit: perPage }], total: [{ $count: "n" }] } },
   ]);
   return {
-    subjects: (result?.page ?? []).map((row) => ({
-      name: row._id,
-      sets: row.sets,
-      flashcards: row.flashcards,
-      questions: row.questions,
-      updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
-    })),
+    subjects: (result?.page ?? []).map((row) => {
+      const topics = topicsOf(row.topics.map((topic) => ({ topic })));
+      const found = words && topics.length >= 2 && !words.test(row._id) ? (topics.find((t) => words.test(t.name))?.name ?? null) : null;
+      return {
+        name: row._id,
+        sets: row.sets,
+        flashcards: row.flashcards,
+        questions: row.questions,
+        updatedAt: row.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+        topics,
+        found,
+      };
+    }),
     total: result?.total[0]?.n ?? 0,
   };
+}
+
+// ---------- Searching a subject ----------
+
+// What in a subject's listed sets has every word searched for, in any case: its sets by name (topic and subtopic), its
+// flashcards by question or answer, and its quiz questions by question alone, matched on their text (plainText), not
+// the editor's HTML. topic: that topic's sets only. Up to SEARCH_FOUND_MAX of each, in the sets' order.
+// lean-ctx: it reads the subject's sets whole on each search (Programming: 5 sets, 248 items, 2026-12-13); keep each
+// subject's text in Redis, or use a search index, once subjects hold thousands of cards.
+export async function searchSubject(name: string, q: string, topic: string | undefined): Promise<SubjectSearch> {
+  type Row = { _id: Types.ObjectId; topic: string; subtopic: string; flashcards?: { _id: Types.ObjectId; question?: string; answer?: string }[]; questions?: { _id: Types.ObjectId; question?: string }[] };
+  const rows = await StudySet.find({ category: name, ...listedFilter() }, { topic: 1, subtopic: 1, "flashcards._id": 1, "flashcards.question": 1, "flashcards.answer": 1, "questions._id": 1, "questions.question": 1 })
+    .sort({ _id: 1 })
+    .lean<Row[]>();
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const hasAll = (text: string) => words.every((w) => text.includes(w));
+  const found: SubjectSearch = { sets: [], flashcards: [], questions: [], total: { sets: 0, flashcards: 0, questions: 0 } };
+  for (const row of rows) {
+    if (topic && !sameTopic(row.topic, topic)) continue;
+    const flashcards = row.flashcards ?? [];
+    const questions = row.questions ?? [];
+    const where = { setId: String(row._id), topic: row.topic, subtopic: row.subtopic };
+    if (hasAll(`${row.topic} ${row.subtopic}`.toLowerCase()) && found.total.sets++ < SEARCH_FOUND_MAX) {
+      found.sets.push({ _id: where.setId, topic: row.topic, subtopic: row.subtopic, flashcards: flashcards.length, questions: questions.length });
+    }
+    for (const card of flashcards) {
+      const question = plainText(card.question);
+      const answer = plainText(card.answer);
+      const asked = question.toLowerCase();
+      if (!hasAll(`${asked} ${answer.toLowerCase()}`) || found.total.flashcards++ >= SEARCH_FOUND_MAX) continue;
+      found.flashcards.push({ ...where, itemId: String(card._id), text: shortened(question, 200), answer: hasAll(asked) ? null : partWith(answer, words.find((w) => !asked.includes(w)) ?? words[0]!) });
+    }
+    for (const item of questions) {
+      const question = plainText(item.question);
+      if (!hasAll(question.toLowerCase()) || found.total.questions++ >= SEARCH_FOUND_MAX) continue;
+      found.questions.push({ ...where, itemId: String(item._id), text: shortened(question, 200), answer: null });
+    }
+  }
+  return found;
+}
+
+// Text cut short past so many characters, at a word where it can be.
+function shortened(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
+// The part of a text around a word in it: up to 60 characters before and 120 after, cut at words.
+function partWith(text: string, word: string): string {
+  const at = Math.max(0, text.toLowerCase().indexOf(word));
+  const from = at > 60 ? text.indexOf(" ", at - 60) + 1 || at : 0;
+  const part = shortened(text.slice(from), 180);
+  return from > 0 ? `…${part}` : part;
 }
 
 // ---------- A person's sets (their profile) ----------

@@ -1,10 +1,12 @@
-// Every subject (/subjects): search, 12 a page, each subject's counts, and a new subject (opened at once from the
-// campus's "Add a subject": ?add=1). A signed-in player also sees which are on their campus, and can put one there. The
-// search and the page are in the address, so a search can be shared and the back button comes back to it.
+// Every subject (/subjects): search, 12 a page, each subject's counts and topics, and a new subject (opened at once
+// from the campus's "Add a subject": ?add=1). A signed-in player also sees which are on their campus, and can put one
+// there. The search finds a subject by a topic too ("python" finds Programming): its card opens on that topic, and puts
+// the subject on your campus with it. The search and the page are in the address, so a search can be shared and the
+// back button comes back to it.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { SUBJECT_NAME_MAX, SubjectName, daysSince } from "@retainlearn/core";
+import { SUBJECT_NAME_MAX, SubjectName, daysSince, largestFirst } from "@retainlearn/core";
 import type { SubjectListing, When } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
@@ -25,6 +27,7 @@ import { problemOf } from "#api/problem.ts";
 import { useWorld } from "#features/campus/view.ts";
 import { useAddSubjectMutation, useGetSubjectsQuery } from "./subjectsApi.ts";
 import { DirectoryTabs } from "./DirectoryTabs.tsx";
+import { TopicChip } from "./TopicChip.tsx";
 import { DIRECTORY_DESCRIPTION, DIRECTORY_TITLE, DirectorySkeleton, LIST_HEADING, NEW_SUBJECT_FORM, SEARCH_BOX, SUBJECTS_GRID, TOOLBAR } from "./SubjectsSkeleton.tsx";
 
 const NEW_SUBJECT = "new-subject";
@@ -80,12 +83,13 @@ export default function Subjects() {
   const [typed, setTyped] = useAddressSearch(search, (text) => setParams(directoryParams(text, 1), { replace: true }));
 
   const onCampus = signedIn && campus.data ? new Set(campus.data.subjects.map((s) => s.category)) : null;
-  const add = async (name: string) => {
+  // topic: the one the search found, studied alone there; else all of them.
+  const add = async (name: string, topic: string | null) => {
     setAdding(name);
     setNotice(null);
     try {
-      const added = await addSubject({ name, tz: browserTimeZone() }).unwrap();
-      setNotice({ tone: "done", text: `${added.name} is on your campus now.` });
+      const added = await addSubject({ name, tz: browserTimeZone(), ...(topic ? { topics: [topic] } : {}) }).unwrap();
+      setNotice({ tone: "done", text: topic ? `${added.name} is on your campus now: you study ${topic} there.` : `${added.name} is on your campus now.` });
     } catch (error) {
       setNotice({ tone: "failed", text: problemOf(error, `${name} wasn't added. Check your connection, then try again.`) });
     } finally {
@@ -148,7 +152,7 @@ export default function Subjects() {
                     when={when}
                     onCampus={onCampus ? onCampus.has(subject.name) : null}
                     adding={adding === subject.name}
-                    onAdd={() => void add(subject.name)}
+                    onAdd={() => void add(subject.name, subject.found)}
                   />
                 </li>
               ))}
@@ -176,22 +180,39 @@ export default function Subjects() {
   );
 }
 
-// A subject (guide: card): its name links to its page, over the whole card; its pennant colour is the one it has on
-// the campus. onCampus: whether it's on your campus, or null when signed out.
+// A subject (guide: card): its name links to its page, over the whole card (on the topic the search found, when it
+// found one); its pennant colour is the one it has on the campus. With two or more topics, links to the biggest few
+// with their sets (the one found first, marked), and how many more there are: a subject can have any number of them.
+// onCampus: whether it's on your campus, or null when signed out.
+const CARD_TOPICS = 4;
 function SubjectCard({ subject, when, onCampus, adding, onAdd }: { subject: SubjectListing; when: When; onCampus: boolean | null; adding: boolean; onAdd: () => void }) {
   const empty = subject.flashcards === 0 && subject.questions === 0;
+  const onTopic = (topic: string) => `${subjectPath(subject.name)}?topic=${encodeURIComponent(topic)}`;
+  const found = subject.topics.find((t) => t.name === subject.found);
+  const chips = [...(found ? [found] : []), ...largestFirst(subject.topics).filter((t) => t !== found)].slice(0, CARD_TOPICS);
+  const more = subject.topics.length - chips.length;
   return (
     <article className={cardClass}>
       <header className="flex items-center gap-2">
         <span aria-hidden="true" className="h-7 w-1.5 shrink-0 rounded-full" style={{ background: pennantOf(subject.name) }} />
         <h3 className="min-w-0 flex-1 font-display text-lg font-semibold text-balance">
-          <Link to={subjectPath(subject.name)} data-card-link className={cardLinkClass}>
+          <Link to={subject.found ? onTopic(subject.found) : subjectPath(subject.name)} data-card-link className={cardLinkClass}>
             {subject.name}
           </Link>
         </h3>
       </header>
       <p className="mt-1 text-xs text-ink/55">{`${plural(subject.sets, "study set")}, ${plural(subject.flashcards, "flashcard")}, ${plural(subject.questions, "question")}`}</p>
       {subject.updatedAt && <p className="text-xs text-ink/45">{`Updated ${daysAgoInWords(daysSince(subject.updatedAt, when))}`}</p>}
+      {subject.topics.length >= 2 && (
+        <ul aria-label={`Topics in ${subject.name}`} className="mt-2 flex flex-wrap items-center gap-1.5">
+          {chips.map((t) => (
+            <li key={t.name}>
+              <TopicChip topic={t} to={onTopic(t.name)} found={t === found} className="relative z-1" />
+            </li>
+          ))}
+          {more > 0 && <li className="text-[11px] text-ink/55">{`+${more} more`}</li>}
+        </ul>
+      )}
       {(empty || onCampus != null) && (
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
           {empty && <Chip tone="orange">Needs content</Chip>}
@@ -202,7 +223,7 @@ function SubjectCard({ subject, when, onCampus, adding, onAdd }: { subject: Subj
           )}
           {onCampus === false && (
             <Button size="sm" icon="plus" className="relative z-1" disabled={adding} onClick={onAdd}>
-              {adding ? "Adding…" : "Add to campus"}
+              {adding ? "Adding…" : subject.found ? `Add ${subject.found}` : "Add to campus"}
             </Button>
           )}
         </div>

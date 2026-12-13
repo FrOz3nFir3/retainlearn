@@ -18,6 +18,7 @@ import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { TIMETABLE_LOOK, TimetableSection } from "./CampusSkeleton.tsx";
 import type { TimetableLook } from "./CampusSkeleton.tsx";
+import { setTitleOn } from "./subjects.ts";
 
 const nativeFocusgroup = typeof HTMLElement !== "undefined" && "focusGroup" in HTMLElement.prototype;
 const ORDINAL = ["1st period", "2nd period", "3rd period"];
@@ -46,7 +47,7 @@ function whyText(why: Why): string {
 }
 
 type Period = Campus["timetable"][number];
-const titleOf = (p: Period) => (p.kind === "class" ? (p.set?.subtopic ?? "Study set") : p.mode === "match" ? "Match" : "Daily penalties");
+const titleOf = (p: Period, campus: Campus) => (p.kind === "class" ? (p.set ? setTitleOn(p.set, campus) : "Study set") : p.mode === "match" ? "Match" : "Daily penalties");
 const iconOf = (p: Period): IconName => (p.kind === "class" ? ICON[p.mode] : p.mode === "match" ? "swords" : "calendar");
 const hrefOf = (p: Period) => (p.kind === "class" ? periodPath(p) : matchPeriodHref(p));
 // What it is and how long it takes: a class's kind, or the match's topic.
@@ -89,7 +90,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
 
   const dots = [
     ...periods.map((p, i) => ({
-      label: `${ordinal(i)}: ${titleOf(p)}, ${p.kind === "class" ? CLASS_KINDS[p.mode].label : `in ${p.topic}`}${p.done ? ", done" : i === next ? ", up next" : ""}`,
+      label: `${ordinal(i)}: ${titleOf(p, campus)}, ${p.kind === "class" ? CLASS_KINDS[p.mode].label : `in ${p.topic}`}${p.done ? ", done" : i === next ? ", up next" : ""}`,
       icon: (p.done ? "check" : iconOf(p)) as IconName,
       tone: p.done ? "bg-brand text-white" : i === next ? "bg-surface text-brand ring-2 ring-brand ring-inset" : "bg-ink/6 text-ink/50",
     })),
@@ -157,7 +158,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
                 <span className={p.done ? "text-mint-ink" : shown === next ? "text-brand" : "text-ink/55"}>{state}</span>
                 <span className="text-ink/45"> · {ordinal(shown)}</span>
               </p>
-              <p className={cx("text-sm leading-snug font-semibold", shape.line)}>{titleOf(p)}</p>
+              <p className={cx("text-sm leading-snug font-semibold", shape.line)}>{titleOf(p, campus)}</p>
               <p className="flex items-center gap-1 text-xs text-ink/55">
                 <Icon name="clock" className="size-3.5 shrink-0" />
                 <span className={shape.line}>{kindOf(p)}</span>

@@ -229,7 +229,7 @@ function Display() {
         theme={<Segmented label="Theme" items={THEMES} value={choice} onChange={pickTheme} className="max-w-xs" />}
         sky={
           settings ? (
-            <Segmented label="Sky" items={SKY_CHOICES} value={settings.sky in PHASES ? (settings.sky as Phase) : "auto"} onChange={(sky) => void save({ sky })} wrap />
+            <Segmented label="Sky" items={SKY_CHOICES} value={settings.sky in PHASES ? (settings.sky as Phase) : "auto"} onChange={(sky) => void save({ sky })} variant="wrap" />
           ) : (
             unloaded || <SkyChoicesSkeleton />
           )

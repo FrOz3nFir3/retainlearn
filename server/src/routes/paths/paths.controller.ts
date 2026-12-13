@@ -313,7 +313,7 @@ export async function putFollow(req: Request, res: Response) {
   const player = await playerOf(me, query.tz, () => subjectsFromProgress(me, when));
   // Its subject on your campus (decision 14), so its steps reach your timetable and have a building. A full campus
   // still follows it.
-  if (!player.subjects?.some((s) => s.category === path.category)) await addSubject(me, await subjectSummary(me, path.category, when));
+  if (!player.subjects?.some((s) => s.category === path.category)) await addSubject(me, await subjectSummary(me, path.category, when, null));
   await followPath(me, params.id);
   await replanToday(me, when.today);
   res.json({ following: true });

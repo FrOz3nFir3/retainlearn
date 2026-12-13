@@ -14,6 +14,7 @@ export * from "./answerTime.ts";
 export * from "./random.ts";
 export * from "./bots.ts";
 export * from "./match.ts";
+export * from "./topics.ts";
 export * from "./penalties.ts";
 export * from "./training.ts";
 export * from "./rewards.ts";

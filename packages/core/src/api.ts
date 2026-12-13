@@ -18,6 +18,7 @@ import type { PlayerCardStats } from "./answerTime.ts";
 import { PENALTIES } from "./penalties.ts";
 import { TRAINING } from "./training.ts";
 import type { SubjectStatus, TopicFading } from "./progress.ts";
+import type { TopicCount } from "./topics.ts";
 import type { Day, FlashcardProgress, QuestionProgress } from "./types.ts";
 
 // /api/study-sets/:id
@@ -187,14 +188,15 @@ export type ReportCardSet = {
 export type ReportCard = { xp: number; level: number; streak: { count: number; freezes: number }; subjects: number; trophies: number; sets: ReportCardSet[]; skills: { pathId: string; title: string; at: string }[] };
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
-// first. search finds the subjects with a word in their name that starts with it, in any case ("dev" finds "Web
-// Development"). A page past the last has no subjects. Public, like the subjects' pages.
+// first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any
+// case ("dev" finds "Web Development", "py" finds Programming by its Python). A page past the last has no subjects.
+// Public, like the subjects' pages. topics: the subject's topics with their sets, in the order they were added; found: the first topic the search matched, in a subject with two or more topics, so its card opens on it.
 export const SUBJECTS_PER_PAGE = 12;
 export const SubjectsQuery = z.object({
   search: z.string().trim().max(100).default(""),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
-export type SubjectListing = { name: string; sets: number; flashcards: number; questions: number; updatedAt: string | null };
+export type SubjectListing = { name: string; sets: number; flashcards: number; questions: number; updatedAt: string | null; topics: TopicCount[]; found: string | null };
 export type SubjectsPage = { subjects: SubjectListing[]; total: number; page: number; pages: number };
 
 // GET /api/subjects/:name: a subject's listed study sets with their counts, in the order they were added (its
@@ -203,6 +205,21 @@ export type SubjectsPage = { subjects: SubjectListing[]; total: number; page: nu
 export const SubjectParams = z.object({ name: SubjectName });
 export type SubjectSet = { _id: string; topic: string; subtopic: string; flashcards: number; questions: number };
 export type Subject = { name: string; sets: SubjectSet[] };
+
+// GET /api/subjects/:name/search?q=…&topic=…: what in a subject has every word of q, in any case: its
+// study sets by name, its flashcards by question or answer, and its quiz questions by question alone (a question's
+// answer stays unseen until you've tried it). The editor's HTML is dropped first, so only the text is matched. topic:
+// that topic's sets only. Up to SEARCH_FOUND_MAX of each, in the sets' order, with how many there are in all. Public,
+// from the listed sets, like the subject's page.
+export const SEARCH_FOUND_MAX = 50;
+export const SubjectSearchQuery = z.object({
+  q: z.string().trim().min(1, "Type a word to search for.").max(100, "Keep the search to 100 characters."),
+  topic: SetTopic.optional(),
+});
+// A flashcard or quiz question found: its set, the question as text (cut short past 200 characters), and for a
+// flashcard found by its answer, the part of the answer with the first word found (else null).
+export type FoundItem = { setId: string; topic: string; subtopic: string; itemId: string; text: string; answer: string | null };
+export type SubjectSearch = { sets: SubjectSet[]; flashcards: FoundItem[]; questions: FoundItem[]; total: { sets: number; flashcards: number; questions: number } };
 
 // POST /api/study-sets: a new study set in a subject, from the subject's page, by its topic, subtopic and subject (the
 // rules a rename follows too). It answers 201 with the new set's _id; its editor opens next. 409 when the subject has a
@@ -353,11 +370,26 @@ export type SignUpBody = z.input<typeof SignUpBody>;
 export type SessionUser = { name: string; username: string; email: string; googleId?: string | null; joinedAt?: string };
 export type SessionAnswer = { user?: SessionUser | null; csrfToken?: string | null };
 
+// The topics you study in a subject on your campus: some of its topics, or null for all of them, the ones
+// added later too. Kept as the subject names them, each once; choosing every topic keeps null.
+export const STUDIED_TOPICS_MAX = 100;
+export const StudiedTopics = z.array(SetTopic).min(1, "Choose at least one topic.").max(STUDIED_TOPICS_MAX, `Choose up to ${STUDIED_TOPICS_MAX} topics, or all of them.`).nullable();
+
 // POST /api/campus/subjects?tz=…: a subject's building on your campus, on the first free plot, before you study it
-// (a class in a subject puts it there too). It gives back the name as it's kept. DELETE /api/campus/subjects/:name
-// takes one away again, while you haven't started it; your progress in it would stay either way.
-export const AddSubject = z.object({ name: SubjectName });
-export type AddedSubject = { name: string };
+// (a class in a subject puts it there too), with the topics you study there (left out: all). It gives back the name
+// and the topics as they're kept; a subject that was there already keeps its topics. DELETE
+// /api/campus/subjects/:name takes one away again, while you haven't started it in any topic; your progress in it would
+// stay either way.
+export const AddSubject = z.object({ name: SubjectName, topics: StudiedTopics.optional() });
+export type AddSubjectBody = z.input<typeof AddSubject>;
+export type AddedSubject = { name: string; topics: string[] | null };
+
+// PATCH /api/campus/subjects/:name?tz=…: the topics you study in a subject on your campus, changed. Your progress in
+// the others stays, and shows again when you study them again; today's timetable is drawn up again, unless a period
+// of it is done. Answers with the name and the topics as they're kept (AddedSubject); 404 when the subject isn't on
+// your campus, 400 when none of the topics is the subject's.
+export const SubjectTopicsPatch = z.object({ topics: StudiedTopics });
+export type SubjectTopicsPatchBody = z.input<typeof SubjectTopicsPatch>;
 
 // GET /api/campus: everything the campus shows, in one call.
 export type CampusSubject = {
@@ -368,7 +400,9 @@ export type CampusSubject = {
   missed: number;
   lastAt: string | null;
   status: SubjectStatus;
-  sets: number; // its listed study sets: the size of its building on the 3D campus
+  sets: number; // its listed study sets in the topics you study: the size of its building on the 3D campus
+  topics: string[] | null; // the topics you study there (null: all of them)
+  topicCount: number; // how many topics its listed sets have: a set is called "Topic · Set" in one with two or more
 };
 export type Campus = {
   day: Day;

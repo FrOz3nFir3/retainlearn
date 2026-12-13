@@ -1,7 +1,8 @@
 // A class, full screen: a sticky header (Leave, what class, where you are, its progress), the content scrolling under
 // it, and a sticky bar of actions at the bottom (within the phone's safe area). track: the class's own progress in the
 // header instead of a bar (a quiz's balls), so it stays in sight however far you scroll. Someone not signed in can
-// try a class, and is told signing in saves it.
+// try a class, and is told signing in saves it. The set is named with its topic ("Python · Basics") when its subject on
+// your campus has two or more, read from the campus already loaded: a class never fetches the campus for a title.
 import { useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -11,6 +12,9 @@ import { Bar } from "#components/ui/Bar.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { IconButton } from "#components/ui/IconButton.tsx";
 import { Button } from "#components/ui/Button.tsx";
+import { campusApi } from "#features/campus/campusApi.ts";
+import { setTitleOn } from "#features/campus/subjects.ts";
+import { browserTimeZone } from "#utils/format.ts";
 import { CLASS_KINDS, setPath } from "./modes.ts";
 
 // Where Leave and "Back to…" go: where the class was started from (the campus passes it), else the set's classroom.
@@ -42,7 +46,7 @@ export function useFocusHandOff(): { handOff: () => void; takeFocus: (el: HTMLEl
 }
 
 type Props = {
-  set: { _id: string; category: string; subtopic: string };
+  set: { _id: string; category: string; topic: string; subtopic: string };
   mode: ClassMode;
   progressText?: ReactNode;
   progress?: number;
@@ -56,11 +60,12 @@ export function ClassShell({ set, mode, progressText, progress, track, bar, prob
   const navigate = useNavigate();
   const signedIn = useSignedIn();
   const returnTo = useReturnTo(set._id);
+  const campus = campusApi.endpoints.getCampus.useQueryState(browserTimeZone()).data;
   return (
     <ClassFrame
       leave={<IconButton icon="x" label="Leave class" onClick={() => navigate(returnTo)} />}
       eyebrow={`${CLASS_KINDS[mode].label} in ${set.category}`}
-      title={set.subtopic}
+      title={setTitleOn(set, campus)}
       progressText={progressText}
       below={track ? <div className={TRACK}>{track}</div> : progress != null && <Bar value={progress} label="How far through the class" className="h-1 rounded-none" />}
       notice={

@@ -39,8 +39,8 @@ const remove = (name: string) => t.api(`/api/campus/subjects/${encodeURIComponen
 test("the subjects come with their listed sets' counts, the most recently updated first, for everyone", async () => {
   assert.deepEqual(await json<SubjectsPage>("/api/subjects"), {
     subjects: [
-      { name: "Biology", sets: 1, flashcards: 1, questions: 0, updatedAt: "2026-03-01T00:00:00.000Z" },
-      { name: "Programming", sets: 1, flashcards: 2, questions: 1, updatedAt: "2026-02-01T00:00:00.000Z" },
+      { name: "Biology", sets: 1, flashcards: 1, questions: 0, updatedAt: "2026-03-01T00:00:00.000Z", topics: [{ name: "Cells", sets: 1 }], found: null },
+      { name: "Programming", sets: 1, flashcards: 2, questions: 1, updatedAt: "2026-02-01T00:00:00.000Z", topics: [{ name: "JavaScript", sets: 1 }], found: null },
     ],
     total: 2,
     page: 1,
@@ -80,9 +80,9 @@ test("putting a subject on your campus is for signed-in players, with a name tha
 test("a subject put on your campus takes the first free plot, not started; again, it's there already", async () => {
   const res = await add("  ancient   HISTORY ");
   assert.equal(res.status, 201);
-  assert.deepEqual((await res.json()) as AddedSubject, { name: "Ancient History" });
+  assert.deepEqual((await res.json()) as AddedSubject, { name: "Ancient History", topics: null });
   const subject = (await campus()).subjects.find((s) => s.category === "Ancient History");
-  assert.deepEqual(subject, { category: "Ancient History", plot: 0, started: 0, mastery: 0, missed: 0, lastAt: null, status: "new", sets: 0 });
+  assert.deepEqual(subject, { category: "Ancient History", plot: 0, started: 0, mastery: 0, missed: 0, lastAt: null, status: "new", sets: 0, topics: null, topicCount: 0 });
   assert.equal((await add("Ancient History")).status, 200);
   assert.equal((await campus()).subjects.length, 1);
 });

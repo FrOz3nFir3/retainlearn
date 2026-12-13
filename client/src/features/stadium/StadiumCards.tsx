@@ -89,7 +89,7 @@ export function StadiumCards({ scope }: { scope: Scope }) {
       <SearchInput label={`Search your ${plural(scope.view.cards, "card")} in ${scope.set || scope.path ? scope.name : scope.arena.topic}`} value={typed} onChange={setTyped} maxLength={100} />
       <Segmented
         label="Show"
-        wrap
+        variant="wrap"
         className="mt-2"
         items={[
           { value: "all", label: "All" },

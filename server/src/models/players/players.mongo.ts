@@ -18,6 +18,9 @@ const subjectSchema = new Schema(
     mastery: { type: Number, default: 0 },
     missed: { type: Number, default: 0 },
     lastAt: { type: Date },
+    // The topics you study here, as the subject names them; missing or null: all of them, the ones added
+    // later too. The numbers above count only these.
+    topics: { type: [String], default: undefined },
   },
   { _id: false }
 );

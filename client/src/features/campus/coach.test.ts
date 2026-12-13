@@ -46,11 +46,15 @@ test("the next period: what, where, why and how long, and its class a tap away",
   const [line] = coachLines(campus({ timetable: [period(true), period(false, "quiz")] }), "lee");
   assert.equal(line?.text, "Next on your timetable: Fundamentals, in Programming. 2 things you missed are due back. Quiz, about 3 minutes.");
   assert.deepEqual(line?.act, { label: "Let's go", to: `/study-sets/${SET}/quiz`, category: "Programming" }, "with its subject: the 3D campus walks you to its building");
+  const programming = { category: "Programming", plot: 0, started: 1, mastery: 0.2, missed: 0, lastAt: null, status: "warm" as const, sets: 2, topics: null, topicCount: 2 };
+  const [topical] = coachLines(campus({ timetable: [period(false)], subjects: [programming] }), "lee");
+  assert.match(topical?.text ?? "", /^First up today: JavaScript · Fundamentals, in Programming\./, "a subject with two topics: the set's is said too");
+  assert.equal(topical?.chip.label, "Next: JavaScript · Fundamentals");
 });
 
 test("back after days away comes first, without shaming, with the easiest way back in", () => {
   const lines = coachLines(
-    campus({ player: { away: { days: 4, endedStreak: 6, faded: 2 } }, timetable: [period(false)], subjects: [{ category: "Programming", plot: 0, started: 1, mastery: 0.2, missed: 0, lastAt: null, status: "cold", sets: 2 }], fading: [{ category: "Programming", topic: "JavaScript", count: 3 }] }),
+    campus({ player: { away: { days: 4, endedStreak: 6, faded: 2 } }, timetable: [period(false)], subjects: [{ category: "Programming", plot: 0, started: 1, mastery: 0.2, missed: 0, lastAt: null, status: "cold", sets: 2, topics: null, topicCount: 1 }], fading: [{ category: "Programming", topic: "JavaScript", count: 3 }] }),
     "lee",
   );
   assert.equal(lines[0]?.text, "Welcome back! You were away 4 days. 1 building went cold and 2 player cards started fading. Your 6-day streak ended, but one class today starts a new one.", "the cards that started fading while you were away, not all 3 fading");

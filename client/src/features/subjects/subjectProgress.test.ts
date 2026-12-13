@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReportCard, ReportCardSet, Subject } from "@retainlearn/core";
-import { SETS_PER_PAGE, alsoNeedsAttention, matchesSearch, ordered, roomsPage, subjectProgress, upNextHere } from "./subjectProgress.ts";
+import { SETS_PER_PAGE, alsoNeedsAttention, byTopic, holdsTopics, inBuilding, inTopic, matchesSearch, ordered, pickedTopic, roomsPage, subjectProgress, topicsMatching, upNextHere } from "./subjectProgress.ts";
 
 const when = { today: "2026-11-24", timeZone: "UTC" };
 const subject: Subject = {
@@ -104,4 +104,61 @@ test("9 sets a page, the list's and the building's floors alike: the page asked 
   const last = roomsPage(rooms, { page: 9 });
   assert.deepEqual([last.page, last.items.length, last.newRoom], [3, 2, true], "a page past the last is the last, where a new set has its room");
   assert.equal(roomsPage(rooms.slice(0, 2), { page: null, search: "Set" }).newRoom, false, "not while searching");
+});
+
+// Topics inside a subject: Programming with JavaScript and Python, which someone may study one of.
+const languages: Subject = {
+  name: "Programming",
+  sets: [
+    { _id: "js1", topic: "JavaScript", subtopic: "Basics", flashcards: 2, questions: 0 },
+    { _id: "py1", topic: "Python", subtopic: "Basics", flashcards: 2, questions: 0 },
+    { _id: "js2", topic: "javascript", subtopic: "Closures", flashcards: 2, questions: 0 },
+    { _id: "js3", topic: "JavaScript", subtopic: "Promises", flashcards: 2, questions: 0 },
+    { _id: "js4", topic: "JavaScript", subtopic: "Modules", flashcards: 2, questions: 0 },
+    { _id: "py2", topic: "Python", subtopic: "Lists", flashcards: 2, questions: 0 },
+  ],
+};
+const topics = [
+  { name: "JavaScript", sets: 4 },
+  { name: "Python", sets: 2 },
+];
+
+test("the topic picked: the one asked for, All when asked with none, else the one topic you study", () => {
+  assert.equal(pickedTopic(topics, "python", null), "Python", "as the subject names it");
+  assert.equal(pickedTopic(topics, "", ["Python"]), null, "All, asked for");
+  assert.equal(pickedTopic(topics, "Rust", null), null, "not one of its topics: All");
+  assert.equal(pickedTopic(topics, null, ["python"]), "Python", "the one you study");
+  assert.equal(pickedTopic(topics, null, ["Python", "JavaScript"]), null);
+  assert.equal(pickedTopic(topics, null, null), null);
+  assert.equal(pickedTopic([{ name: "JavaScript", sets: 4 }], "JavaScript", null), null, "one topic: nothing to pick");
+});
+
+test("your building holds the topics you study; a topic's rooms; grouped, each topic from a floor of its own", () => {
+  const { rooms } = subjectProgress(languages, null, when);
+  assert.deepEqual(inBuilding(rooms, ["Python"]).map((r) => r.set._id), ["py1", "py2"]);
+  assert.equal(inBuilding(rooms, null).length, 6);
+  assert.deepEqual(inTopic(rooms, "JAVASCRIPT").map((r) => r.set._id), ["js1", "js2", "js3", "js4"]);
+  assert.equal(holdsTopics(rooms), true);
+  assert.equal(holdsTopics(inTopic(rooms, "Python")), false);
+  assert.deepEqual(byTopic(rooms).map((r) => r.set._id), ["js1", "js2", "js3", "js4", "py1", "py2"]);
+
+  const grouped = roomsPage(rooms, { page: null, grouped: true });
+  assert.deepEqual(grouped.slots.map((r) => r?.set._id ?? null), ["js1", "js2", "js3", "js4", null, null, "py1", "py2"], "Python starts on a floor of its own");
+  assert.deepEqual(grouped.floors, ["JavaScript", "JavaScript", "Python"]);
+  assert.deepEqual([grouped.items.length, grouped.pages, grouped.newRoom], [6, 1, true], "the new set's room after the last, in the space left");
+  const flat = roomsPage(rooms, { page: null });
+  assert.deepEqual([flat.slots.length, flat.floors], [6, [null, null]], "not grouped: in their order, floors by number");
+
+  const sets = ["A", "B", "C", "D", "E", "F", "G"].map((topic, i) => ({ _id: `s${i}`, topic, subtopic: "Basics", flashcards: 1, questions: 0 }));
+  const many = subjectProgress({ name: "Programming", sets }, null, when).rooms;
+  assert.equal(holdsTopics(many.slice(0, 6)), true, "six topics: a floor each");
+  assert.equal(holdsTopics(many), false, "seven: a floor each would leave most places empty, so in the building's order");
+});
+
+test("the topics a search names: every word in the name, in any case, the biggest first; none in a one-topic subject", () => {
+  const topics = [{ name: "Python", sets: 2 }, { name: "Python Web", sets: 5 }, { name: "Rust", sets: 3 }];
+  assert.deepEqual(topicsMatching(topics, "PYTH").map((t) => t.name), ["Python Web", "Python"]);
+  assert.deepEqual(topicsMatching(topics, "web python").map((t) => t.name), ["Python Web"]);
+  assert.deepEqual(topicsMatching(topics, " "), []);
+  assert.deepEqual(topicsMatching([{ name: "Python", sets: 2 }], "python"), [], "one topic: no topics to go to");
 });

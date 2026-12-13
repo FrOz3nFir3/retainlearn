@@ -10,7 +10,7 @@ import { findPath, free, navFor, pathLength } from "./nav.ts";
 import { FOUNTAIN, OFFICE } from "./places.ts";
 import { doorPoint, facingCenter } from "./util.ts";
 
-const subject = (category: string, plot: number): CampusSubject => ({ category, plot, sets: 3, started: 1, mastery: 0.5, missed: 0, lastAt: null, status: "warm" });
+const subject = (category: string, plot: number): CampusSubject => ({ category, plot, sets: 3, started: 1, mastery: 0.5, missed: 0, lastAt: null, status: "warm", topics: null, topicCount: 1 });
 const layout = layoutCampus([subject("Programming", 0), subject("Biology", 1)]);
 const at = (x: number, z: number) => new THREE.Vector3(x, 0, z);
 // Every point along a route, a step at a time, outside every building (its walls and plinth) and the clock tower. The
