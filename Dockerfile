@@ -5,7 +5,7 @@
 #
 # Node 26, the newest long-term-support version (supported until April 2029). It runs the shared rules' TypeScript
 # files directly. To move to a newer one, change the tag and run the server's tests on it first.
-FROM node:26.13.1-trixie-slim
+FROM node:26.15.1-trixie-slim
 
 ENV NODE_ENV=production
 # No "new npm version available" notice in the logs of commands run in the container.

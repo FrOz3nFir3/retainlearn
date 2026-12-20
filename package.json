@@ -16,7 +16,7 @@
   "author": "FrOz3nFir3",
   "license": "Unlicense",
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "devDependencies": {
     "concurrently": "^9.2.0"

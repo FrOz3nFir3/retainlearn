@@ -2,6 +2,7 @@
   "name": "frontend",
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "npm@11.21.3",
   "description": "Frontend for RetainLearn - A spaced repetition learning application.",
   "main": "index.js",
   "imports": {
