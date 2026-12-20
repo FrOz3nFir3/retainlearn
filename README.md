@@ -42,7 +42,7 @@ RetainLearn helps you remember what you study, five minutes a day: short classes
 ## 🏁 Getting Started
 
 ### Prerequisites
-*   **Node.js:** v22.x or higher
+*   **Node.js:** v26 (the version in `.nvmrc`)
 *   **MongoDB:** Local instance or Atlas URI
 *   **Redis:** (Optional) For caching and rate limiting
 
