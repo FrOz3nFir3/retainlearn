@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { startApi } from "./helpers.js";
 import { redis } from "../src/services/redis.js";
-import { fixedWindowStore, getClientIp } from "../src/middleware/rateLimiter.middleware.js";
+import { fixedWindowStore, getClientIp, visitorKey } from "../src/middleware/rateLimiter.middleware.js";
 import env from "../src/config/env.js";
 
 let t;
@@ -125,3 +125,14 @@ test("without a proxy in front, the visitor is the address that connected", () =
   assert.equal(env.ENABLE_PROXY, false);
   assert.equal(getClientIp(request({ "cf-connecting-ip": "203.0.113.7" })), "10.0.0.2");
 });
+
+test("an IPv6 visitor counts as their /56 block, so switching addresses inside it doesn't reset a limit", () =>
+  behindCloudflare(() => {
+    const from = (address) => visitorKey(request({ "cf-connecting-ip": address }));
+    // Two addresses in the same /56: one visitor.
+    assert.equal(from("2001:db8:abcd:1200::1"), from("2001:db8:abcd:12ff:ffff::9"));
+    // The next /56: another visitor.
+    assert.notEqual(from("2001:db8:abcd:1200::1"), from("2001:db8:abcd:1300::1"));
+    // IPv4 addresses stay as they are.
+    assert.equal(from("203.0.113.7"), "203.0.113.7");
+  }));

@@ -11,8 +11,11 @@ import env from "../config/env.js";
 // - A connection that has nothing to say for 15 seconds is closed and opened again (`socketTimeout`), so one that
 //   stopped answering, even in the middle of connecting, is replaced. A PING every 5 seconds keeps a quiet but healthy
 //   one from looking like that.
+// - It speaks RESP3, node-redis 6's default (production runs Redis 8). Redis Enterprise's maintenance notices, which
+//   RESP3 would also turn on, stay off: plain Redis never sends them.
 const client = createClient({
   url: env.REDIS_URI,
+  maintNotifications: "disabled",
   disableOfflineQueue: true,
   pingInterval: 5000,
   socket: {

@@ -1,4 +1,4 @@
-import rateLimit, { MemoryStore } from "express-rate-limit";
+import { rateLimit, MemoryStore, ipKeyGenerator } from "express-rate-limit";
 import { isIP } from "node:net";
 import { LRUCache } from "lru-cache";
 import { answered, redis } from "../services/redis.js";
@@ -18,6 +18,11 @@ export const getClientIp = (req) => {
   }
   return req.ip ?? req.socket.remoteAddress;
 };
+
+// What the limits and strikes count a visitor by: their address, except that an IPv6 address counts as its /56 block.
+// One home or phone connection gets a whole block of IPv6 addresses (often a /56 or a /64), so counting each address
+// on its own would let a visitor dodge every limit by switching to the next one. IPv4 addresses stay as they are.
+export const visitorKey = (req) => ipKeyGenerator(getClientIp(req));
 
 // How long a "strike" (one time over a limit) is remembered. Redis takes seconds and the memory store milliseconds:
 // passing the milliseconds to Redis once kept strikes for about 500 days.
@@ -151,13 +156,13 @@ const refuse = ({ strikeKeyOf, blockAt, eachRefusal }) => async (req, res, next,
 // --- Signing in and signing up: 10 every 15 minutes per address, each counted on its own. A refusal is a strike once
 // per window, and 10 strikes block the address. Strikes used to come with every refused try, and successful sign-ins
 // counted too, so a class signing in at once from a school's one address locked the school out for 12 hours.
-const authStrikeKey = (req) => `strikes:auth:${getClientIp(req)}`;
+const authStrikeKey = (req) => `strikes:auth:${visitorKey(req)}`;
 const authLimit = ({ prefix, skipSuccessfulRequests }) =>
   rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: unlessBlocked(authStrikeKey, AUTH_ABUSE_THRESHOLD, () => 10),
     skipSuccessfulRequests,
-    keyGenerator: getClientIp,
+    keyGenerator: visitorKey,
     handler: refuse({ strikeKeyOf: authStrikeKey, blockAt: AUTH_ABUSE_THRESHOLD, eachRefusal: false }),
     message: {
       error: "Too many requests from this IP, please try again after 15 minutes",
@@ -174,7 +179,7 @@ export const signUpLimiter = authLimit({ prefix: "rl:signup:", skipSuccessfulReq
 
 // --- The API as a whole: a minute's requests per signed-in account (500) or per address (250). Every refused request
 // is a strike, and 1,000 block the account or address.
-const apiKeyOf = (req) => (req.token ? req.token.id : getClientIp(req));
+const apiKeyOf = (req) => (req.token ? req.token.id : visitorKey(req));
 const apiStrikeKey = (req) => `strikes:api:${apiKeyOf(req)}`;
 export const globalApiLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1-minute window
@@ -221,7 +226,7 @@ export const ddosLimiter = rateLimit({
   limit: 1000,
   standardHeaders: true,
   legacyHeaders: false,
-  keyGenerator: getClientIp,
+  keyGenerator: visitorKey,
   message: { error: "Too many requests. Please wait." },
   store: fixedWindowStore(60 * 1000, 50000),
 });
