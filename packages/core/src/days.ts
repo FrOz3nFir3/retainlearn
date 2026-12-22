@@ -47,5 +47,10 @@ function utcMidnight(day: Day): number {
 // Counted on the calendar, so a change to or from daylight saving never makes a day 23 or 25 hours long.
 export const daysBetween = (from: Day, to: Day): number => Math.round((utcMidnight(to) - utcMidnight(from)) / DAY_MS);
 
+// A day's weekday, Sunday 0 to Saturday 6, and the day n days after it ("2026-12-30" and 3: "2027-01-02"); on the
+// calendar too.
+export const weekdayOf = (day: Day): number => new Date(utcMidnight(day)).getUTCDay();
+export const dayAfter = (day: Day, n: number): Day => new Date(utcMidnight(day) + n * DAY_MS).toISOString().slice(0, 10);
+
 // Days since a moment, counted from the day it fell on where the player is.
 export const daysSince = (date: DateLike, { today, timeZone = "UTC" }: When): number => daysBetween(dayKey(date, timeZone), today);
