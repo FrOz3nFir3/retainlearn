@@ -21,7 +21,7 @@ export type CoachLine = { key: string; text: string; act: CoachAct | null; chip:
 // Your coach: a name, a look (which of the 3D campus's characters they are: never the one that's you, 2) and the colour
 // of their training top, from the roster (core's coaches.ts). The one you picked in their talk, else one from your
 // username, so every player has their own and it's the same coach every day (a coach is someone you come to know).
-export type Coach = { name: string; top: string; variant: number };
+export type Coach = { name: CoachPick["name"]; top: CoachPick["top"]; variant: number };
 export function coachFor(username: string | null | undefined, pick?: CoachPick | null): Coach {
   if (pick) return { name: pick.name, top: pick.top, variant: pick.look };
   let h = 7;

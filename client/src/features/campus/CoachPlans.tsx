@@ -1,7 +1,7 @@
 // The pickers for what you tell your coach, in their talk (Coach.tsx) and in Settings (the profile): the days they walk
 // over, as checkboxes (any number of them), and a coach to choose, as radio buttons (one of four) (guide: forms). Each
 // is a fieldset with its legend; the days look like the app's pills (Segmented's), the coaches are tiles with their
-// face (face: how the caller draws it).
+// face (face: how the caller draws it). Their shapes while your campus loads are here too, from the same classes.
 import { useId } from "react";
 import type { ReactNode } from "react";
 import type { CoachPick } from "@retainlearn/core";
@@ -27,10 +27,11 @@ export const BREAKS = [
   [14, "Two weeks"],
 ] as const;
 
-export function DaysPicker({ legend, value, onChange, className }: { legend: string; value: readonly number[]; onChange: (days: number[]) => void; className?: string }) {
+// legendClass: how the legend shows ("sr-only" where a row's title already says it).
+export function DaysPicker({ legend, value, onChange, className, legendClass = "mb-2 text-xs font-semibold text-ink/65" }: { legend: string; value: readonly number[]; onChange: (days: number[]) => void; className?: string; legendClass?: string }) {
   return (
     <fieldset className={cx("min-w-0", className)}>
-      <legend className="mb-2 text-xs font-semibold text-ink/65">{legend}</legend>
+      <legend className={legendClass}>{legend}</legend>
       <div className="flex flex-wrap gap-1.5">
         {WEEK.map(([day, short, long]) => {
           const on = value.includes(day);
@@ -46,8 +47,20 @@ export function DaysPicker({ legend, value, onChange, className }: { legend: str
     </fieldset>
   );
 }
+export function DaysPickerSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-wrap gap-1.5">
+      {WEEK.map(([day, short]) => (
+        <span key={day} className="kit-skeleton rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-transparent">
+          {short}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 // The picked coach is marked by more than colour: a ring, and in forced colours the system's highlight.
+const TILES = "grid grid-cols-2 gap-2 sm:grid-cols-4";
 const TILE = "relative flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl p-2.5 text-sm font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink";
 const PICKED = "bg-surface text-ink shadow-sm ring-2 ring-brand-ink forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]";
 
@@ -56,7 +69,7 @@ export function CoachChoices({ legend, choices, value, onChange, face }: { legen
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{legend}</legend>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className={TILES}>
         {choices.map((pick) => {
           const on = pick.name === value;
           return (
@@ -69,5 +82,18 @@ export function CoachChoices({ legend, choices, value, onChange, face }: { legen
         })}
       </div>
     </fieldset>
+  );
+}
+// Four tiles' shapes: a face's square and a name's line in each.
+export function CoachChoicesSkeleton() {
+  return (
+    <div aria-hidden="true" className={TILES}>
+      {[0, 1, 2, 3].map((i) => (
+        <span key={i} className={cx(TILE, "cursor-default bg-ink/[0.06] text-transparent")}>
+          <span className="kit-skeleton size-11 rounded-2xl" />
+          <span className="kit-skeleton rounded">Riley</span>
+        </span>
+      ))}
+    </div>
   );
 }
