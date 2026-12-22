@@ -335,7 +335,7 @@ export default function Penalties() {
               playing &&
               mine && (
                 <div key={index} className="pointer-events-none absolute inset-x-0 top-[14%] grid place-items-center">
-                  <span className={cx("rounded-2xl px-5 py-2 font-display text-3xl font-bold shadow-xl motion-safe:animate-[kit-land_0.4s_ease-out_both]", mine.goal ? "bg-mint text-white" : "bg-white text-night")}>{CALLS[mine.call]}</span>
+                  <span className={cx("rounded-2xl px-5 py-2 font-display text-3xl font-bold shadow-xl motion-safe:animate-[kit-land_0.4s_ease-out_both]", mine.goal ? "bg-mint text-night" : "bg-white text-night")}>{CALLS[mine.call]}</span>
                 </div>
               )
             }

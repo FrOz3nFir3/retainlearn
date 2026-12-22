@@ -142,7 +142,9 @@ try {
   await home.goto(`${BASE}/`);
   const cta = home.getByRole("link", { name: "Try a 5-minute class" }).first();
   await cta.waitFor({ timeout: 20000 });
-  const popup = context.waitForEvent("page", { timeout: 5000 }).catch(() => null);
+  // 15 s, not 5: the wait starts before the click (which first waits for the link to hold still), and a busy CI runner
+  // took longer than 5 s now and then; here the tab comes in under a second.
+  const popup = context.waitForEvent("page", { timeout: 15000 }).catch(() => null);
   await cta.click({ modifiers: ["ControlOrMeta"] });
   const tab = await popup;
   await home.waitForTimeout(3500);

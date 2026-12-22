@@ -19,7 +19,7 @@ export const LEGAL: Record<LegalKind, { title: string; eyebrow: string; descript
 // words stay as written; the capitals are only their look). A heading takes the focus from the contents (Legal.tsx)
 // without a ring: it's where reading carries on, not a control.
 export const LEGAL_TEXT =
-  "rounded-2xl border border-ink/[0.08] bg-surface p-6 text-[15px] leading-relaxed text-ink/80 sm:p-10 [&_.legal-callout]:mt-4 [&_.legal-callout]:rounded-xl [&_.legal-callout]:border [&_.legal-callout]:border-ink/8 [&_.legal-callout]:bg-mist [&_.legal-callout]:p-4 [&_.legal-callout]:font-mono [&_.legal-callout]:text-xs [&_.legal-callout]:leading-relaxed [&_.legal-callout]:tracking-wide [&_.legal-callout]:text-ink/65 [&_.legal-callout]:uppercase [&_a]:font-medium [&_a]:text-brand [&_a]:underline [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_h2]:outline-none [&_li]:mt-1.5 [&_p]:mt-3 [&_section]:scroll-mt-24 [&_section+section]:mt-10 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5";
+  "rounded-2xl border border-ink/[0.08] bg-surface p-6 text-[15px] leading-relaxed text-ink/80 sm:p-10 [&_.legal-callout]:mt-4 [&_.legal-callout]:rounded-xl [&_.legal-callout]:border [&_.legal-callout]:border-ink/8 [&_.legal-callout]:bg-mist [&_.legal-callout]:p-4 [&_.legal-callout]:font-mono [&_.legal-callout]:text-xs [&_.legal-callout]:leading-relaxed [&_.legal-callout]:tracking-wide [&_.legal-callout]:text-ink/65 [&_.legal-callout]:uppercase [&_a]:font-medium [&_a]:text-brand-ink [&_a]:underline [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_h2]:outline-none [&_li]:mt-1.5 [&_p]:mt-3 [&_section]:scroll-mt-24 [&_section+section]:mt-10 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5";
 
 export function LegalFrame({ kind, updated, contents, children }: { kind: LegalKind; updated: ReactNode; contents: ReactNode; children: ReactNode }) {
   const { title, eyebrow, description } = LEGAL[kind];
@@ -31,10 +31,10 @@ export function LegalFrame({ kind, updated, contents, children }: { kind: LegalK
       </Helmet>
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <header className="mb-8 max-w-3xl sm:mb-10">
-          <p className="text-[11px] font-semibold tracking-[0.18em] text-brand uppercase">{eyebrow}</p>
+          <p className="text-[11px] font-semibold tracking-[0.18em] text-brand-ink uppercase">{eyebrow}</p>
           <h1 className="mt-2 font-display text-4xl font-semibold tracking-tight text-balance sm:text-5xl">{title}</h1>
-          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-ink/[0.08] bg-surface px-3 py-1.5 text-xs font-medium text-ink/60">
-            <Icon name="calendar" className="size-3.5 text-brand" /> Last updated {updated}
+          <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-ink/[0.08] bg-surface px-3 py-1.5 text-xs font-medium text-ink/65">
+            <Icon name="calendar" className="size-3.5 text-brand-ink" /> Last updated {updated}
           </p>
         </header>
         <div className="grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-12">

@@ -68,7 +68,7 @@ export function Dialog({ title, eyebrow, onClose, onCloseRequest, children, foot
       <div className="flex max-h-[inherit] flex-col">
         <header className="flex items-start gap-3 border-b border-ink/[0.06] px-5 py-4">
           <div className="min-w-0 flex-1">
-            {eyebrow && <p className="text-xs text-ink/50">{eyebrow}</p>}
+            {eyebrow && <p className="text-xs text-ink/65">{eyebrow}</p>}
             <h1 id={titleId} className="font-display text-xl font-semibold">
               {title}
             </h1>

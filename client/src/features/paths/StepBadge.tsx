@@ -13,7 +13,7 @@ export function StepBadge({ badge, compact = false }: { badge: StepBadgeInfo; co
       title={said}
       className={cx(
         "inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[11px] leading-none font-semibold whitespace-nowrap tabular-nums",
-        tick ? "bg-mint-wash text-mint-ink" : now ? "bg-brand text-white" : "bg-ink/6 text-ink/60",
+        tick ? "bg-mint-wash text-mint-ink" : now ? "bg-brand text-white" : "bg-ink/6 text-ink/65",
       )}
     >
       <span aria-hidden="true">{compact ? `${badge.n}${tick ? " ✓" : ""}` : `Step ${badge.n}${tick ? " ✓" : now ? " · now" : ""}`}</span>

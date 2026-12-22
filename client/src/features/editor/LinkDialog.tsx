@@ -71,13 +71,13 @@ export function LinkDialog({ draft, ids, eyebrow, onExplain, onClose }: Props) {
             <Button size="sm" icon="sparkle" onClick={linkBest}>
               Link each to its best match ({best.length})
             </Button>
-            <span className="text-xs text-ink/55">Only the unlinked ones, with a close match.</span>
+            <span className="text-xs text-ink/65">Only the unlinked ones, with a close match.</span>
           </div>
         )}
         <p role="status" className="text-xs font-semibold text-mint-ink empty:hidden">
           {said}
         </p>
-        {!items.length && <p className="text-ink/50">These quiz questions are no longer in your changes.</p>}
+        {!items.length && <p className="text-ink/65">These quiz questions are no longer in your changes.</p>}
         <ul className="space-y-3">
           {items.map(({ question, index }) => {
             const why = whyOf(question, set.flashcards);
@@ -97,7 +97,7 @@ export function LinkDialog({ draft, ids, eyebrow, onExplain, onClose }: Props) {
                   {options.length ? (
                     <LinkPicks picks={options} flashcards={set.flashcards} value={question.flashcardId} onPick={(id) => link(question._id, question.flashcardId === id ? null : id)} />
                   ) : (
-                    set.flashcards.length > 0 && <p className="text-xs text-ink/50">No flashcard in this set shares enough words with it.</p>
+                    set.flashcards.length > 0 && <p className="text-xs text-ink/65">No flashcard in this set shares enough words with it.</p>
                   )}
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">

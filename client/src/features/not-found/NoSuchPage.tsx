@@ -26,7 +26,7 @@ export default function NoSuchPage() {
     <>
       <Icon name="locate" className="mx-auto size-8 text-brand/70" />
       <h1 className="mt-2 font-display text-2xl font-semibold text-balance">This page doesn't exist</h1>
-      <p className="mt-1 text-sm text-pretty text-ink/60">The link may be old, or the study set was removed.</p>
+      <p className="mt-1 text-sm text-pretty text-ink/65">The link may be old, or the study set was removed.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <Link to="/" className={buttonClass("primary")}>
           {signedIn ? "Back to your campus" : "Go to the home page"}

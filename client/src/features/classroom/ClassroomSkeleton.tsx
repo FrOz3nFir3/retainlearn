@@ -25,8 +25,8 @@ export const STUDY_VIEWS_ITEMS = [
   { value: "quiz", label: "Quiz", icon: "quiz" },
 ] as const;
 // About's labels (Topic, Subtopic, Description), on the page and in its skeleton.
-export const ABOUT_LABEL = "w-24 shrink-0 text-xs leading-5 text-ink/50";
-export const DESK_ROW = "flex items-center gap-3 px-3.5 py-2.5 text-sm hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand";
+export const ABOUT_LABEL = "w-24 shrink-0 text-xs leading-5 text-ink/65";
+export const DESK_ROW = "flex items-center gap-3 px-3.5 py-2.5 text-sm hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ink";
 
 // A guest's note at the top of a classroom: they can study, and signing in, before or after a class, saves it
 // (features/classes/guestClasses.ts). The skeleton shows the same note, so nothing moves as the classroom comes.
@@ -131,7 +131,7 @@ export function ClassroomSkeleton() {
                 <RoundRowSkeleton key={i} />
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-ink/50">Open a round to see its flashcards and quiz questions.</p>
+            <p className="mt-1.5 text-xs text-ink/65">Open a round to see its flashcards and quiz questions.</p>
           </div>
         </div>
         <div>
@@ -155,7 +155,7 @@ export function ClassroomSkeleton() {
               </div>
             ))}
           </div>
-          <p className="mt-1.5 text-xs text-ink/50">{signedIn ? "The set's reviewers change it directly; anyone else's changes wait for one of them to accept." : "Sign in to suggest changes."}</p>
+          <p className="mt-1.5 text-xs text-ink/65">{signedIn ? "The set's reviewers change it directly; anyone else's changes wait for one of them to accept." : "Sign in to suggest changes."}</p>
         </div>
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
@@ -186,7 +186,7 @@ export function ClassroomSkeleton() {
         <div>
           <div className="mb-2 flex items-baseline justify-between gap-3">
             <p className="font-display text-xl font-semibold">Noticeboard</p>
-            <span className="text-xs font-semibold text-brand">All changes</span>
+            <span className="text-xs font-semibold text-brand-ink">All changes</span>
           </div>
           <div className="space-y-2">
             {[0, 1, 2].map((i) => (
@@ -202,7 +202,7 @@ export function ClassroomSkeleton() {
           </div>
         </div>
         {signedIn && (
-          <span className={cx(buttonClass("quiet", "sm"), "border-transparent bg-transparent text-ink/55")}>
+          <span className={cx(buttonClass("quiet", "sm"), "border-transparent bg-transparent text-ink/65")}>
             <Icon name="flag" className="size-4 shrink-0" />
             Report this set
           </span>

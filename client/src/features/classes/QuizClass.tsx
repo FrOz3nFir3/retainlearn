@@ -51,7 +51,7 @@ function QuizStart({ set, progress: loaded, guest, mode, params, scope }: Loaded
   // A step's class, and a test out, carry on as themselves: their own round in the class's key, among the step's items.
   const fresh = (): Run => {
     const plan = planQuiz(set, progress, mode === "retryMissed", when, choice, (f) => reviewLoad(recallPoints(f).length));
-    return { plan, keyRound: step ? (step.testOut ? "testout" : "step") : keyRound(plan.round, choice.mix), start: 0, earlier: [], resume: null, id: Date.now() };
+    return { plan, keyRound: step ? (step.testOut ? "testout" : "step") : keyRound(plan.round, plan.mix), start: 0, earlier: [], resume: null, id: Date.now() };
   };
   const [run, setRun] = useState<Run>(() => {
     const asked = fresh();

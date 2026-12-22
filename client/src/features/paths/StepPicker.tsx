@@ -120,15 +120,15 @@ export function StepPicker({ category, step, onClose, onDone }: PickerProps) {
         <div className="space-y-3">
           <SearchInput label={`Search study sets in ${category}`} value={setSearch} onChange={setSetSearch} />
           {subject.isFetching && !subject.data ? (
-            <p className="text-sm text-ink/55">Loading the study sets…</p>
+            <p className="text-sm text-ink/65">Loading the study sets…</p>
           ) : matching.length ? (
             <ul className="space-y-1.5">
               {matching.map((s) => (
                 <li key={s._id}>
-                  <button type="button" onClick={() => setSetId(s._id)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-ink/8 px-3 py-2.5 text-left hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-brand">
+                  <button type="button" onClick={() => setSetId(s._id)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-ink/8 px-3 py-2.5 text-left hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-brand-ink">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{s.subtopic}</span>
-                      <span className="block text-xs text-ink/50">{`${s.topic} · ${plural(s.flashcards, "flashcard")}, ${plural(s.questions, "quiz question")}`}</span>
+                      <span className="block text-xs text-ink/65">{`${s.topic} · ${plural(s.flashcards, "flashcard")}, ${plural(s.questions, "quiz question")}`}</span>
                     </span>
                     <Icon name="chevronRight" className="size-4 text-ink/30" />
                   </button>
@@ -140,7 +140,7 @@ export function StepPicker({ category, step, onClose, onDone }: PickerProps) {
           )}
         </div>
       ) : !set ? (
-        <p className="text-sm text-ink/55">{content.isError ? "This study set didn't load. Check your connection, then try again." : "Loading its flashcards…"}</p>
+        <p className="text-sm text-ink/65">{content.isError ? "This study set didn't load. Check your connection, then try again." : "Loading its flashcards…"}</p>
       ) : (
         <div className="space-y-4">
           <div className="grid gap-2 sm:grid-cols-2">
@@ -171,7 +171,7 @@ export function StepPicker({ category, step, onClose, onDone }: PickerProps) {
                 />
                 <span>
                   <span className="font-semibold">{label}</span>
-                  <span className="block text-xs text-ink/55">{hint}</span>
+                  <span className="block text-xs text-ink/65">{hint}</span>
                 </span>
               </label>
             ))}
@@ -184,18 +184,18 @@ export function StepPicker({ category, step, onClose, onDone }: PickerProps) {
                   <SearchInput label="Search questions, or type a number" value={query} onChange={setQuery} />
                 </div>
                 <div className="flex items-end gap-1.5 text-sm">
-                  <label className="text-xs text-ink/55">
+                  <label className="text-xs text-ink/65">
                     From
                     <input className={cx(inputClass, "mt-0.5 w-16!")} inputMode="numeric" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} aria-label="From flashcard number" />
                   </label>
-                  <label className="text-xs text-ink/55">
+                  <label className="text-xs text-ink/65">
                     to
                     <input className={cx(inputClass, "mt-0.5 w-16!")} inputMode="numeric" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} aria-label="To flashcard number" />
                   </label>
                   <Button onClick={pickRange}>Select</Button>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-ink/55">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink/65">
                 <span className="font-semibold text-ink" role="status">{`${picked.size} selected`}</span>
                 <Button tone="link" onClick={() => setPicked(new Set([...picked, ...shown.map((r) => r.id)]))}>
                   {needle ? "Select shown" : "Select all"}
@@ -214,10 +214,10 @@ export function StepPicker({ category, step, onClose, onDone }: PickerProps) {
                       <li key={r.id}>
                         <label onClick={(e) => toggle(r, e)} className={cx("flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm select-none", on ? "bg-brand/5" : "hover:bg-ink/3")}>
                           <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={on} onChange={() => {}} />
-                          <span className="w-7 shrink-0 text-xs font-semibold text-ink/40 tabular-nums">{r.n}</span>
+                          <span className="w-7 shrink-0 text-xs font-semibold text-ink/65 tabular-nums">{r.n}</span>
                           <span className="min-w-0 flex-1">
                             <span className="line-clamp-2">{r.text || "Untitled flashcard"}</span>
-                            <span className="text-xs text-ink/45">{links ? plural(links, "linked quiz question") : "No linked quiz questions"}</span>
+                            <span className="text-xs text-ink/65">{links ? plural(links, "linked quiz question") : "No linked quiz questions"}</span>
                           </span>
                         </label>
                       </li>

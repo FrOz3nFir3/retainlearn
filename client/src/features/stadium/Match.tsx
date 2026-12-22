@@ -631,7 +631,7 @@ function MatchScreen() {
         <CardDialog
           card={cardView(readCard)}
           onClose={() => setReadCard(null)}
-          actions={nextTurn.left != null ? <span className="text-xs text-ink/50">The match waits while you read</span> : undefined}
+          actions={nextTurn.left != null ? <span className="text-xs text-ink/65">The match waits while you read</span> : undefined}
         />
       )}
       {whyOpen && entry?.card && (

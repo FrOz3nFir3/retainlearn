@@ -68,8 +68,8 @@ export function ClassDemo({ className }: { className?: string }) {
               aria-current={i === step ? "true" : undefined}
               onClick={() => setStep(i)}
               className={cx(
-                "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
-                i === step ? "bg-ink text-surface" : "bg-ink/[0.06] text-ink/60 hover:text-ink",
+                "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink",
+                i === step ? "bg-ink text-surface" : "bg-ink/[0.06] text-ink/70 hover:text-ink",
               )}
             >
               {name}
@@ -80,7 +80,7 @@ export function ClassDemo({ className }: { className?: string }) {
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-ink/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink"
           >
             <Icon name={paused ? "play" : "pause"} className="size-3.5" />
             {paused ? "Play" : "Pause"}
@@ -107,9 +107,9 @@ const CARD = "flex h-72 flex-col rounded-3xl p-6";
 
 const SLIDES: ReactNode[] = [
   <div key="question" className={cx(CARD, "bg-brand text-white shadow-[0_18px_40px_-18px_rgb(79_70_229/0.8)]")}>
-    <p className="text-xs font-semibold text-white/70">Question</p>
+    <p className="text-xs font-semibold text-white">Question</p>
     <p className="m-auto text-center font-display text-2xl font-semibold text-balance sm:text-[1.7rem]">What does the event loop do?</p>
-    <p className="text-center text-xs text-white/60">Answer it in your head first</p>
+    <p className="text-center text-xs text-white">Answer it in your head first</p>
   </div>,
   <div key="answer" className={cx(CARD, "border-2 border-bell/60 bg-bell-wash text-ink")}>
     <p className="text-xs font-semibold text-bell-ink">Answer</p>
@@ -119,22 +119,22 @@ const SLIDES: ReactNode[] = [
       <Point knew={false}>microtasks first</Point>
       <Point knew>then the next callback</Point>
     </ul>
-    <p className="mt-3 text-center text-xs text-ink/55">You tick what you knew. What you missed comes back tomorrow.</p>
+    <p className="mt-3 text-center text-xs text-ink/65">You tick what you knew. What you missed comes back tomorrow.</p>
   </div>,
   <div key="quiz" className={cx(CARD, "bg-surface p-5 text-ink shadow-[0_18px_40px_-24px_rgb(30_27_75/0.45)] ring-1 ring-ink/8")}>
-    <p className="text-xs font-semibold text-brand">Quiz</p>
+    <p className="text-xs font-semibold text-brand-ink">Quiz</p>
     <p className="mt-1 text-[15px] font-medium text-balance">Which runs first after the current script?</p>
     <ul className="mt-3 grid gap-2 text-sm">
       <li className="flex items-center gap-3 rounded-2xl border border-mint bg-mint-wash px-3 py-2">
-        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-mint text-white">
+        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-mint text-night">
           <Icon name="check" className="size-3.5" strokeWidth={2.6} />
         </span>
         <span>
           <span className="sr-only">Right answer: </span>A resolved promise's callback
         </span>
       </li>
-      <li className="flex items-center gap-3 rounded-2xl border border-ink/8 px-3 py-2 opacity-60">
-        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-ink/[0.06] text-xs font-bold text-ink/60">B</span>
+      <li className="flex items-center gap-3 rounded-2xl border border-ink/8 px-3 py-2 text-ink/65">
+        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-ink/[0.06] text-xs font-bold text-ink/70">B</span>
         <span>A zero-delay timer</span>
       </li>
     </ul>

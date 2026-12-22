@@ -103,12 +103,12 @@ export default function Classroom() {
 function Action({ to, returnTo, icon, title, body, go = "Start" }: { to: string; returnTo: string; icon: IconName; title: string; body: string; go?: string }) {
   return (
     <div className="panel flex items-center gap-3 bg-surface p-4">
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-ink">
         <Icon name={icon} className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{title}</p>
-        <p className="text-sm text-ink/55">{body}</p>
+        <p className="text-sm text-ink/65">{body}</p>
       </div>
       <Link to={to} state={{ returnTo }} className={buttonClass("quiet")}>
         {go}
@@ -163,7 +163,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
           {set.author && (
             <>
               , by{" "}
-              <Link to={`/profile/${encodeURIComponent(set.author.username)}`} className="font-semibold text-brand hover:underline">
+              <Link to={`/profile/${encodeURIComponent(set.author.username)}`} className="font-semibold text-brand-ink hover:underline">
                 @{set.author.username}
               </Link>
             </>
@@ -192,9 +192,9 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
           <section aria-label="How you stand in this set" className="panel bg-surface p-4">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-display text-3xl font-semibold tabular-nums">
-                {pct(stats.mastery)} <span className="font-sans text-xs font-normal text-ink/50">mastery</span>
+                {pct(stats.mastery)} <span className="font-sans text-xs font-normal text-ink/65">mastery</span>
               </span>
-              {stats.daysAgo != null && <span className="text-xs text-ink/50">Last visit: {daysAgoInWords(stats.daysAgo)}</span>}
+              {stats.daysAgo != null && <span className="text-xs text-ink/65">Last visit: {daysAgoInWords(stats.daysAgo)}</span>}
             </div>
             <Bar value={stats.mastery} label="Mastery of this set" className="mt-1.5 h-2" />
             <div className="mt-3 flex flex-wrap gap-1.5">
@@ -240,7 +240,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
               <div className="pt-2">
                 <div className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                   <h3 className="font-semibold">Rounds</h3>
-                  <span className="text-xs text-ink/50">{order ? <span className="font-semibold text-brand">in your order</span> : "in the author's order"}</span>
+                  <span className="text-xs text-ink/65">{order ? <span className="font-semibold text-brand-ink">in your order</span> : "in the author's order"}</span>
                   {set.flashcards.length > 1 &&
                     (signedIn ? (
                       <Button size="sm" className="ml-auto" icon="layers" onClick={() => setOrdering(true)}>
@@ -253,7 +253,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
                     ))}
                 </div>
                 <RoundList set={set} rounds={rounds} states={states} progress={progress} view={view} when={when} current={plan.current} currentTag={plan.currentTag} returnTo={home} onRead={setReading} />
-                <p className="mt-1.5 text-xs text-ink/50">Open a round to see its flashcards and quiz questions.</p>
+                <p className="mt-1.5 text-xs text-ink/65">Open a round to see its flashcards and quiz questions.</p>
                 <p role="status" className="mt-1.5 text-xs font-semibold text-mint-ink empty:hidden">
                   {orderSaved && (orderSaved === "mine" ? "Saved: the rounds follow your order." : "Saved: the rounds follow the author's order again.")}
                 </p>
@@ -267,7 +267,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
         <Noticeboard set={set} />
 
         {signedIn && (
-          <Button size="sm" icon="flag" onClick={() => setReporting(true)} className="border-transparent bg-transparent text-ink/55 hover:text-rose-ink">
+          <Button size="sm" icon="flag" onClick={() => setReporting(true)} className="border-transparent bg-transparent text-ink/65 hover:text-rose-ink">
             Report this set
           </Button>
         )}
@@ -308,7 +308,7 @@ function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signe
             <>
               <Icon name={icon} className="size-4 shrink-0 text-ink/50" />
               <span className="flex-1 font-medium">{signedIn || view === "reviewers" ? label : `See its ${label.toLowerCase()}`}</span>
-              <span className={cx("text-xs", view === "suggestions" && waiting ? "font-semibold text-bell-ink" : "text-ink/50")}>{note}</span>
+              <span className={cx("text-xs", view === "suggestions" && waiting ? "font-semibold text-bell-ink" : "text-ink/65")}>{note}</span>
             </>
           );
           return (
@@ -328,7 +328,7 @@ function TeachersDesk({ set, signedIn, reviewer }: { set: StudySetContent; signe
           );
         })}
       </ul>
-      <p className="mt-1.5 text-xs text-ink/50">{signedIn ? "The set's reviewers change it directly; anyone else's changes wait for one of them to accept." : "Sign in to suggest changes."}</p>
+      <p className="mt-1.5 text-xs text-ink/65">{signedIn ? "The set's reviewers change it directly; anyone else's changes wait for one of them to accept." : "Sign in to suggest changes."}</p>
     </section>
   );
 }
@@ -357,16 +357,16 @@ export function About({ set, signedIn, reviewer }: { set: StudySetContent; signe
         <dl className="space-y-2">
           <AboutRow label="Topic">{set.topic}</AboutRow>
           <AboutRow label="Subtopic">{set.subtopic}</AboutRow>
-          <AboutRow label="Description">{textOf(set.description) ? <RichText html={set.description} className="!text-sm" /> : <span className="text-ink/45">No description yet</span>}</AboutRow>
+          <AboutRow label="Description">{textOf(set.description) ? <RichText html={set.description} className="!text-sm" /> : <span className="text-ink/65">No description yet</span>}</AboutRow>
         </dl>
         {(created || updated) && (
-          <p className="mt-2 border-t border-ink/[0.06] pt-2 text-xs text-ink/50">
+          <p className="mt-2 border-t border-ink/[0.06] pt-2 text-xs text-ink/65">
             {created && `Created ${created}. `}
             {updated && `Updated ${updated}`}
             {updated && set.updatedBy && (
               <>
                 {" by "}
-                <Link to={`/profile/${encodeURIComponent(set.updatedBy.username)}`} className="font-semibold text-brand hover:underline">
+                <Link to={`/profile/${encodeURIComponent(set.updatedBy.username)}`} className="font-semibold text-brand-ink hover:underline">
                   @{set.updatedBy.username}
                 </Link>
               </>
@@ -398,25 +398,25 @@ function Noticeboard({ set }: { set: StudySetContent }) {
         <h2 id="notices-title" className="font-display text-xl font-semibold">
           Noticeboard
         </h2>
-        <Link to={`${setPath(set._id)}/edit?view=history`} className="text-xs font-semibold text-brand hover:underline">
+        <Link to={`${setPath(set._id)}/edit?view=history`} className="text-xs font-semibold text-brand-ink hover:underline">
           All changes
         </Link>
       </div>
       {history.isLoading ? (
-        <p className="text-sm text-ink/50">Loading the latest changes…</p>
+        <p className="text-sm text-ink/65">Loading the latest changes…</p>
       ) : latest.length ? (
         <ul className="space-y-2">
           {latest.map((entry) => (
             <li key={entry._id} className="rounded-2xl border border-ink/[0.07] bg-surface px-3 py-2.5">
               <p className="line-clamp-2 text-sm">{entry.summary}</p>
-              <p className="mt-0.5 text-xs text-ink/50">
+              <p className="mt-0.5 text-xs text-ink/65">
                 {entry.by?.name || "A deleted account"}, {daysAgo(entry.at)}
               </p>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-ink/50">No changes yet.</p>
+        <p className="text-sm text-ink/65">No changes yet.</p>
       )}
     </section>
   );

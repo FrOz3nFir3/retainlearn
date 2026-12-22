@@ -34,11 +34,11 @@ export function RoundStrip({ setId, rounds, states, current, kind, returnTo }: P
               aria-label={label}
               aria-current={r.n === current ? "true" : undefined}
               className={cx(
-                "relative flex w-12 flex-col items-center gap-1 rounded-xl border px-1 py-1.5 transition-colors hover:border-brand/50 focus-visible:outline-2 focus-visible:outline-brand",
+                "relative flex w-12 flex-col items-center gap-1 rounded-xl border px-1 py-1.5 transition-colors hover:border-brand/50 focus-visible:outline-2 focus-visible:outline-brand-ink",
                 r.n === current ? "border-brand bg-brand/[0.07] ring-2 ring-brand/30" : clean ? "border-mint/40 bg-mint-wash" : !review && st.stars === 3 ? "border-bell/50 bg-bell-wash" : "border-ink/10 bg-surface",
               )}
             >
-              <span className="text-[10px] font-bold text-ink/55">{r.n}</span>
+              <span className="text-[10px] font-bold text-ink/65">{r.n}</span>
               {review ? (
                 clean ? (
                   <Icon name="check" className="size-3.5 text-mint-ink" strokeWidth={2.6} />

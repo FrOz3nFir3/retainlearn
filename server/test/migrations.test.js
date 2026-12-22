@@ -15,6 +15,7 @@ import migrations from "../src/migrations/index.js";
 import * as editingMigration from "../src/migrations/0008-editing.js";
 import * as editingAgainMigration from "../src/migrations/0009-editing-again.js";
 import * as fieldNamesMigration from "../src/migrations/0010-field-names.js";
+import * as oldFieldsMigration from "../src/migrations/0011-old-fields.js";
 import Users from "../src/models/users/users.mongo.js";
 import StudySet from "../src/models/studySets/studySets.mongo.ts";
 import StudySetReport from "../src/models/studySetReports/studySetReports.mongo.js";
@@ -420,7 +421,7 @@ test("0004 copies each account's study history into progress, for the sets that 
   }
   assert.equal(await db.collection("progress").countDocuments(), 0, "the dry run made nothing");
 
-  assert.deepEqual((await runMigrations(db, { log: quiet })).ran, everyId);
+  assert.deepEqual((await runMigrations(db, { list: migrations.slice(0, 4), log: quiet })).ran, everyId.slice(0, 4)); // up to 0004 (0011 removes the old data later)
   const docs = await db.collection("progress").find({}, { projection: { _id: 0 } }).toArray();
   assert.equal(docs.length, 1);
   const { copiedAt, createdAt, updatedAt, ...copied } = docs[0];
@@ -455,7 +456,7 @@ test("0004 copies each account's study history into progress, for the sets that 
 
 test("0004 makes only missing documents: it never overwrites progress that's there, and running it again changes nothing", async () => {
   const t = await studied();
-  await runMigrations(db, { log: quiet });
+  await runMigrations(db, { list: migrations.slice(0, 4), log: quiet }); // up to 0004 (0011 removes the old data later)
   // The new app saves to the copied document.
   await db.collection("progress").updateOne({ userId: t.lee, setId: t.set }, { $set: { [`questions.${t.q[2]}.right`]: 1, updatedAt: new Date() } });
   const saved = await db.collection("progress").findOne({ userId: t.lee, setId: t.set });
@@ -574,7 +575,7 @@ test("0008 gives each set its content version and copies its history and suggest
   }
   assert.equal(await db.collection("study_set_history").countDocuments(), 0, "the dry run copied nothing");
 
-  await runMigrations(db, { log: quiet });
+  await runMigrations(db, { list: migrations.slice(0, 8), log: quiet }); // up to 0008 (0011 removes the old data later)
   assert.deepEqual((await sets.find({}, { projection: { contentAt: 1, updatedAt: 1 } }).toArray()).map((s) => [s.contentAt, s.updatedAt]), [
     [updatedAt, updatedAt],
     [updatedAt, updatedAt],
@@ -641,7 +642,7 @@ test("0009 copies what the old editor wrote since 0008, removes the legacy sugge
   }
   assert.equal(await suggestions.countDocuments(), 4, "the dry run removed nothing");
 
-  await runMigrations(db, { log: quiet });
+  await runMigrations(db, { list: migrations.slice(0, 9), log: quiet }); // up to 0009 (0011 removes the old data later)
   const left = await suggestions.find({}, { projection: { status: 1 } }).sort({ _id: 1 }).toArray();
   assert.deepEqual(
     left.map((s) => [String(s._id), s.status]),
@@ -735,6 +736,70 @@ test("0010 renames the fields but won't make the name index while two sets share
   assert.equal(await sets.countDocuments({ topic: "JavaScript", "main-topic": { $exists: false } }), 2, "renamed: the code reads either name");
   assert.ok(!(await sets.indexes()).some((i) => i.key.topic), "no name index yet");
   assert.ok(!(await recorded()).includes("0010-field-names"), "it runs again at the next start");
+});
+
+// A set with an old history entry and an old queue item, as the old editor stored them.
+async function editedTheOldWay() {
+  const ids = { set: new mongoose.Types.ObjectId(), log: new mongoose.Types.ObjectId(), item: new mongoose.Types.ObjectId(), lee: new mongoose.Types.ObjectId() };
+  await db.collection("study_sets").insertOne({
+    _id: ids.set,
+    "main-topic": "CSS",
+    "sub-topic": "Grid",
+    category: "Programming",
+    review: [],
+    quizzes: [],
+    logs: [{ _id: ids.log, eventType: "updated", timestamp: new Date("2026-11-19T09:00:00Z"), user: ids.lee, summary: "Edited", changes: [] }],
+    reviewQueue: [{ _id: ids.item, changeType: "edit", field: "answer", submittedBy: ids.lee, submittedAt: new Date("2026-11-25T08:00:00Z") }],
+    updatedAt: new Date("2026-11-20T10:00:00Z"),
+  });
+  return ids;
+}
+
+test("0011 removes the old fields once each entry is in its new collection; again, it changes nothing", async () => {
+  const t = await studied();
+  const old = await editedTheOldWay();
+  await runMigrations(db, { list: migrations.slice(0, 10), log: quiet }); // up to 0010: everything copied
+  const before = { progress: await db.collection("progress").countDocuments(), history: await db.collection("study_set_history").countDocuments(), suggestions: await db.collection("study_set_suggestions").countDocuments() };
+
+  const lines = [];
+  await runMigrations(db, { dryRun: true, log: (text) => lines.push(text), problem: assert.fail });
+  for (const line of [
+    "  study_sets: will remove the logs and review queues of 1 set (1 log entry, all in study_set_history; 1 queue item, all in study_set_suggestions)",
+    "  users: will remove the studying lists of 2 accounts (2 entries: 1 in progress, 1 for sets deleted since)",
+  ]) {
+    assert.ok(lines.includes(line), `${line}\nnot in:\n${lines.join("\n")}`);
+  }
+  assert.equal((await db.collection("users").findOne({ _id: t.lee })).studying.length, 2, "the dry run removed nothing");
+
+  assert.deepEqual((await runMigrations(db, { log: quiet })).ran, ["0011-old-fields"]);
+  assert.equal(await db.collection("users").countDocuments({ studying: { $exists: true } }), 0);
+  assert.equal(await db.collection("study_sets").countDocuments({ $or: [{ logs: { $exists: true } }, { reviewQueue: { $exists: true } }] }), 0);
+  const set = await db.collection("study_sets").findOne({ _id: old.set });
+  assert.equal(set.topic, "CSS", "the rest of the set stays");
+  assert.deepEqual(
+    { progress: await db.collection("progress").countDocuments(), history: await db.collection("study_set_history").countDocuments(), suggestions: await db.collection("study_set_suggestions").countDocuments() },
+    before,
+    "the copies stay",
+  );
+
+  const again = [];
+  await oldFieldsMigration.up(db, { dryRun: false, log: (text) => again.push(text), fail: assert.fail });
+  assert.deepEqual(again, ["no old fields left"]);
+});
+
+test("0011 removes nothing while an old entry has no copy", async () => {
+  const old = await editedTheOldWay();
+  await runMigrations(db, { list: migrations.slice(0, 10), log: quiet });
+  await db.collection("study_set_history").deleteOne({ _id: old.log }); // as if the copy had been missed
+
+  const problems = [];
+  await runMigrations(db, { dryRun: true, log: quiet, problem: (text) => problems.push(text) });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /old entries without their copy: 1 of the sets' logs \(study_set_history\), 0 of their review queues/);
+  await assert.rejects(runMigrations(db, { log: quiet }), /0011-old-fields stopped: old entries without their copy: 1 of the sets' logs/);
+  const set = await db.collection("study_sets").findOne({ _id: old.set });
+  assert.deepEqual([set.logs.length, set.reviewQueue.length], [1, 1], "nothing was removed");
+  assert.ok(!(await recorded()).includes("0011-old-fields"), "it runs again at the next start");
 });
 
 test("every numbered file in src/migrations is in the list, in order", async () => {

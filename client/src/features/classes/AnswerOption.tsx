@@ -21,7 +21,7 @@ export function AnswerOption({ html, index, answered, correct, picked, xp, onPic
       onClick={onPick}
       aria-disabled={answered || undefined}
       className={cx(
-        "relative flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand",
+        "relative flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-ink",
         isRight
           ? "border-mint bg-mint-wash motion-safe:animate-[kit-glow_0.9s_ease-out]"
           : isWrong
@@ -31,7 +31,7 @@ export function AnswerOption({ html, index, answered, correct, picked, xp, onPic
               : "border-ink/10 bg-surface hover:border-brand/50",
       )}
     >
-      <span className={cx("relative grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold", isRight ? "bg-mint text-white" : isWrong ? "bg-danger text-white" : "bg-ink/[0.06] text-ink/60")}>
+      <span className={cx("relative grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold", isRight ? "bg-mint text-night" : isWrong ? "bg-danger text-white" : "bg-ink/[0.06] text-ink/65")}>
         {isRight || isWrong ? <Icon name={isRight ? "check" : "x"} className="size-4 motion-safe:animate-[kit-land_0.5s_both]" strokeWidth={2.6} /> : ("ABCD"[index] ?? index + 1)}
         {won &&
           SPARKS.map(([dx, dy], k) => (

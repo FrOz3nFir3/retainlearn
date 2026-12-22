@@ -35,7 +35,7 @@ export function RecallMap({ analysis, overrides, onOverride, readOnly = false }:
       {analysis.blocks.map((b) => {
         if (b.kind === "title") {
           return (
-            <li key={b.at} className="pt-2 text-xs font-semibold text-ink/60 first:pt-0">
+            <li key={b.at} className="pt-2 text-xs font-semibold text-ink/65 first:pt-0">
               {clip(b.text, 90)}
             </li>
           );
@@ -53,12 +53,12 @@ export function RecallMap({ analysis, overrides, onOverride, readOnly = false }:
 
 const excerptOf = (html: string) => clip(textOf(html), 180);
 const codeLine = (b: AnswerBlock) => `Code${b.lang ? ` (${b.lang})` : ""}: ${clip(b.text, 140)}`;
-const LINK = "min-h-6 cursor-pointer text-xs font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand";
+const LINK = "min-h-6 cursor-pointer text-xs font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-brand-ink";
 // A checkbox with its label as the target (44px on touch screens; guide: checkbox).
 const CHECK = "flex min-h-6 shrink-0 cursor-pointer items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 
 function PromptInput({ value, placeholder, disabled, readOnly, label, onChange, onReset }: { value: string | undefined; placeholder: string; disabled?: boolean; readOnly: boolean; label: string; onChange: (label: string) => void; onReset?: () => void }) {
-  if (readOnly) return <span className={cx("min-w-0 flex-1 text-sm font-medium", disabled && "text-ink/40 line-through")}>{value || placeholder}</span>;
+  if (readOnly) return <span className={cx("min-w-0 flex-1 text-sm font-medium", disabled && "text-ink/65 line-through")}>{value || placeholder}</span>;
   return (
     <>
       <input
@@ -93,7 +93,7 @@ function PointRow({ point: p, overrides, onOverride, readOnly }: { point: Recall
           <span className="sr-only">Ask "{name}"</span>
         </label>
         {split ? (
-          <span className="min-w-0 flex-1 text-xs font-semibold text-ink/60">{clip(p.label.replace(/\s\(\d+ items\)$/, ""), 90)}</span>
+          <span className="min-w-0 flex-1 text-xs font-semibold text-ink/65">{clip(p.label.replace(/\s\(\d+ items\)$/, ""), 90)}</span>
         ) : (
           <PromptInput
             value={o.label}
@@ -137,13 +137,13 @@ function PointRow({ point: p, overrides, onOverride, readOnly }: { point: Recall
                     </Chip>
                   )}
                 </div>
-                <p className="mt-0.5 line-clamp-2 pl-6 text-xs text-ink/55">{excerptOf(part.html)}</p>
+                <p className="mt-0.5 line-clamp-2 pl-6 text-xs text-ink/65">{excerptOf(part.html)}</p>
               </li>
             );
           })}
         </ul>
       ) : (
-        <p className={cx("mt-1 line-clamp-2 pl-6 text-xs", o.hidden ? "text-ink/40" : "text-ink/55")}>{excerptOf(p.html)}</p>
+        <p className={cx("mt-1 line-clamp-2 pl-6 text-xs", o.hidden ? "text-ink/65" : "text-ink/65")}>{excerptOf(p.html)}</p>
       )}
       {p.parts && p.parts.length > 1 && !o.hidden && !readOnly && (
         <button type="button" className={cx(LINK, "mt-1 ml-6")} onClick={() => onOverride(p.key, { split: !o.split })}>
@@ -176,9 +176,9 @@ function AddedRow({ block: b, override: o, onOverride, readOnly }: { block: Answ
           </Chip>
         )}
       </div>
-      <p className="mt-1 line-clamp-2 text-xs text-ink/55">{b.kind === "code" ? codeLine(b) : clip(b.text, 180)}</p>
+      <p className="mt-1 line-clamp-2 text-xs text-ink/65">{b.kind === "code" ? codeLine(b) : clip(b.text, 180)}</p>
       {!readOnly && (
-        <button type="button" className={cx(LINK, "mt-1 text-ink/55 hover:text-rose-ink")} onClick={() => onOverride(key, { add: false, label: "" })}>
+        <button type="button" className={cx(LINK, "mt-1 text-ink/65 hover:text-rose-ink")} onClick={() => onOverride(key, { add: false, label: "" })}>
           Stop asking this
         </button>
       )}
@@ -190,9 +190,9 @@ function AddedRow({ block: b, override: o, onOverride, readOnly }: { block: Answ
 function Quiet({ block: b, note, onMake }: { block: AnswerBlock; note: string; onMake?: (() => void) | undefined }) {
   return (
     <li className="rounded-xl border border-dashed border-ink/15 px-2.5 py-1.5">
-      <p className="line-clamp-2 text-xs text-ink/55">{b.kind === "code" ? codeLine(b) : clip(b.text, 180)}</p>
+      <p className="line-clamp-2 text-xs text-ink/65">{b.kind === "code" ? codeLine(b) : clip(b.text, 180)}</p>
       <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[11px]">
-        <span className="text-ink/45">{note}</span>
+        <span className="text-ink/65">{note}</span>
         {onMake && (
           <button type="button" className={LINK} onClick={onMake}>
             + Make it a point

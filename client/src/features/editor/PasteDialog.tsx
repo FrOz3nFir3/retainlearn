@@ -103,7 +103,7 @@ export function PasteDialog({ kind, draft, eyebrow, linkTo = null, onClose, onAd
               Link them to
             </label>
             <PickList aria-labelledby={linkLabel} value={link} onChange={setLink} options={flashcardOptions(draft.draft.flashcards, [{ value: "", label: "No flashcard yet" }])} />
-            <p className="text-xs text-ink/50">A new quiz question needs the flashcard that teaches it, or an explanation, before it's saved. You can link each one to its own flashcard after.</p>
+            <p className="text-xs text-ink/65">A new quiz question needs the flashcard that teaches it, or an explanation, before it's saved. You can link each one to its own flashcard after.</p>
           </div>
         )}
 
@@ -136,18 +136,18 @@ export function PasteDialog({ kind, draft, eyebrow, linkTo = null, onClose, onAd
           <ol className="space-y-1.5" aria-label={`The ${word}s found`}>
             {preview.slice(0, SHOWN).map((item, i) => (
               <li key={i} className="flex gap-2.5 rounded-xl border border-ink/[0.07] px-3 py-2">
-                <span className={cx("grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums", kind === "flashcard" ? "bg-brand/10 text-brand" : "bg-bell-wash text-bell-ink")}>
+                <span className={cx("grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold tabular-nums", kind === "flashcard" ? "bg-brand/10 text-brand-ink" : "bg-bell-wash text-bell-ink")}>
                   {list.length + i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 font-semibold">{clip(item.title, 160)}</span>
-                  <span className="mt-0.5 line-clamp-2 text-xs text-ink/60">{clip(item.detail, 200)}</span>
+                  <span className="mt-0.5 line-clamp-2 text-xs text-ink/65">{clip(item.detail, 200)}</span>
                 </span>
               </li>
             ))}
           </ol>
         )}
-        {n > SHOWN && <p className="text-xs text-ink/50">And {n - SHOWN} more.</p>}
+        {n > SHOWN && <p className="text-xs text-ink/65">And {n - SHOWN} more.</p>}
       </div>
     </Dialog>
   );

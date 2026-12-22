@@ -13,10 +13,14 @@
 import { isPlayerCard } from "./playerCards.ts";
 import { MIX_READY, mixableCount, nextReview, nextRound, quizDone, upNext } from "./rounds.ts";
 import type { Round, RoundState } from "./rounds.ts";
-import type { ClassInProgress, StudyView } from "./api.ts";
+import type { ClassInProgress } from "./api.ts";
 import type { ClassMode } from "./timetable.ts";
 import { itemOf } from "./types.ts";
 import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types.ts";
+
+// What the classroom shows of each round: its review and its quiz, or one of them (a setting: SettingsPatch).
+export const STUDY_VIEWS = ["both", "review", "quiz"] as const;
+export type StudyView = (typeof STUDY_VIEWS)[number];
 
 // A class to start: its kind, and which of the set's items (a round, the ones named, or a mixed quiz).
 export type StepAction = { mode: ClassMode; round?: number; ids?: string[]; mix?: boolean };

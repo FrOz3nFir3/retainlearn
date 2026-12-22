@@ -118,7 +118,7 @@ export function Interior({ b, rot, shell, lobby, sign, inside, pennant }: Props)
             {/* Beside the building, so not on phones, where it fills the width (the lobby panel names the floors). */}
             <Label position={[-w / 2 - 1.2, y + STOREY / 2, front]}>
               <div className="hidden sm:block" aria-hidden="true">
-                <div className="scene-chip px-2! py-1! text-[10px]! text-ink/60">{f ? (page.floors[f - 1] ?? `Floor ${firstFloor + f}`) : "Lobby"}</div>
+                <div className="scene-chip px-2! py-1! text-[10px]! text-ink/65">{f ? (page.floors[f - 1] ?? `Floor ${firstFloor + f}`) : "Lobby"}</div>
               </div>
             </Label>
           </group>
@@ -291,7 +291,7 @@ function Room({ room, name, boardText, x, y, rw, back, front, selected, accent, 
           go={() => onOpen(set._id)}
           rank={null}
           chip={false}
-          className={`flex items-center gap-1 rounded-full bg-surface p-1 shadow-[0_8px_18px_-8px_rgb(30_27_75/0.45)] ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? "ring-2 ring-brand" : "ring-ink/10"}`}
+          className={`flex items-center gap-1 rounded-full bg-surface p-1 shadow-[0_8px_18px_-8px_rgb(30_27_75/0.45)] ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink ${selected ? "ring-2 ring-brand" : "ring-ink/10"}`}
         >
           {badge && <StepBadge badge={badge} compact />}
           <Chip tone={SET_STATUS_TONE[status.key]} className="px-1.5! text-[10px]!">

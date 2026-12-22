@@ -1,6 +1,5 @@
 // /api/study-sets: studying a set, and making and editing one. Its content and history are public, like its page; your
-// progress and answers are your own; saving changes is for its reviewers, suggesting them for everyone else signed in
-//.
+// progress and answers are your own; saving changes is for its reviewers, suggesting them for everyone else signed in.
 import { Router } from "express";
 import { requireAuthenticationWithCSRF } from "#middleware/auth.middleware.js";
 import { validate } from "#middleware/validate.ts";

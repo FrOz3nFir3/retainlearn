@@ -150,7 +150,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
                   <p className="font-semibold">
                     {known} of {total} recall points
                   </p>
-                  <p className="text-ink/60">
+                  <p className="text-ink/65">
                     {all.length} flashcard{all.length === 1 ? "" : "s"}: {all.length - comeBack.length} solid{comeBack.length ? `, ${comeBack.length} to revisit` : ""}
                   </p>
                 </div>
@@ -164,18 +164,18 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
                     <p className="font-semibold">
                       Round {round.n} of {rounds.filter((r) => r.flashcards.length).length}: {here.reviewed} of {here.flashcards} flashcards reviewed
                     </p>
-                    <p className="text-sm text-ink/55">{here.weak ? `${here.weak === 1 ? "1 has" : `${here.weak} have`} points you missed: they wait in “Go over what you missed”.` : "Nothing missed in this round."}</p>
+                    <p className="text-sm text-ink/65">{here.weak ? `${here.weak === 1 ? "1 has" : `${here.weak} have`} points you missed: they wait in “Go over what you missed”.` : "Nothing missed in this round."}</p>
                     <RoundStrip setId={set._id} rounds={rounds} states={states} current={round.n} kind="review" returnTo={returnTo} />
                   </div>
                 )}
                 {next && (
                   <div className="panel flex items-center gap-3 bg-surface p-4">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-ink">
                       <Icon name={next.to.includes("/retry-missed") ? "focus" : next.to.includes("/review") ? "review" : "quiz"} className="size-5" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold">{next.title}</p>
-                      <p className="text-sm text-ink/55">{next.body}</p>
+                      <p className="text-sm text-ink/65">{next.body}</p>
                     </div>
                     <Link to={next.to} state={{ returnTo }} className={buttonClass("primary")}>
                       Start
@@ -205,7 +205,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
             }
           />
         ) : (
-          <p className="text-center text-sm text-ink/60" role="status">
+          <p className="text-center text-sm text-ink/65" role="status">
             Saving your review…
           </p>
         )}

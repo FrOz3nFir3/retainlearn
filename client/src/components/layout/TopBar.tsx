@@ -32,7 +32,7 @@ export function TopBar() {
   return (
     <header className="kit-top-bar sticky top-0 z-50 border-b border-ink/6 bg-surface/90 text-ink backdrop-blur-xl">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-5">
-        <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        <Link to="/" className="flex shrink-0 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink">
           <img src="/images/logo.svg" alt="" width={32} height={31} className="size-7 sm:size-8" />
           <span className="text-base font-bold tracking-tight sm:text-[17px]">RetainLearn</span>
         </Link>
@@ -44,7 +44,7 @@ export function TopBar() {
                 <NavLink
                   to={place.to}
                   end={place.to === "/"}
-                  className="block rounded-lg px-3 py-1.5 text-sm font-semibold text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-brand/8 aria-[current=page]:text-brand aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[7px]"
+                  className="block rounded-lg px-3 py-1.5 text-sm font-semibold text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-brand/8 aria-[current=page]:text-brand-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[7px]"
                 >
                   {place.label}
                 </NavLink>
@@ -128,7 +128,7 @@ function PlayerStatus() {
       <div className="hidden min-w-28 flex-col gap-1 lg:flex">
         <p className="flex items-baseline justify-between gap-2 text-xs">
           <span className="font-semibold">Level {level}</span>
-          <span className="text-ink/50 tabular-nums">
+          <span className="text-ink/65 tabular-nums">
             {into}/{XP_PER_LEVEL} XP
           </span>
         </p>
@@ -164,16 +164,16 @@ function SkyMenu() {
   return (
     <Menu
       label={`${time}, ${PHASES[shown].label.toLowerCase()} on your campus: the sky`}
-      triggerClassName="flex h-8 items-center gap-1.5 rounded-xl bg-ink/5 px-2.5 text-sm font-semibold text-ink/75 transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:bg-ink/10"
+      triggerClassName="flex h-8 items-center gap-1.5 rounded-xl bg-ink/5 px-2.5 text-sm font-semibold text-ink/75 transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink aria-expanded:bg-ink/10"
       trigger={
         <>
-          <Icon name={PHASES[shown].icon} className={cx("size-4", shown === "night" ? "text-brand" : "text-bell")} />
+          <Icon name={PHASES[shown].icon} className={cx("size-4", shown === "night" ? "text-brand-ink" : "text-bell")} />
           <span className="hidden tabular-nums sm:inline">{time}</span>
           <Icon name="chevronDown" className="-mx-0.5 size-3.5 text-ink/40" />
         </>
       }
     >
-      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/55">
+      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/65">
         Your time: {time} ({browserTimeZone()})
       </p>
       <MenuGroup label="Sky">
@@ -199,7 +199,7 @@ function ThemeMenu() {
   return (
     <Menu
       label="Theme"
-      triggerClassName="grid size-9 place-items-center rounded-xl text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:bg-ink/8"
+      triggerClassName="grid size-9 place-items-center rounded-xl text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink aria-expanded:bg-ink/8"
       trigger={<Icon name={dark ? "moon" : "sun"} className="size-5" />}
     >
       <ThemeChoices choice={choice} deviceDark={deviceDark} />
@@ -258,7 +258,7 @@ function AccountMenu() {
   return (
     <Menu
       label={`${name}, your account`}
-      triggerClassName="flex items-center gap-2 rounded-full p-0.5 transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:bg-ink/8"
+      triggerClassName="flex items-center gap-2 rounded-full p-0.5 transition-colors hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink aria-expanded:bg-ink/8"
       trigger={
         <>
           <Avatar name={name} />
@@ -266,7 +266,7 @@ function AccountMenu() {
         </>
       }
     >
-      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/55">
+      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/65">
         Signed in as <span className="font-semibold text-ink">{name}</span>
       </p>
       <MenuLink to="/profile" icon="user">

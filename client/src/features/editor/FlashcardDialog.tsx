@@ -120,7 +120,7 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
     </>
   ) : (
     <>
-      {flashcard && !changed && <span className="mr-auto self-center text-xs text-ink/50">No changes yet</span>}
+      {flashcard && !changed && <span className="mr-auto self-center text-xs text-ink/65">No changes yet</span>}
       <Button onClick={onClose}>Cancel</Button>
       <Button tone="primary" disabled={!changed} onClick={done}>
         {flashcard ? "Update flashcard" : "Add flashcard"}
@@ -145,11 +145,11 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
         {readOnly && flashcard ? (
           <>
             <section>
-              <h2 className="mb-1 text-xs font-semibold text-ink/50">Question</h2>
+              <h2 className="mb-1 text-xs font-semibold text-ink/65">Question</h2>
               <RichText html={flashcard.question} />
             </section>
             <section>
-              <h2 className="mb-1 text-xs font-semibold text-ink/50">Answer</h2>
+              <h2 className="mb-1 text-xs font-semibold text-ink/65">Answer</h2>
               <RichText html={flashcard.answer} />
             </section>
           </>
@@ -176,13 +176,13 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
         )}
 
         <section aria-labelledby={`${radioName}-reviewed`} className="rounded-xl bg-brand/[0.05] p-3 text-sm">
-          <h2 id={`${radioName}-reviewed`} className="flex flex-wrap items-center gap-2 font-semibold text-brand">
+          <h2 id={`${radioName}-reviewed`} className="flex flex-wrap items-center gap-2 font-semibold text-brand-ink">
             <Icon name="sparkle" className="size-4" />
             {mode === "whole" || (hasParts && used.length < MIN_POINTS) ? "Reviewed as one card" : hasParts ? `Reviewed in ${plural(used.length, "recall point")}` : "No recall points yet"}
-            {mode !== "whole" && added > 0 && <span className="font-normal text-ink/60">({added} added by you)</span>}
+            {mode !== "whole" && added > 0 && <span className="font-normal text-ink/65">({added} added by you)</span>}
           </h2>
-          <details className="mt-1 text-xs text-ink/60">
-            <summary className="cursor-pointer font-semibold hover:text-brand">How points are found</summary>
+          <details className="mt-1 text-xs text-ink/65">
+            <summary className="cursor-pointer font-semibold hover:text-brand-ink">How points are found</summary>
             <ul className="mt-1 list-disc space-y-0.5 pl-4">
               <li>
                 A bullet that starts with bold words (<strong>Scope:</strong> …) is a point, asked by those words.
@@ -228,15 +228,15 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
 
           {hasParts && mode !== "whole" && (
             <div className="mt-3">
-              <p className="text-[11px] font-semibold text-ink/55">
+              <p className="text-[11px] font-semibold text-ink/65">
                 {readOnly ? "The answer, part by part" : "The answer, part by part: untick a point to stop asking it, rename its prompt, or make a part that isn't asked a point"}
               </p>
               <RecallMap analysis={analysis} overrides={overrides} onOverride={override} readOnly={readOnly} />
             </div>
           )}
 
-          {hasParts && mode !== "whole" && used.length < MIN_POINTS && <p className="mt-2 text-xs text-ink/60">With fewer than {MIN_POINTS} points in use, the flashcard is reviewed as one card.</p>}
-          {mode === "whole" && <p className="mt-2 text-xs text-ink/60">Learners see the whole answer and rate how well they knew it.</p>}
+          {hasParts && mode !== "whole" && used.length < MIN_POINTS && <p className="mt-2 text-xs text-ink/65">With fewer than {MIN_POINTS} points in use, the flashcard is reviewed as one card.</p>}
+          {mode === "whole" && <p className="mt-2 text-xs text-ink/65">Learners see the whole answer and rate how well they knew it.</p>}
           {orphans.length > 0 && !readOnly && (
             <p className="mt-2 rounded-lg bg-bell-wash px-2.5 py-1.5 text-xs text-bell-ink">
               {orphans.length === 1 ? "1 earlier change to a point no longer matches" : `${orphans.length} earlier changes to points no longer match`} the answer (its words changed), so{" "}
@@ -256,12 +256,12 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
             {preview && (
               <div className="mt-2 overflow-hidden rounded-2xl border border-ink/10">
                 <div className="bg-brand px-4 py-3">
-                  <p className="text-[11px] font-semibold text-white/70">Question</p>
-                  {isBlank(questionHtml) ? <p className="text-sm text-white/60">Nothing yet</p> : <RichText html={questionHtml} className="!text-white [&_strong]:!text-white" />}
+                  <p className="text-[11px] font-semibold text-white">Question</p>
+                  {isBlank(questionHtml) ? <p className="text-sm text-white">Nothing yet</p> : <RichText html={questionHtml} className="!text-white [&_strong]:!text-white" />}
                 </div>
                 <div className="bg-surface px-4 py-3">
                   <p className="text-[11px] font-semibold text-bell-ink">Answer</p>
-                  {isBlank(answerHtml) ? <p className="text-sm text-ink/45">Nothing yet</p> : <RichText html={answerHtml} />}
+                  {isBlank(answerHtml) ? <p className="text-sm text-ink/65">Nothing yet</p> : <RichText html={answerHtml} />}
                 </div>
               </div>
             )}

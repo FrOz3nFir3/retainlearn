@@ -17,7 +17,7 @@ import { cx } from "#utils/cx.ts";
 
 export const PATHS_TITLE = { title: "Skill paths", eyebrow: "Guided routes through study sets that add up to a skill" };
 export const PATHS_DESCRIPTION = "Skill paths on RetainLearn: study sets in order, adding up to a skill. Follow one, or build your own from study sets and the flashcards in them.";
-export const PATHS_INTRO = "mb-4 text-sm text-pretty text-ink/60";
+export const PATHS_INTRO = "mb-4 text-sm text-pretty text-ink/65";
 export const PATHS_FILTERS = "mt-3 flex flex-wrap items-center gap-2";
 
 // The list's heading for what's asked: yours, a subject's, a search's, or every path.
@@ -36,7 +36,7 @@ export function PathsSkeleton() {
       <p className={PATHS_INTRO}>Follow one, or build your own from study sets and the flashcards in them.</p>
       <div className={TOOLBAR}>
         <div className={SEARCH_BOX}>
-          <div className={cx(inputClass, "relative flex h-10 items-center pl-9 text-ink/40")}>
+          <div className={cx(inputClass, "relative flex h-10 items-center pl-9 text-ink/65")}>
             <Icon name="search" className="absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             Search paths
           </div>
@@ -54,13 +54,13 @@ export function PathsSkeleton() {
 
 // "All paths | Yours" (the kit's Segmented, as it looks) for a signed-in player, and a subject's chip (?subject=).
 export const WHOSE_WIDTH = "w-52";
-export const SUBJECT_CHIP = "inline-flex items-center gap-1 rounded-full bg-brand/8 px-2.5 py-1 text-xs font-semibold text-brand";
+export const SUBJECT_CHIP = "inline-flex items-center gap-1 rounded-full bg-brand/8 px-2.5 py-1 text-xs font-semibold text-brand-ink";
 function FiltersSkeleton({ signedIn }: { signedIn: boolean }) {
   const [params] = useSearchParams();
   const subject = params.get("subject");
   if (!signedIn && !subject) return null;
   const mine = params.get("mine") === "1";
-  const option = (on: boolean) => cx("flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 py-1.5 text-xs font-semibold whitespace-nowrap", on ? "bg-surface text-ink shadow-sm" : "text-ink/55");
+  const option = (on: boolean) => cx("flex flex-1 items-center justify-center gap-1.5 rounded-[10px] px-2 py-1.5 text-xs font-semibold whitespace-nowrap", on ? "bg-surface text-ink shadow-sm" : "text-ink/65");
   return (
     <div className={PATHS_FILTERS}>
       {signedIn && (

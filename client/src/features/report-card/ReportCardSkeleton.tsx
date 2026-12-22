@@ -37,12 +37,12 @@ export function Overview({ values }: { values: Record<TileKey, TileValue> }) {
           const { value, note, warn } = values[tile.key];
           return (
             <div key={tile.key} className="row-span-3 grid grid-rows-subgrid gap-y-1 rounded-2xl border border-ink/7 bg-surface p-3.5">
-              <dt className="flex items-start gap-2 text-xs text-ink/55">
-                <Icon name={tile.icon} className="size-4 shrink-0 text-brand" />
+              <dt className="flex items-start gap-2 text-xs text-ink/65">
+                <Icon name={tile.icon} className="size-4 shrink-0 text-brand-ink" />
                 {tile.label}
               </dt>
               <dd className="font-display text-2xl font-semibold tabular-nums">{value}</dd>
-              {note && <dd className={warn ? "text-xs font-semibold text-orange-ink" : "text-xs text-ink/45"}>{note}</dd>}
+              {note && <dd className={warn ? "text-xs font-semibold text-orange-ink" : "text-xs text-ink/65"}>{note}</dd>}
             </div>
           );
         })}
@@ -59,7 +59,7 @@ export function StudySetsHeading({ search }: { search: ReactNode }) {
         <h2 id="sets-title" className="font-display text-xl font-semibold">
           Your study sets
         </h2>
-        <p className="text-sm text-pretty text-ink/55">Flashcard review and quiz results for every set you've started.</p>
+        <p className="text-sm text-pretty text-ink/65">Flashcard review and quiz results for every set you've started.</p>
       </div>
       {search}
     </div>

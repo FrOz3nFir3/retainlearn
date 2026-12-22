@@ -38,13 +38,13 @@ type Props = {
   onRead: (item: Reading) => void;
 };
 
-const TAG = "shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand";
+const TAG = "shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand-ink";
 
-const BUTTON = "relative flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors pointer-coarse:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand";
+const BUTTON = "relative flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors pointer-coarse:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-ink";
 const TONE = {
   done: "border-mint/40 bg-mint-wash text-mint-ink hover:border-mint",
   again: "border-bell/50 bg-bell-wash text-bell-ink hover:border-bell",
-  plain: "border-ink/12 bg-surface text-ink/75 hover:border-brand/50 hover:text-brand",
+  plain: "border-ink/12 bg-surface text-ink/75 hover:border-brand/50 hover:text-brand-ink",
 };
 
 function RoundButton({ to, returnTo, tone, icon, label, fill, missed, children }: { to: string; returnTo: string; tone: keyof typeof TONE; icon: IconName; label: string; fill?: number; missed?: number; children: ReactNode }) {
@@ -88,7 +88,7 @@ export function RoundList({ set, rounds, states, progress, view, when, current, 
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : r.n)}
-                className="flex min-h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md text-left hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+                className="flex min-h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md text-left hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand-ink"
               >
                 <Icon name={isOpen ? "chevronDown" : "chevronRight"} className="size-4 shrink-0 text-ink/40" />
                 <span className="shrink-0 text-sm font-semibold">Round {r.n}</span>
@@ -135,10 +135,10 @@ export function RoundList({ set, rounds, states, progress, view, when, current, 
                       {quizLeft ? "Continue" : allRight ? <Stars count={3} className="[&_svg]:size-3" /> : retry ? `Retry ${st.retry}` : `Quiz ${st.right}/${st.total}`}
                     </RoundButton>
                   ) : (
-                    <span className="px-1 text-[11px] text-ink/45">No quiz yet</span>
+                    <span className="px-1 text-[11px] text-ink/65">No quiz yet</span>
                   ))}
               </div>
-              <p className="col-span-2 mt-0.5 truncate pl-[22px] text-xs text-ink/55">
+              <p className="col-span-2 mt-0.5 truncate pl-[22px] text-xs text-ink/65">
                 {r.n === current && <span className={cx(TAG, "mr-1.5 sm:hidden")}>{currentTag}</span>}
                 {topics}
               </p>
@@ -152,19 +152,19 @@ export function RoundList({ set, rounds, states, progress, view, when, current, 
 }
 
 function ItemState({ tone, children }: { tone: "done" | "missed" | "new"; children: ReactNode }) {
-  return <span className={cx("text-[11px] font-semibold whitespace-nowrap", tone === "done" ? "text-mint-ink" : tone === "missed" ? "text-rose-ink" : "text-ink/45")}>{children}</span>;
+  return <span className={cx("text-[11px] font-semibold whitespace-nowrap", tone === "done" ? "text-mint-ink" : tone === "missed" ? "text-rose-ink" : "text-ink/65")}>{children}</span>;
 }
 
 // A flashcard or a question in a round: its text (two lines) and where you stand; the row opens it to read.
 function Item({ text, state, label, onOpen }: { text: string; state: ReactNode; label: string; onOpen: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onOpen} aria-label={label} className="group flex w-full cursor-pointer items-start gap-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand">
+      <button type="button" onClick={onOpen} aria-label={label} className="group flex w-full cursor-pointer items-start gap-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand-ink">
         <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-[13px] leading-snug decoration-brand/40 underline-offset-2 group-hover:text-brand group-hover:underline">{text}</span>
+          <span className="line-clamp-2 text-[13px] leading-snug decoration-brand/40 underline-offset-2 group-hover:text-brand-ink group-hover:underline">{text}</span>
           <span className="mt-0.5 block">{state}</span>
         </span>
-        <Icon name="chevronRight" className="mt-0.5 size-4 shrink-0 text-ink/30 group-hover:text-brand" />
+        <Icon name="chevronRight" className="mt-0.5 size-4 shrink-0 text-ink/30 group-hover:text-brand-ink" />
       </button>
     </li>
   );
@@ -177,7 +177,7 @@ function RoundContents({ set, round: r, view, progress, onRead }: { set: StudySe
     <div className="space-y-3 border-t border-ink/[0.06] px-3 pt-2 pb-3">
       {view !== "quiz" && r.flashcards.length > 0 && (
         <section>
-          <h4 className="text-[11px] font-semibold text-ink/50">Flashcards ({r.flashcards.length})</h4>
+          <h4 className="text-[11px] font-semibold text-ink/65">Flashcards ({r.flashcards.length})</h4>
           <ul className="divide-y divide-ink/[0.05]">
             {r.flashcards.map((f) => {
               const p = progress?.flashcards[f._id];
@@ -196,7 +196,7 @@ function RoundContents({ set, round: r, view, progress, onRead }: { set: StudySe
       )}
       {view !== "review" && r.questions.length > 0 && (
         <section>
-          <h4 className="text-[11px] font-semibold text-ink/50">Quiz questions ({r.questions.length})</h4>
+          <h4 className="text-[11px] font-semibold text-ink/65">Quiz questions ({r.questions.length})</h4>
           <ul className="divide-y divide-ink/[0.05]">
             {r.questions.map((q) => {
               const p = progress?.questions[q._id];
@@ -212,7 +212,7 @@ function RoundContents({ set, round: r, view, progress, onRead }: { set: StudySe
             })}
           </ul>
           {r.guessed > 0 && (
-            <p className="mt-1 text-[11px] text-ink/45">
+            <p className="mt-1 text-[11px] text-ink/65">
               {r.guessed === 1 ? "1 of these isn't" : `${r.guessed} of these aren't`} linked to a flashcard; {r.guessed === 1 ? "it's" : "they're"} here because the closest flashcard is.
             </p>
           )}

@@ -22,17 +22,17 @@ export function PathStepBanner({ path, setId, when }: { path: PathView; setId: s
   const canTest = !done && entry.stats.questions > 0;
   return (
     <section aria-label="Your path" className={STEP_BANNER}>
-      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+      <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-ink">
         <Icon name="path" className="size-4" />
       </span>
       <div className="min-w-0 flex-1 basis-48">
         <p className="text-sm font-semibold text-balance">
           {`Step ${n} of ${progress.total} in `}
-          <Link to={pathPath(path._id)} className="text-brand underline-offset-2 hover:underline">
+          <Link to={pathPath(path._id)} className="text-brand-ink underline-offset-2 hover:underline">
             {path.title}
           </Link>
         </p>
-        <p className="text-xs text-ink/60">{`${entry.testedOut ? "Test passed" : SAID[entry.state]}${canTest ? ". Already know it? Skip it with a test" : ""}`}</p>
+        <p className="text-xs text-ink/65">{`${entry.testedOut ? "Test passed" : SAID[entry.state]}${canTest ? ". Already know it? Skip it with a test" : ""}`}</p>
       </div>
       {canTest ? (
         <Link

@@ -35,7 +35,7 @@ export function DisplayRows({ campus, theme, sky }: { campus: ReactNode; theme: 
     <div className="space-y-2 border-t border-ink/6 py-3 last:pb-0">
       <div>
         <p className="text-sm font-semibold">{title}</p>
-        <p className="text-xs text-ink/55">{hint}</p>
+        <p className="text-xs text-ink/65">{hint}</p>
       </div>
       {choice}
     </div>
@@ -77,8 +77,8 @@ export function IdentityCard({ name, username, detail, action }: { name: ReactNo
       {typeof name === "string" ? <Avatar name={name} className="size-14 text-lg" /> : <SkeletonBlock className="size-14 shrink-0 rounded-full" />}
       <div className="min-w-0 flex-1">
         <p className="font-display text-xl font-semibold break-words">{name}</p>
-        <p className="text-sm break-words text-ink/55">{username}</p>
-        {detail && <p className="text-xs text-ink/45">{detail}</p>}
+        <p className="text-sm break-words text-ink/65">{username}</p>
+        {detail && <p className="text-xs text-ink/65">{detail}</p>}
       </div>
       {action}
     </section>
@@ -114,7 +114,7 @@ export function ProfileSkeleton() {
     <div className="space-y-1.5">
       <p className="text-sm font-semibold">{label}</p>
       <SkeletonBlock className="h-11 rounded-xl" />
-      {hint && <p className="text-xs text-ink/50">{hint}</p>}
+      {hint && <p className="text-xs text-ink/65">{hint}</p>}
     </div>
   );
   const body = (
@@ -203,7 +203,7 @@ export function AuthoredSetCard({ set }: { set: AuthoredSet }) {
   const empty = set.flashcards + set.questions === 0;
   return (
     <article className={cardClass}>
-      <p className="text-xs text-ink/50">
+      <p className="text-xs text-ink/65">
         {set.category}, {set.topic}
       </p>
       <h3 className="mt-0.5 font-semibold text-balance">

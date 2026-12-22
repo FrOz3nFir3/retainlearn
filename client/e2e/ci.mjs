@@ -51,6 +51,7 @@ const CHECKS = [
   { check: "stadium-hub", fresh: true },
   { check: "bell-2d", fresh: true, setups: [["setup-campus", "Programming", "Biology"]] },
   { check: "warm-again", fresh: true, setups: [["setup-warm-again"]] },
+  { check: "contrast", fresh: true },
 ];
 
 const run = (command, args, options) =>

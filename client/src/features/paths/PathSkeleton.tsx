@@ -55,9 +55,9 @@ export function PathSkeleton() {
                 <Chip tone="brand">
                   <Icon name="check" className="size-3" /> Following
                 </Chip>
-                <span className="text-sm font-semibold text-ink/60">Stop following</span>
+                <span className="text-sm font-semibold text-ink/65">Stop following</span>
               </div>
-              <p className="mt-2 text-xs text-pretty text-ink/55">{FOLLOWING_NOTE}</p>
+              <p className="mt-2 text-xs text-pretty text-ink/65">{FOLLOWING_NOTE}</p>
             </>
           ) : (
             signedIn && <span className={cx(buttonClass("primary"), "mt-3 w-full")}>Follow this path</span>

@@ -36,13 +36,13 @@ export function SkillsSection({ skills, path }: { skills: readonly Skill[]; path
                     <Link to={pathPath(s.pathId)} className="font-semibold text-balance hover:underline">
                       {s.title}
                     </Link>
-                    <span className="block text-xs text-ink/55">{`Earned on ${fullDate(s.at)}`}</span>
+                    <span className="block text-xs text-ink/65">{`Earned on ${fullDate(s.at)}`}</span>
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="mt-1 text-sm text-pretty text-ink/60">None yet. Finish every step of a path, and win its final exam if it has one, to earn its skill.</p>
+            <p className="mt-1 text-sm text-pretty text-ink/65">None yet. Finish every step of a path, and win its final exam if it has one, to earn its skill.</p>
           )}
         </div>
       </div>
@@ -55,16 +55,16 @@ function FollowedPath({ path }: { path: CampusPath }) {
   const done = path.total > 0 && path.done === path.total;
   return (
     <article className={cardClass}>
-      <p className="text-xs text-ink/50">Your path</p>
+      <p className="text-xs text-ink/65">Your path</p>
       <h3 className="font-semibold text-balance">
         <Link to={pathPath(path._id)} data-card-link className={cardLinkClass}>
           {path.title}
         </Link>
       </h3>
-      <p className="text-sm text-ink/60">{path.current ? `Now on: ${path.current.name}` : "All steps done"}</p>
+      <p className="text-sm text-ink/65">{path.current ? `Now on: ${path.current.name}` : "All steps done"}</p>
       <div className="mt-auto flex items-center gap-2 pt-3">
         <Bar value={path.total ? path.done / path.total : 0} label={`Steps done in ${path.title}`} tone={done ? "mint" : "brand"} className="h-1.5 flex-1" />
-        <span className="text-xs text-ink/55 tabular-nums">{`${path.done} of ${path.total} steps`}</span>
+        <span className="text-xs text-ink/65 tabular-nums">{`${path.done} of ${path.total} steps`}</span>
       </div>
     </article>
   );
@@ -93,9 +93,9 @@ export function ProfileSkills() {
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-pretty text-ink/55">
+        <p className="mt-1 text-sm text-pretty text-ink/65">
           None yet.{" "}
-          <Link to="/paths" className="font-semibold text-brand hover:underline">
+          <Link to="/paths" className="font-semibold text-brand-ink hover:underline">
             Pick a path
           </Link>{" "}
           and finish it to earn your first skill.

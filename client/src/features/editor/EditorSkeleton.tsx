@@ -73,11 +73,11 @@ export function EditorSkeleton() {
             <div className={cx("flex flex-col gap-2", questions ? "lg:flex-row lg:items-center" : "sm:flex-row sm:items-center")}>
               <span className={cx("relative block", questions ? "lg:flex-1" : "sm:flex-1")}>
                 <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/40" />
-                <span className={cx(inputClass, "flex h-10 items-center overflow-hidden pl-9 whitespace-nowrap text-ink/40")}>{questions ? "Search questions, answers and options" : "Search questions and answers"}</span>
+                <span className={cx(inputClass, "flex h-10 items-center overflow-hidden pl-9 whitespace-nowrap text-ink/65")}>{questions ? "Search questions, answers and options" : "Search questions and answers"}</span>
               </span>
               {questions && (
                 <span className="flex items-center gap-2 text-sm">
-                  <span className="shrink-0 text-ink/55">Show</span>
+                  <span className="shrink-0 text-ink/65">Show</span>
                   <span className={cx(inputClass, "block lg:w-60")}>All quiz questions</span>
                 </span>
               )}
@@ -141,7 +141,7 @@ export function RoleNote({ access }: { access: "editor" | "contributor" }) {
   const editor = access === "editor";
   return (
     <p className={cx("flex items-start gap-3 rounded-2xl px-4 py-3 text-sm", editor ? "bg-mint-wash text-mint-ink" : "bg-brand/[0.06] text-ink/75")}>
-      <Icon name={editor ? "check" : "users"} className={cx("mt-0.5 size-4 shrink-0", editor ? "" : "text-brand")} />
+      <Icon name={editor ? "check" : "users"} className={cx("mt-0.5 size-4 shrink-0", editor ? "" : "text-brand-ink")} />
       <span>
         <span className="font-semibold">{editor ? "You're a reviewer here:" : "Your changes are suggestions:"}</span>{" "}
         {editor ? "your changes go live when you save them." : "a reviewer of this set accepts or declines each one."}

@@ -35,7 +35,7 @@ export function WhyDialog({ question, right, picked, who, paused, onClose, onCon
       wide
       footer={
         <>
-          {paused && <span className="mr-auto text-xs text-ink/50">{waits}</span>}
+          {paused && <span className="mr-auto text-xs text-ink/65">{waits}</span>}
           <Button onClick={onClose}>{back}</Button>
           {onContinue && (
             <Button tone="primary" onClick={onContinue}>
@@ -60,7 +60,7 @@ export function WhyDialog({ question, right, picked, who, paused, onClose, onCon
         {set || plainText(question.explanation) ? (
           <Why question={question} flashcards={set?.flashcards ?? NO_FLASHCARDS} />
         ) : (
-          <p className="text-sm text-ink/50">Finding the flashcard that explains it…</p>
+          <p className="text-sm text-ink/65">Finding the flashcard that explains it…</p>
         )}
       </div>
     </Dialog>

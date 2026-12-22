@@ -115,7 +115,7 @@ export function Menu({ label, trigger, triggerClassName, children }: Props) {
 }
 
 const ITEM =
-  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none pointer-coarse:py-3 focus:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45";
+  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none pointer-coarse:py-3 focus:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-45";
 // The item under the pointer takes focus, so hovering and the keyboard move the same highlight: only while the menu is
 // open, not while it fades out (focus would be lost with it).
 const focusOnHover = (e: PointerEvent<HTMLElement>) => {
@@ -180,7 +180,7 @@ export function MenuRadio({ checked, onSelect, children }: { checked: boolean; o
 // A setting on or off (guide: menu): Enter or a tap turns it over and closes the menu, after a moment so the changed
 // check mark shows; Space turns it over and keeps the menu open. The check mark is drawn from aria-checked, with no text
 // of its own (aria-checked says it).
-const CHECK = "before:w-4 before:flex-none before:text-center before:text-brand before:content-[''] aria-checked:before:content-['✓'_/_'']";
+const CHECK = "before:w-4 before:flex-none before:text-center before:text-brand-ink before:content-[''] aria-checked:before:content-['✓'_/_'']";
 export function MenuCheckbox({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: ReactNode }) {
   const close = useContext(Close);
   return (
@@ -212,7 +212,7 @@ export function MenuGroup({ label, children }: { label: string; children: ReactN
   const id = useId();
   return (
     <div role="group" aria-labelledby={id}>
-      <p id={id} className="px-3 pt-2 pb-1 text-[11px] font-semibold text-ink/50">
+      <p id={id} className="px-3 pt-2 pb-1 text-[11px] font-semibold text-ink/65">
         {label}
       </p>
       {children}

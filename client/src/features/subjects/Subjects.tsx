@@ -138,7 +138,7 @@ export default function Subjects() {
         <section aria-labelledby="subjects-list" className="mt-6">
           <h2 id="subjects-list" ref={heading} tabIndex={-1} className={LIST_HEADING}>
             {search ? `Subjects matching “${search}”` : "All subjects"}
-            {!list.isFetching && <span className="text-sm font-normal text-ink/50 tabular-nums">{data.total.toLocaleString("en")}</span>}
+            {!list.isFetching && <span className="text-sm font-normal text-ink/65 tabular-nums">{data.total.toLocaleString("en")}</span>}
           </h2>
           <p role="status" className="sr-only">
             {search && !list.isFetching ? `${plural(data.total, "subject")} found` : ""}
@@ -201,8 +201,8 @@ function SubjectCard({ subject, when, onCampus, adding, onAdd }: { subject: Subj
           </Link>
         </h3>
       </header>
-      <p className="mt-1 text-xs text-ink/55">{`${plural(subject.sets, "study set")}, ${plural(subject.flashcards, "flashcard")}, ${plural(subject.questions, "question")}`}</p>
-      {subject.updatedAt && <p className="text-xs text-ink/45">{`Updated ${daysAgoInWords(daysSince(subject.updatedAt, when))}`}</p>}
+      <p className="mt-1 text-xs text-ink/65">{`${plural(subject.sets, "study set")}, ${plural(subject.flashcards, "flashcard")}, ${plural(subject.questions, "question")}`}</p>
+      {subject.updatedAt && <p className="text-xs text-ink/65">{`Updated ${daysAgoInWords(daysSince(subject.updatedAt, when))}`}</p>}
       {subject.topics.length >= 2 && (
         <ul aria-label={`Topics in ${subject.name}`} className="mt-2 flex flex-wrap items-center gap-1.5">
           {chips.map((t) => (
@@ -210,7 +210,7 @@ function SubjectCard({ subject, when, onCampus, adding, onAdd }: { subject: Subj
               <TopicChip topic={t} to={onTopic(t.name)} found={t === found} className="relative z-1" />
             </li>
           ))}
-          {more > 0 && <li className="text-[11px] text-ink/55">{`+${more} more`}</li>}
+          {more > 0 && <li className="text-[11px] text-ink/65">{`+${more} more`}</li>}
         </ul>
       )}
       {(empty || onCampus != null) && (

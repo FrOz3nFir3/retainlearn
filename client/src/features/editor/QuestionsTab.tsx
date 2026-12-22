@@ -170,7 +170,7 @@ export function QuestionsTab({ draft, access, eyebrow, pending }: Props) {
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <SearchInput data-list-start label="Search the quiz questions" value={query} onChange={setQuery} placeholder="Search questions, answers and options" className="lg:flex-1" />
         <label className="flex items-center gap-2 text-sm">
-          <span className="shrink-0 text-ink/55">Show</span>
+          <span className="shrink-0 text-ink/65">Show</span>
           <PickList
             value={filter}
             onChange={setFilter}
@@ -185,14 +185,14 @@ export function QuestionsTab({ draft, access, eyebrow, pending }: Props) {
         {create}
       </div>
       {live.length > 0 && (
-        <p className="text-xs text-ink/55">
+        <p className="text-xs text-ink/65">
           {plural(live.length, "quiz question")}, {live.filter((r) => r.why.linked >= 0).length} linked to a flashcard, {live.filter((r) => r.why.explained).length} with an explanation.
           {(needle || filter !== "all") && ` Showing ${shown.length}.`}
           {filteredTo && canEdit && " A new question you add now is linked to this flashcard."}
         </p>
       )}
       {canEdit && marks.order.questions && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-ink/60">
+        <p className="flex flex-wrap items-center gap-2 text-xs text-ink/65">
           You've changed their order.
           <Button size="sm" icon="rotateLeft" onClick={undoMoves}>
             Undo the new order

@@ -20,7 +20,7 @@ const GROUP: Record<Variant, string> = {
   row: "kit-tabs flex gap-1.5",
 };
 // relative: the hidden radio stays inside its option, so the row scrolls to it as it takes the focus.
-const OPTION = "relative flex cursor-pointer items-center gap-1.5 text-xs font-semibold whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand";
+const OPTION = "relative flex cursor-pointer items-center gap-1.5 text-xs font-semibold whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink";
 const PICKED_FORCED = "forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]";
 
 // A pill (wrap and row; skeletons draw one not picked). On a row it keeps its width, and its outline and focus ring are
@@ -30,9 +30,9 @@ export const pillClass = (on: boolean, row = false): string =>
     OPTION,
     "rounded-full px-3 py-1.5",
     row && "flex-none has-[:focus-visible]:-outline-offset-2",
-    on ? cx("bg-surface text-ink ring-1 ring-ink/15", row ? "ring-inset" : "shadow-sm", PICKED_FORCED) : "bg-ink/[0.06] text-ink/60 hover:text-ink",
+    on ? cx("bg-surface text-ink ring-1 ring-ink/15", row ? "ring-inset" : "shadow-sm", PICKED_FORCED) : "bg-ink/[0.06] text-ink/65 hover:text-ink",
   );
-const segmentClass = (on: boolean): string => cx(OPTION, "flex-1 justify-center rounded-[10px] px-2 py-1.5", on ? cx("bg-surface text-ink shadow-sm", PICKED_FORCED) : "text-ink/55 hover:text-ink");
+const segmentClass = (on: boolean): string => cx(OPTION, "flex-1 justify-center rounded-[10px] px-2 py-1.5", on ? cx("bg-surface text-ink shadow-sm", PICKED_FORCED) : "text-ink/65 hover:text-ink");
 
 export function Segmented<T extends string | boolean>({ label, items, value, onChange, variant = "fill", className }: Props<T>) {
   const name = useId();

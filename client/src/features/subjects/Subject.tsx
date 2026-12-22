@@ -230,7 +230,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   const topicsFound = topicsMatching(topics, search).filter((t) => t.name !== topic);
   const topicsLine = (className: string) =>
     topicsFound.length > 0 && (
-      <p className={cx("flex flex-wrap items-center gap-1.5 text-xs text-ink/55", className)}>
+      <p className={cx("flex flex-wrap items-center gap-1.5 text-xs text-ink/65", className)}>
         {topicsFound.length === 1 ? "Topic:" : "Topics:"}
         {topicsFound.slice(0, TOPICS_FOUND_SHOWN).map((t) => (
           <TopicChip key={t.name} topic={t} to={`${home}?${paramsWith({ topic: t.name, search: "", page: 1 }).toString()}`} />
@@ -324,7 +324,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
               />
             )}
             {others.length > 0 && (
-              <p className="text-xs text-ink/55">
+              <p className="text-xs text-ink/65">
                 {"Also here: "}
                 {largestFirst(others)
                   .slice(0, OTHERS_SHOWN)
@@ -353,7 +353,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
           <section aria-label={`How you stand in ${subject.name}`} className={overWorld ? (lobby ? "max-sm:hidden" : undefined) : "panel bg-surface p-4"}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-display text-3xl font-semibold tabular-nums">{pct(stats.mastery)}</span>
-              <span className="text-xs text-ink/50">{`mastery, ${plural(stats.started, "set")} started`}</span>
+              <span className="text-xs text-ink/65">{`mastery, ${plural(stats.started, "set")} started`}</span>
             </div>
             <Bar value={stats.mastery} label={`Mastery of ${subject.name}`} className="mt-1.5 h-2" />
             {stats.missed > 0 && (
@@ -376,7 +376,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
             )}
             {attention.length > 0 && (
               <div className={cx("hidden sm:block", !overWorld && "panel bg-surface p-3")}>
-                <h3 className="mb-1 text-[11px] font-semibold text-ink/50">Also needs attention</h3>
+                <h3 className="mb-1 text-[11px] font-semibold text-ink/65">Also needs attention</h3>
                 <ul>
                   {attention.map((r) => (
                     <li key={r.set._id}>
@@ -405,7 +405,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
             <div className="mb-2 flex items-center justify-between gap-2">
               <h2 id="sets-title" ref={heading} tabIndex={-1} className="flex items-baseline gap-1.5 text-sm font-semibold outline-none">
                 {search ? `Study sets matching “${search}”` : "Study sets"}
-                <span className="text-xs font-normal text-ink/50 tabular-nums">{found.length.toLocaleString("en")}</span>
+                <span className="text-xs font-normal text-ink/65 tabular-nums">{found.length.toLocaleString("en")}</span>
               </h2>
               {/* Not while the building has its own "+ New study set" room on show. */}
               {!newRoom && (
@@ -429,7 +429,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
             <p role="status" className="sr-only">
               {foundSaid}
             </p>
-            <p className="mt-1.5 text-[11px] text-ink/50">
+            <p className="mt-1.5 text-[11px] text-ink/65">
               {pages > 1 ? `Floors ${(page - 1) * FLOORS_PER_PAGE + 1}–${(page - 1) * FLOORS_PER_PAGE + classFloors(slots.length + (newRoom ? 1 : 0))}. The lift shows the next floors.` : "Tap a classroom to open it."}
             </p>
             <FoundCards subject={subject.name} search={search} topic={topic} topicCount={topics.length} card={card} when={when} returnTo={returnTo} />
@@ -440,7 +440,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 id="sets-title" ref={heading} tabIndex={-1} className={SETS_HEADING}>
                 {search ? `Study sets matching “${search}”` : "Study sets"}
-                <span className="text-sm font-normal text-ink/50 tabular-nums">{found.length.toLocaleString("en")}</span>
+                <span className="text-sm font-normal text-ink/65 tabular-nums">{found.length.toLocaleString("en")}</span>
               </h2>
               {signedIn ? (
                 <Button icon="plus" onClick={() => setNewOpen(true)}>
@@ -484,7 +484,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
               />
             ) : shown.length === 0 ? (
               search ? (
-                <p className="text-sm text-ink/60">{`No study set's name has “${search}”.`}</p>
+                <p className="text-sm text-ink/65">{`No study set's name has “${search}”.`}</p>
               ) : (
                 <Empty icon="layers" title={`No study sets in ${topic ?? subject.name} yet`} body="Make the first: give it a topic and the part of it it covers, then add its flashcards." />
               )
@@ -561,18 +561,18 @@ const trainingFor = (subject: string, room: Room): UpNextView => ({
 
 // A set in "Also needs attention", as a row that does what it says: Training for fading cards, else its next class in
 // one tap (fetched ahead on hover or focus).
-const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default";
+const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand-ink disabled:cursor-default";
 function AttentionRow({ room, title, subject, classes }: { room: Room; title: string; subject: string; classes: ReturnType<typeof useNextClass> }) {
   const { set, status } = room;
   const training = status.key === "fading";
   const inside = (
     <>
-      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand">
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand-ink">
         <Icon name={statusIcon(room)} className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-semibold">{title}</span>
-        <span className="block truncate text-[11px] text-ink/55">{training ? "Training" : classes.opening === set._id ? "Opening…" : "Next class"}</span>
+        <span className="block truncate text-[11px] text-ink/65">{training ? "Training" : classes.opening === set._id ? "Opening…" : "Next class"}</span>
       </span>
       <Chip tone={SET_STATUS_TONE[status.key]} className="shrink-0">
         {status.label}
@@ -609,7 +609,7 @@ function RoomCard({ room, subject, signedIn, classes, badge, grouped = false }: 
   const Title = grouped ? "h4" : "h3";
   return (
     <article className={cardClass}>
-      {!grouped && <p className="text-xs text-ink/50">{set.topic}</p>}
+      {!grouped && <p className="text-xs text-ink/65">{set.topic}</p>}
       <Title className="font-semibold text-balance">
         <Link to={setPath(set._id)} data-card-link className={cardLinkClass}>
           {set.subtopic}
@@ -618,12 +618,12 @@ function RoomCard({ room, subject, signedIn, classes, badge, grouped = false }: 
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {badge && <StepBadge badge={badge} />}
         {(signedIn || stats.empty) && <Chip tone={SET_STATUS_TONE[status.key]}>{status.label}</Chip>}
-        {!stats.empty && <span className="text-[11px] text-ink/50">{`${plural(set.flashcards, "flashcard")}, ${plural(set.questions, "question")}`}</span>}
+        {!stats.empty && <span className="text-[11px] text-ink/65">{`${plural(set.flashcards, "flashcard")}, ${plural(set.questions, "question")}`}</span>}
       </div>
       {signedIn && stats.started && !stats.empty && (
         <div className="mt-auto pt-3">
           <Bar value={stats.mastery} label={`Mastery of ${set.subtopic}: ${pct(stats.mastery)}`} />
-          <p className="mt-1 flex justify-between gap-2 text-[11px] text-ink/50">
+          <p className="mt-1 flex justify-between gap-2 text-[11px] text-ink/65">
             <span>{`${pct(stats.mastery)} mastered`}</span>
             {stats.daysAgo != null && <span>{`Studied ${daysAgoInWords(stats.daysAgo)}`}</span>}
           </p>

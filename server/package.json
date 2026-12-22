@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "@retainlearn/server",
   "version": "1.0.0",
   "description": "Backend API for RetainLearn, built with Express and MongoDB.",
   "main": "src/server.js",

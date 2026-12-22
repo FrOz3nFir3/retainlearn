@@ -34,7 +34,7 @@ export function QuizReport({ set, onClose, onReset }: { set: ReportCardSet; onCl
       }
     >
       {content.isError ? (
-        <p className="text-sm text-ink/60">The questions didn't load. Check your connection, then open the report again.</p>
+        <p className="text-sm text-ink/65">The questions didn't load. Check your connection, then open the report again.</p>
       ) : !content.data ? (
         <Loading label="Loading the questions">
           <p className="mb-3 text-sm">
@@ -43,7 +43,7 @@ export function QuizReport({ set, onClose, onReset }: { set: ReportCardSet; onCl
           <div className="divide-y divide-ink/6 rounded-xl border border-ink/7">
             {[1, 2, 3, 4].map((n) => (
               <div key={n} className="flex items-start gap-3 px-3 py-2.5">
-                <span className="w-6 shrink-0 pt-0.5 text-right text-xs text-ink/40 tabular-nums">{n}</span>
+                <span className="w-6 shrink-0 pt-0.5 text-right text-xs text-ink/65 tabular-nums">{n}</span>
                 <p className="min-w-0 flex-1 text-sm">
                   <SkeletonText className="w-full" />
                 </p>
@@ -55,16 +55,16 @@ export function QuizReport({ set, onClose, onReset }: { set: ReportCardSet; onCl
           </div>
         </Loading>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-ink/60">This set has no questions yet.</p>
+        <p className="text-sm text-ink/65">This set has no questions yet.</p>
       ) : (
         <>
-          <p className="mb-3 text-sm text-ink/60">
+          <p className="mb-3 text-sm text-ink/65">
             {plural(totals.cards, "player card")}, {totals.retry} to retry, {totals.open} not answered yet.
           </p>
           <ol className="divide-y divide-ink/6 rounded-xl border border-ink/7">
             {rows.map((row, i) => (
               <li key={row.id} className="flex items-start gap-3 px-3 py-2.5">
-                <span className="w-6 shrink-0 pt-0.5 text-right text-xs text-ink/40 tabular-nums">{i + 1}</span>
+                <span className="w-6 shrink-0 pt-0.5 text-right text-xs text-ink/65 tabular-nums">{i + 1}</span>
                 <p className="line-clamp-3 min-w-0 flex-1 text-sm text-pretty">
                   {row.text}
                   {row.code && <Chip className="ml-1.5 align-middle">Code</Chip>}

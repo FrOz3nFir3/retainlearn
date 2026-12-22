@@ -210,7 +210,7 @@ function Display() {
     void save({ theme: pick });
   };
   // Your campus's settings that didn't load: said in place of their choices, rather than shapes that never fill.
-  const unloaded = campus.isError && <p className="text-xs text-ink/55">It didn't load. Check your connection, then reload the page.</p>;
+  const unloaded = campus.isError && <p className="text-xs text-ink/65">It didn't load. Check your connection, then reload the page.</p>;
   return (
     <section aria-labelledby="display-title" className={SECTION}>
       <h2 id="display-title" className={SECTION_TITLE}>
@@ -252,7 +252,7 @@ function ConnectedAccounts({ linked }: { linked: boolean }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Google</p>
-          <p className="text-xs text-ink/55">{linked ? "Sign in with Google any time." : "Link it to sign in with Google too."}</p>
+          <p className="text-xs text-ink/65">{linked ? "Sign in with Google any time." : "Link it to sign in with Google too."}</p>
         </div>
         {linked ? (
           <Chip tone="mint">Connected</Chip>
@@ -306,13 +306,13 @@ function SetsYouMade({ username }: { username: string }) {
       </h2>
       <div className="mt-3">
         {sets.isError ? (
-          <p className="text-sm text-ink/55">They didn't load. Check your connection, then reload the page.</p>
+          <p className="text-sm text-ink/65">They didn't load. Check your connection, then reload the page.</p>
         ) : !sets.data ? (
           <AuthoredSetsSkeleton count={2} />
         ) : sets.data.sets.length === 0 ? (
-          <p className="text-sm text-ink/55">
+          <p className="text-sm text-ink/65">
             You haven't made one yet. Open any subject and use "New study set".{" "}
-            <Link to="/subjects" className="font-semibold text-brand hover:underline">
+            <Link to="/subjects" className="font-semibold text-brand-ink hover:underline">
               Browse subjects
             </Link>
           </p>
@@ -338,17 +338,17 @@ function DataAndPrivacy() {
       <h2 id="data-title" className={SECTION_TITLE}>
         Data and privacy
       </h2>
-      <p className="mt-1 text-sm text-pretty text-ink/60">
+      <p className="mt-1 text-sm text-pretty text-ink/65">
         For a copy of everything we keep about you, or to delete your account, email <strong className="font-semibold text-ink">hello@retainlearn.com</strong> from your
         account's address.
       </p>
-      <p className="mt-3 text-xs text-ink/50">
+      <p className="mt-3 text-xs text-ink/65">
         Read the{" "}
-        <Link to="/privacy" className="font-medium text-brand hover:underline">
+        <Link to="/privacy" className="font-medium text-brand-ink hover:underline">
           Privacy Policy
         </Link>{" "}
         and the{" "}
-        <Link to="/terms" className="font-medium text-brand hover:underline">
+        <Link to="/terms" className="font-medium text-brand-ink hover:underline">
           Terms of Service
         </Link>
         .

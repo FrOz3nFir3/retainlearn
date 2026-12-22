@@ -1,12 +1,12 @@
 // Paths: an ordered list of steps in one subject, each a whole study set or flashcards picked
-// from one, that adds up to a skill. The rules the server and the client share, with the decisions agreed on 2026-11-27
-//: what a path may hold, how far along one you are, testing out of a step, and what changed between
-// two versions of one (its history, and suggestions).
-import { z } from "zod";
+// from one, that adds up to a skill. The rules the server and the client share, with the decisions agreed on
+// 2026-11-27: what a path may hold, how far along one you are, testing out of a step, and what changed between
+// two versions of one (its history, and suggestions). A path's schemas (StepId, PathStepInput, PathContent) are in
+// api.ts with the other requests', so these rules load without Zod (the app's first screens use some of them).
 import { MASTERED, studySetStats } from "./progress.ts";
 import type { ProgressBySet, StudySetStats } from "./progress.ts";
 import { shuffled } from "./random.ts";
-import { ObjectIdHex, SubjectName } from "./schemas.ts";
+import type { PathStep, PathVersion } from "./api.ts";
 import type { ClassMode, PathPeriod } from "./timetable.ts";
 import type { FlashcardItem, QuestionItem, When } from "./types.ts";
 
@@ -15,50 +15,6 @@ import type { FlashcardItem, QuestionItem, When } from "./types.ts";
 export const PATH_LIMITS = { title: 80, description: 280, stepTitle: 60, steps: 40, picked: 500 } as const;
 export const PATH_VISIBILITIES = ["public", "private"] as const;
 export type PathVisibility = (typeof PATH_VISIBILITIES)[number];
-
-const tidy = (text: string): string => text.replace(/\s+/g, " ");
-
-// A step's id: its own, made by the editor that added it and kept as the path changes, so a test out and a suggestion
-// follow the step, not its place.
-export const StepId = z.string().regex(/^[A-Za-z0-9_-]{1,24}$/, "must be a step id");
-
-// A step: a whole study set (flashcardIds null), or flashcards picked from it, under a name of its own ("" for the
-// set's).
-export const PathStepInput = z.object({
-  id: StepId,
-  setId: ObjectIdHex,
-  flashcardIds: z
-    .array(ObjectIdHex)
-    .min(1, "Pick at least one flashcard, or take the whole set.")
-    .max(PATH_LIMITS.picked, `Pick up to ${PATH_LIMITS.picked} flashcards.`)
-    .nullable(),
-  title: z.string().trim().max(PATH_LIMITS.stepTitle, `Keep the step's name to ${PATH_LIMITS.stepTitle} characters.`).transform(tidy),
-});
-export type PathStep = z.infer<typeof PathStepInput>;
-
-// A path as its editors save it: its title, its subject, a description, who can see it, whether a final exam ends it,
-// and its steps in order, each step's id once and each picked flashcard once. Whether each step's set is in the path's
-// subject and still has something in it is the server's to check (it has the sets: checkStep).
-export const PathContent = z
-  .object({
-    title: z.string().trim().min(1, "Give the path a title.").max(PATH_LIMITS.title, `Keep the title to ${PATH_LIMITS.title} characters.`).transform(tidy),
-    category: SubjectName,
-    description: z.string().trim().max(PATH_LIMITS.description, `Keep the description to ${PATH_LIMITS.description} characters.`),
-    visibility: z.enum(PATH_VISIBILITIES),
-    exam: z.boolean(),
-    steps: z.array(PathStepInput).min(1, "Add at least one step.").max(PATH_LIMITS.steps, `A path has up to ${PATH_LIMITS.steps} steps.`),
-  })
-  .superRefine((path, ctx) => {
-    const ids = new Set<string>();
-    path.steps.forEach((step, i) => {
-      if (ids.has(step.id)) ctx.addIssue({ code: "custom", path: ["steps", i, "id"], message: "Each step needs its own id." });
-      ids.add(step.id);
-      if (step.flashcardIds && new Set(step.flashcardIds).size !== step.flashcardIds.length) {
-        ctx.addIssue({ code: "custom", path: ["steps", i, "flashcardIds"], message: "Pick each flashcard once." });
-      }
-    });
-  });
-export type PathVersion = z.infer<typeof PathContent>;
 
 // ---------- A step's study set, and what's in the step ----------
 

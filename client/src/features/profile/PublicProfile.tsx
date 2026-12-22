@@ -64,7 +64,7 @@ export default function PublicProfile() {
           )
         }
       />
-      {isMe && <p className="mt-2 text-sm text-ink/55">This is how other people see your profile.</p>}
+      {isMe && <p className="mt-2 text-sm text-ink/65">This is how other people see your profile.</p>}
       {(profile.data.subjects?.length ?? 0) > 0 && (
         <section aria-labelledby="subjects-title">
           <h2 id="subjects-title" className={PUBLIC_SETS_HEADING}>
@@ -73,7 +73,7 @@ export default function PublicProfile() {
           <ul className="flex flex-wrap gap-2">
             {profile.data.subjects?.map((subject) => (
               <li key={subject}>
-                <Link to={subjectPath(subject)} className="block rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <Link to={subjectPath(subject)} className="block rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand-ink hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink">
                   {subject}
                 </Link>
               </li>
@@ -83,7 +83,7 @@ export default function PublicProfile() {
       )}
       <h2 className={PUBLIC_SETS_HEADING}>Study sets</h2>
       {sets.isError ? (
-        <p className="text-sm text-ink/55">The study sets didn't load. Check your connection, then reload the page.</p>
+        <p className="text-sm text-ink/65">The study sets didn't load. Check your connection, then reload the page.</p>
       ) : !sets.data ? (
         <AuthoredSetsSkeleton />
       ) : sets.data.sets.length === 0 ? (

@@ -43,7 +43,7 @@ function ClashRow({ clash, draft }: { clash: Clash; draft: Draft }) {
   return (
     <li className="rounded-xl bg-surface p-3">
       <p className="font-semibold">{line.what}</p>
-      {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/60">{line.about}</p>}
+      {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/65">{line.about}</p>}
       <p className="mt-1.5 text-ink/75">
         {what}
         {usable && ` ${mine}`}

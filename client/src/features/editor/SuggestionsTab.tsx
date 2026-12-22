@@ -96,7 +96,7 @@ export function SuggestionsTab({ setId, access, base, suggestions, failed, onRet
       ))}
       {editor && theirs.length > 0 && (
         <>
-          <p className="text-xs text-ink/55">
+          <p className="text-xs text-ink/65">
             {plural(theirs.length, "suggestion")} waiting. What you accept goes live at once, credited to whoever suggested it; what you decline goes back to them with your note.
           </p>
           <ul className="space-y-3">
@@ -119,10 +119,10 @@ function Header({ suggestion: s, chip }: { suggestion: SuggestionView; chip?: [s
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm font-semibold">{s.mine ? "Your suggestion" : whoOf(s)}</span>
-          {!s.mine && s.by?.username && <span className="text-xs text-ink/50">@{s.by.username}</span>}
+          {!s.mine && s.by?.username && <span className="text-xs text-ink/65">@{s.by.username}</span>}
           {chip && <Chip tone={chip[1]}>{chip[0]}</Chip>}
         </div>
-        <p className="mt-0.5 text-xs text-ink/55">
+        <p className="mt-0.5 text-xs text-ink/65">
           {s.legacy ? s.legacy.summary : plural(s.changes.length, "change")}. Sent {daysAgo(s.sentAt)}.
           {left !== null && ` ${s.status === "open" || s.status === "legacy" ? "It lapses" : "It goes"} in ${plural(left, "day")}.`}
         </p>
@@ -140,7 +140,7 @@ function Yours({ suggestion: s, base, onWithdraw }: { suggestion: SuggestionView
       <Header suggestion={s} chip={OUTCOME[s.status]} />
       {s.review && (
         <div className="mt-3 rounded-xl bg-brand/[0.05] px-3 py-2 text-sm">
-          <p className="text-xs font-semibold text-ink/60">
+          <p className="text-xs font-semibold text-ink/65">
             {s.review.by?.name || s.review.by?.username || "A reviewer"} reviewed it {daysAgo(s.review.at)}
             {s.review.note ? ":" : "."}
           </p>
@@ -154,7 +154,7 @@ function Yours({ suggestion: s, base, onWithdraw }: { suggestion: SuggestionView
       </ol>
       {waiting && (
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-          <p className="mr-auto text-xs text-ink/55">To change it, make more changes in the other tabs and press Update suggestion.</p>
+          <p className="mr-auto text-xs text-ink/65">To change it, make more changes in the other tabs and press Update suggestion.</p>
           <Button size="sm" onClick={onWithdraw}>
             Withdraw
           </Button>
@@ -178,7 +178,7 @@ function ChangeItem({ change, base, open, status, select, clash }: { change: Sug
         )}
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">{line.what}</p>
-          {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/60">{line.about}</p>}
+          {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/65">{line.about}</p>}
           <div className="mt-1 flex flex-wrap gap-1.5 empty:hidden">
             {status && <Chip tone={status[1]}>{status[0]}</Chip>}
             {clash && <Chip tone="orange">Changed since it was sent: accepting it can't apply it</Chip>}
@@ -187,7 +187,7 @@ function ChangeItem({ change, base, open, status, select, clash }: { change: Sug
         </div>
       </div>
       <details className="mt-2" open={open}>
-        <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline">Show the change</summary>
+        <summary className="cursor-pointer text-xs font-semibold text-brand-ink hover:underline">Show the change</summary>
         <div className="mt-2">
           <ChangeView change={change.change} set={base} />
         </div>
@@ -273,7 +273,7 @@ function Review({ setId, suggestion: s, base }: { setId: string; suggestion: Sug
             <Button size="sm" icon="x" onClick={() => setAccepted(new Set())} disabled={n === 0}>
               Decline all
             </Button>
-            <span className="text-xs text-ink/55">Untick a change to decline it. A change that goes with another follows it.</span>
+            <span className="text-xs text-ink/65">Untick a change to decline it. A change that goes with another follows it.</span>
           </div>
           <ol className="mt-3 space-y-2">
             {open.map((c) => (

@@ -95,7 +95,7 @@ export function ChangesBar({ draft, role, suggestion, onReview, onDiscard, onSug
             {failure}
           </p>
         ) : (
-          <p className="text-xs text-ink/55">
+          <p className="text-xs text-ink/65">
             {editor ? (draft.kept ? "Kept on this device until you save them." : "This browser can't keep them: save them before you leave.") : "An editor reviews suggestions before they go live."}
           </p>
         )}
@@ -205,10 +205,10 @@ export function WaitingNote({ suggestion, onView, onWithdraw }: { suggestion: Su
   const left = suggestion.expiresAt ? Math.max(0, Math.ceil((Date.parse(suggestion.expiresAt) - Date.now()) / 864e5)) : null;
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-brand/[0.06] px-4 py-3 text-sm">
-      <Icon name="inbox" className="size-5 shrink-0 text-brand" />
+      <Icon name="inbox" className="size-5 shrink-0 text-brand-ink" />
       <p className="min-w-0 flex-1 basis-60">
         <span className="font-semibold">Your suggestion is waiting for review: {changes(suggestion.changes.length)}.</span>{" "}
-        <span className="text-ink/60">
+        <span className="text-ink/65">
           Its changes show in the lists, marked.{left !== null && ` It lapses in ${plural(left, "day")} if no one decides.`}
         </span>
       </p>
@@ -258,14 +258,14 @@ export function ChangesDialog({ draft, role, onClose }: { draft: Draft; role: Ro
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{line.what}</p>
-                  {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/60">{line.about}</p>}
+                  {line.about && <p className="mt-0.5 line-clamp-2 text-xs text-ink/65">{line.about}</p>}
                 </div>
                 <Button size="sm" icon="rotateLeft" onClick={() => undo(c)}>
                   Undo<span className="sr-only">: {line.what}</span>
                 </Button>
               </div>
               <details className="mt-2">
-                <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline">Show the change</summary>
+                <summary className="cursor-pointer text-xs font-semibold text-brand-ink hover:underline">Show the change</summary>
                 <div className="mt-2">
                   <ChangeView change={c} set={draft.draft} />
                 </div>

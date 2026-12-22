@@ -115,7 +115,7 @@ export function Summary({ setId, category, title = "Class finished", result, war
               <span className="block font-display text-3xl font-semibold text-bell-ink tabular-nums">
                 +<CountUp to={result.xp} />
               </span>
-              <span className="block text-xs font-semibold text-bell-ink/70">XP</span>
+              <span className="block text-xs font-semibold text-bell-ink">XP</span>
             </p>
           )}
         </div>

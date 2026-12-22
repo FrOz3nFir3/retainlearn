@@ -4,7 +4,20 @@
 // all of them (every building put up before topics were kept, and any added from a subject's All). No DOM: the server
 // runs it too.
 import { topicKey } from "./match.ts";
-import { tidySpaces } from "./schemas.ts";
+
+// A name's spaces tidied: none at either end, one between words, so "Java  Script" and "Java Script" are one name. How
+// study sets keep their topic and subtopic (and, capitalised, their category: subjectName). Here, not with the schemas
+// that use them, so the app's first screens can use these two without loading Zod.
+export const tidySpaces = (text: string): string => text.trim().replace(/\s+/g, " ");
+
+// A subject's name as study sets keep it in their category: spaces tidied and each word capitalised, so "web  dev"
+// and "Web Dev" are one subject. The rule every set's category was saved with, now shared.
+export const subjectName = (text: string): string =>
+  tidySpaces(text)
+    .toLowerCase()
+    .split(" ")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
 
 export type TopicCount = { name: string; sets: number };
 

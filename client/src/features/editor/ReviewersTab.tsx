@@ -52,14 +52,14 @@ export function ReviewersTab({ setId, reviewers }: Props) {
         <h2 id="reviewers-title" className="text-sm font-semibold">
           Reviewers
         </h2>
-        <p className="mt-0.5 text-xs text-ink/55">They change the set directly, and accept or decline what others suggest.</p>
+        <p className="mt-0.5 text-xs text-ink/65">They change the set directly, and accept or decline what others suggest.</p>
         <ul className="mt-2 divide-y divide-ink/[0.06] rounded-2xl border border-ink/[0.07] bg-surface">
           {reviewers.map((r) => (
             <li key={r.username} className="flex items-center gap-3 px-3 py-2.5">
               <Avatar name={r.name || r.username} className="size-8" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{r.name || r.username}</p>
-                <p className="truncate text-xs text-ink/50">@{r.username}</p>
+                <p className="truncate text-xs text-ink/65">@{r.username}</p>
               </div>
               {r.author && <Chip tone="mint">Author</Chip>}
               {r.username === me && <Chip tone="brand">You</Chip>}
@@ -79,8 +79,8 @@ export function ReviewersTab({ setId, reviewers }: Props) {
         </h2>
         <SearchInput label="Find someone to add" value={search} onChange={setSearch} placeholder="Name, username or email" className="mt-2" />
         <div aria-live="polite" className="mt-2">
-          {term.length === 1 && <p className="text-sm text-ink/55">Type at least 2 letters.</p>}
-          {term.length >= 2 && found.isSuccess && !people.length && <p className="text-sm text-ink/55">No one else matches "{term}".</p>}
+          {term.length === 1 && <p className="text-sm text-ink/65">Type at least 2 letters.</p>}
+          {term.length >= 2 && found.isSuccess && !people.length && <p className="text-sm text-ink/65">No one else matches "{term}".</p>}
           {found.isError && <p className="text-sm text-rose-ink">{problemOf(found.error, "The search didn't work. Try again.")}</p>}
         </div>
         {people.length > 0 && (
@@ -90,7 +90,7 @@ export function ReviewersTab({ setId, reviewers }: Props) {
                 <Avatar name={p.name || p.username} className="size-8" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{p.name || p.username}</p>
-                  <p className="truncate text-xs text-ink/50">@{p.username}</p>
+                  <p className="truncate text-xs text-ink/65">@{p.username}</p>
                 </div>
                 <Button size="sm" tone="primary" icon="plus" disabled={adding.isLoading} onClick={() => void addPerson(p)}>
                   Add<span className="sr-only"> {p.name || p.username}</span>

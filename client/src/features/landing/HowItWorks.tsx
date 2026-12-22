@@ -41,7 +41,7 @@ export function HowItWorks() {
           {STEPS.map((step, i) => (
             <li key={step.title} className="grid content-start @2xl:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] @2xl:grid-rows-[auto_1fr] @2xl:gap-x-12 @4xl:grid-cols-1 @4xl:grid-rows-none">
               <div className="flex items-center gap-4 @2xl:col-start-2 @4xl:col-start-auto">
-                <span className="font-display text-5xl leading-none font-semibold text-brand">{i + 1}</span>
+                <span className="font-display text-5xl leading-none font-semibold text-brand-ink">{i + 1}</span>
                 {i < STEPS.length - 1 && <span aria-hidden="true" className="hidden h-px flex-1 bg-brand/25 @4xl:-mr-8 @4xl:block" />}
               </div>
               <div aria-hidden="true" className="mt-6 flex items-center @2xl:col-start-1 @2xl:row-span-2 @2xl:row-start-1 @2xl:mt-0 @4xl:col-start-auto @4xl:row-span-1 @4xl:row-start-auto @4xl:mt-6 @4xl:min-h-44">
@@ -70,7 +70,7 @@ function Loop() {
       </div>
       <p className="flex @4xl:-mt-3.5 @4xl:justify-center">
         <span className="inline-flex items-center gap-2.5 bg-mist font-display text-lg font-semibold text-pretty @4xl:px-4">
-          <Icon name="rotateLeft" className="size-5 shrink-0 text-brand @4xl:hidden" />
+          <Icon name="rotateLeft" className="size-5 shrink-0 text-brand-ink @4xl:hidden" />
           Every question you miss becomes tomorrow's class.
         </span>
       </p>
@@ -92,7 +92,7 @@ function MarkPicture() {
           <Icon name="x" className="size-3.5" />
           Didn't know
         </span>
-        <span className={cx(button, "bg-mint text-white")}>
+        <span className={cx(button, "bg-mint text-night")}>
           <Icon name="check" className="size-3.5" />
           Knew it
         </span>
@@ -108,11 +108,11 @@ function CardPicture() {
     <div className="flex items-center gap-4">
       <div className="flex min-h-40 w-30 shrink-0 -rotate-3 flex-col overflow-hidden rounded-2xl border-2 border-brand bg-surface shadow-[0_10px_24px_-12px_rgb(30_27_75/0.5)]">
         <span className="flex items-center gap-1.5 bg-brand px-1.5 py-1 text-white">
-          <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-white text-[0.625rem] font-extrabold text-brand">3</span>
+          <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-white text-[0.625rem] font-extrabold text-brand-ink">3</span>
           <span className="text-[0.6875rem] font-bold">Captain</span>
         </span>
         <span className="flex flex-1 flex-col px-2 pt-1 pb-1.5">
-          <span className="text-[0.625rem] font-semibold text-brand">JavaScript</span>
+          <span className="text-[0.625rem] font-semibold text-brand-ink">JavaScript</span>
           <span className="mt-0.5 text-[0.6875rem] leading-snug text-ink/85">Which runs first after the current script?</span>
           <span className="mt-auto flex items-center justify-between pt-1">
             <span className="flex items-center gap-0.5 text-[0.6875rem] font-bold text-bell-ink">
@@ -128,7 +128,7 @@ function CardPicture() {
       </div>
       <div>
         <p className="font-display text-lg font-semibold text-mint-ink">New card!</p>
-        <p className="text-sm text-ink/60">Level 1 of 5</p>
+        <p className="text-sm text-ink/65">Level 1 of 5</p>
       </div>
     </div>
   );
@@ -153,7 +153,7 @@ function TimetablePicture() {
             <Icon name={icon} className="size-4 shrink-0" />
             <span className="min-w-0">
               <span className="block font-semibold">{text}</span>
-              {note && <span className="block text-xs opacity-80">{note}</span>}
+              {note && <span className="block text-xs">{note}</span>}
             </span>
           </div>
         ))}

@@ -72,7 +72,7 @@ export function TopicsDialog({ subject, topics, studied, started, onClose, onSav
         <fieldset>
           <legend className="text-sm font-semibold">Topics you study</legend>
           {many && (
-            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs text-ink/55">
+            <p className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-xs text-ink/65">
               {`${ticked.length} of ${topics.length} ticked`}
               <Button
                 tone="link"
@@ -94,15 +94,15 @@ export function TopicsDialog({ subject, topics, studied, started, onClose, onSav
                   <input id={id} type="checkbox" className="size-4 shrink-0 accent-brand" checked={ticked.includes(t.name)} onChange={(e) => toggle(t.name, e.target.checked)} />
                   <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-baseline justify-between gap-2">
                     <span className="truncate font-medium">{t.name}</span>
-                    <span className="shrink-0 text-xs text-ink/55">{`${plural(t.sets, "study set")}${started.some((s) => sameTopic(s, t.name)) ? ", started" : ""}`}</span>
+                    <span className="shrink-0 text-xs text-ink/65">{`${plural(t.sets, "study set")}${started.some((s) => sameTopic(s, t.name)) ? ", started" : ""}`}</span>
                   </label>
                 </li>
               );
             })}
           </ul>
-          {shown === 0 && <p className="py-1.5 text-sm text-ink/60">{`No topic has “${find.trim()}”.`}</p>}
+          {shown === 0 && <p className="py-1.5 text-sm text-ink/65">{`No topic has “${find.trim()}”.`}</p>}
         </fieldset>
-        <p className="mt-3 text-xs text-ink/55">Your building, Up next and your timetable hold the topics you tick. Your progress in the others stays.</p>
+        <p className="mt-3 text-xs text-ink/65">Your building, Up next and your timetable hold the topics you tick. Your progress in the others stays.</p>
         <p role="alert" className="mt-2 text-sm text-rose-ink empty:hidden">
           {problem}
         </p>

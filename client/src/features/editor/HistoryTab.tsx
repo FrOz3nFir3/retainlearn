@@ -70,7 +70,7 @@ export function HistoryTab({ setId, editor, base, unsaved }: Props) {
           {entries.map((entry) => (
             <li key={entry._id} className="rounded-2xl border border-ink/[0.07] bg-surface p-3">
               <p className="text-sm">{entry.summary}</p>
-              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/50">
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink/65">
                 <span>
                   {nameOf(entry.by)}
                   {entry.by?.username && entry.by.name && ` (@${entry.by.username})`}, {daysAgo(entry.at)}
@@ -86,7 +86,7 @@ export function HistoryTab({ setId, editor, base, unsaved }: Props) {
               </p>
               {entry.v === 2 && entry.changes.length > 0 && (
                 <details className="mt-2">
-                  <summary className="cursor-pointer text-xs font-semibold text-brand hover:underline">Show the {plural(entry.changes.length, "change")}</summary>
+                  <summary className="cursor-pointer text-xs font-semibold text-brand-ink hover:underline">Show the {plural(entry.changes.length, "change")}</summary>
                   <ol className="mt-2 space-y-2">
                     {(entry.changes as Change[]).map((change, i) => (
                       <li key={i} className="rounded-xl border border-ink/[0.07] p-3">

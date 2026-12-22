@@ -1,10 +1,11 @@
-// What the new study endpoints accept and return, shared with the client so both sides agree on every field
-//. What they accept is a Zod schema, which the server checks every request against; its type is inferred
+// What the new study endpoints accept and return, shared with the client so both sides agree on every field.
+// What they accept is a Zod schema, which the server checks every request against; its type is inferred
 // from it. What they return is a plain type: it comes from our own server, so nothing checks it while the app runs.
 import { ObjectIdHex, SubjectName, TimeZone, z } from "./schemas.ts";
 import { MAX_RECALL_POINTS } from "./answers.ts";
-import { PathContent, StepId, TEST_OUT } from "./paths.ts";
-import type { PathStep, PathVersion, PathVisibility, StepCheck, StepSet } from "./paths.ts";
+import { PATH_LIMITS, PATH_VISIBILITIES, TEST_OUT } from "./paths.ts";
+import type { PathVisibility, StepCheck, StepSet } from "./paths.ts";
+import { STUDY_VIEWS } from "./next.ts";
 import { CLASS_MODES } from "./timetable.ts";
 import { Changes, EDITING, SetSubtopic, SetTopic } from "./studySetChanges.ts";
 import type { Change, Clash, Flashcard, Question } from "./studySetChanges.ts";
@@ -39,9 +40,8 @@ export const StudySetOrder = z.object({
 });
 
 // PATCH /api/campus/settings?tz=…: some of your settings, the ones sent: what the classroom shows of each round (its
-// review and its quiz, or one of them), and the colour scheme (as your device has it, or light or dark).
-export const STUDY_VIEWS = ["both", "review", "quiz"] as const;
-export type StudyView = (typeof STUDY_VIEWS)[number];
+// review and its quiz, or one of them: STUDY_VIEWS, in next.ts), and the colour scheme (as your device has it, or
+// light or dark).
 export const THEMES = ["system", "light", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
 // view3d: the campus in 3D (true), as the 2D map (false), or as the device suits (null: 2D without WebGL or with
@@ -432,6 +432,51 @@ export type Campus = {
 };
 
 // ---------- Paths: /api/paths ----------
+
+// What a path may hold (its limits and the rules that use them are in paths.ts).
+const tidy = (text: string): string => text.replace(/\s+/g, " ");
+
+// A step's id: its own, made by the editor that added it and kept as the path changes, so a test out and a suggestion
+// follow the step, not its place.
+export const StepId = z.string().regex(/^[A-Za-z0-9_-]{1,24}$/, "must be a step id");
+
+// A step: a whole study set (flashcardIds null), or flashcards picked from it, under a name of its own ("" for the
+// set's).
+export const PathStepInput = z.object({
+  id: StepId,
+  setId: ObjectIdHex,
+  flashcardIds: z
+    .array(ObjectIdHex)
+    .min(1, "Pick at least one flashcard, or take the whole set.")
+    .max(PATH_LIMITS.picked, `Pick up to ${PATH_LIMITS.picked} flashcards.`)
+    .nullable(),
+  title: z.string().trim().max(PATH_LIMITS.stepTitle, `Keep the step's name to ${PATH_LIMITS.stepTitle} characters.`).transform(tidy),
+});
+export type PathStep = z.infer<typeof PathStepInput>;
+
+// A path as its editors save it: its title, its subject, a description, who can see it, whether a final exam ends it,
+// and its steps in order, each step's id once and each picked flashcard once. Whether each step's set is in the path's
+// subject and still has something in it is the server's to check (it has the sets: checkStep).
+export const PathContent = z
+  .object({
+    title: z.string().trim().min(1, "Give the path a title.").max(PATH_LIMITS.title, `Keep the title to ${PATH_LIMITS.title} characters.`).transform(tidy),
+    category: SubjectName,
+    description: z.string().trim().max(PATH_LIMITS.description, `Keep the description to ${PATH_LIMITS.description} characters.`),
+    visibility: z.enum(PATH_VISIBILITIES),
+    exam: z.boolean(),
+    steps: z.array(PathStepInput).min(1, "Add at least one step.").max(PATH_LIMITS.steps, `A path has up to ${PATH_LIMITS.steps} steps.`),
+  })
+  .superRefine((path, ctx) => {
+    const ids = new Set<string>();
+    path.steps.forEach((step, i) => {
+      if (ids.has(step.id)) ctx.addIssue({ code: "custom", path: ["steps", i, "id"], message: "Each step needs its own id." });
+      ids.add(step.id);
+      if (step.flashcardIds && new Set(step.flashcardIds).size !== step.flashcardIds.length) {
+        ctx.addIssue({ code: "custom", path: ["steps", i, "flashcardIds"], message: "Pick each flashcard once." });
+      }
+    });
+  });
+export type PathVersion = z.infer<typeof PathContent>;
 
 // Someone named on a path: its author, an editor, someone who suggested a change.
 export type PathPerson = { _id: string; username: string; name: string };

@@ -23,7 +23,7 @@ import { Loading, SkeletonText } from "./Skeleton.tsx";
 const FRAME = "flex-1 bg-mist text-ink";
 const BODY = "mx-auto px-4 pt-5 pb-16 sm:px-6";
 const HEADER = "mb-5 flex items-center gap-3";
-const EYEBROW = "text-xs text-ink/50";
+const EYEBROW = "text-xs text-ink/65";
 const TITLE = "font-display text-2xl font-semibold text-balance sm:text-3xl";
 
 // A bar of actions at the foot of a page (an editor's Save), staying at the bottom of the screen as the page scrolls:

@@ -46,7 +46,7 @@ export function SubjectsSkeleton() {
       <DirectoryTabs />
       <div className={TOOLBAR}>
         <div className={SEARCH_BOX}>
-          <div className={cx(inputClass, "relative flex h-10 items-center pl-9 text-ink/40")}>
+          <div className={cx(inputClass, "relative flex h-10 items-center pl-9 text-ink/65")}>
             <Icon name="search" className="absolute top-1/2 left-3 size-4 -translate-y-1/2" />
             Search subjects
           </div>
@@ -62,10 +62,10 @@ export function SubjectsSkeleton() {
             <div className="space-y-1.5">
               <p className="block text-sm font-semibold">{f.label}</p>
               <div className={f.row}>
-                <div className={cx(inputClass, f.input, "flex items-center text-ink/40")}>{f.example}</div>
+                <div className={cx(inputClass, f.input, "flex items-center text-ink/65")}>{f.example}</div>
                 <span className={buttonClass("primary")}>Create subject</span>
               </div>
-              <p className="text-xs text-ink/50">{f.hint}</p>
+              <p className="text-xs text-ink/65">{f.hint}</p>
             </div>
           </div>
         ) : (

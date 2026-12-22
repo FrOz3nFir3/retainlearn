@@ -143,7 +143,7 @@ function PathPage({ view, signedIn, overWorld }: { view: PathView; signedIn: boo
                 {copying.isLoading ? "Copying…" : "Copy to my paths"}
               </Button>
             </div>
-            <p className="text-xs text-pretty text-ink/50">{`Only @${view.author?.username ?? "its author"} and this path's editors change it directly. Your changes go to them for review.`}</p>
+            <p className="text-xs text-pretty text-ink/65">{`Only @${view.author?.username ?? "its author"} and this path's editors change it directly. Your changes go to them for review.`}</p>
           </div>
         )}
 
@@ -171,7 +171,7 @@ function PathPage({ view, signedIn, overWorld }: { view: PathView; signedIn: boo
         ) : (
           <section aria-labelledby="path-steps">
             <h2 id="path-steps" className={SECTION_HEADING}>
-              Steps <span className="text-sm font-normal text-ink/50 tabular-nums">{progress.total}</span>
+              Steps <span className="text-sm font-normal text-ink/65 tabular-nums">{progress.total}</span>
             </h2>
             <ol className={STEPS_LIST}>
               {progress.steps.map((entry, i) => (
@@ -186,7 +186,7 @@ function PathPage({ view, signedIn, overWorld }: { view: PathView; signedIn: boo
         <History pathId={view._id} />
 
         {signedIn && !you?.isAuthor && (
-          <Button size="sm" icon="flag" onClick={() => setReporting(true)} className="border-transparent bg-transparent text-ink/55 hover:text-rose-ink">
+          <Button size="sm" icon="flag" onClick={() => setReporting(true)} className="border-transparent bg-transparent text-ink/65 hover:text-rose-ink">
             Report this path
           </Button>
         )}
@@ -220,7 +220,7 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
     <section aria-label="Your progress" className={PROGRESS_BLOCK}>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="font-semibold">{`${done} of ${plural(total, "step")}`}</span>
-        {you?.skill ? <Chip tone="mint">Skill earned</Chip> : <span className="text-xs text-ink/55">{view.exam ? "then a final exam" : "no exam: finish them all"}</span>}
+        {you?.skill ? <Chip tone="mint">Skill earned</Chip> : <span className="text-xs text-ink/65">{view.exam ? "then a final exam" : "no exam: finish them all"}</span>}
       </div>
       <Bar value={total ? done / total : 0} label={`Steps done in ${view.title}`} tone={total && done === total ? "mint" : "brand"} className="mt-2 h-2" />
       {signedIn && you && total > 0 && (
@@ -230,7 +230,7 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
               <Chip tone="brand">
                 <Icon name="check" className="size-3" /> Following
               </Chip>
-              <button type="button" disabled={unfollowing.isLoading} onClick={() => void stop()} className="cursor-pointer text-sm font-semibold text-ink/60 underline-offset-2 hover:text-ink hover:underline disabled:cursor-default">
+              <button type="button" disabled={unfollowing.isLoading} onClick={() => void stop()} className="cursor-pointer text-sm font-semibold text-ink/65 underline-offset-2 hover:text-ink hover:underline disabled:cursor-default">
                 Stop following
               </button>
             </div>
@@ -239,12 +239,12 @@ function ProgressBlock({ view, done, total, signedIn }: { view: PathView; done: 
               {following.isLoading ? "Following…" : "Follow this path"}
             </Button>
           )}
-          {you.following && <p className="mt-2 text-xs text-pretty text-ink/55">{FOLLOWING_NOTE}</p>}
+          {you.following && <p className="mt-2 text-xs text-pretty text-ink/65">{FOLLOWING_NOTE}</p>}
         </>
       )}
       {!signedIn && (
         <p className="mt-3 text-sm text-ink/65">
-          <Link to="/sign-in" state={{ returnTo: `/paths/${view._id}` }} className="font-semibold text-brand underline-offset-2 hover:underline">
+          <Link to="/sign-in" state={{ returnTo: `/paths/${view._id}` }} className="font-semibold text-brand-ink underline-offset-2 hover:underline">
             Sign in
           </Link>{" "}
           to follow it, suggest changes or make your own copy.
@@ -289,24 +289,24 @@ function StepRow({ view, entry, n, signedIn, upNext }: { view: PathView; entry: 
     <li className={cx(STEP_ROW, state === "current" ? "border-brand/40" : "border-ink/8")}>
       <span
         aria-hidden="true"
-        className={cx(STEP_NUMBER, done && !missed ? "bg-mint text-white" : done ? "bg-mint-wash text-mint-ink" : state === "current" ? "bg-brand text-white" : "bg-ink/6 text-ink/60")}
+        className={cx(STEP_NUMBER, done && !missed ? "bg-mint text-night" : done ? "bg-mint-wash text-mint-ink" : state === "current" ? "bg-brand text-white" : "bg-ink/6 text-ink/65")}
       >
         {done && !missed ? <Icon name="check" className="size-4" /> : n}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="min-w-0 font-semibold text-balance">
-            <Link to={setPath(set._id)} className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-brand">
+            <Link to={setPath(set._id)} className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-brand-ink">
               {name}
             </Link>
           </h3>
           <Chip tone={chip.tone}>{chip.label}</Chip>
         </div>
-        {step.title && <p className="text-xs text-ink/50">{set.title}</p>}
-        <p className="text-xs text-ink/55">{stepCounts({ ...step, set })}</p>
+        {step.title && <p className="text-xs text-ink/65">{set.title}</p>}
+        <p className="text-xs text-ink/65">{stepCounts({ ...step, set })}</p>
         {signedIn && stats.started && (
           <>
-            <p className="text-xs text-ink/55">
+            <p className="text-xs text-ink/65">
               {stats.flashcards ? `${stats.reviewed} of ${plural(stats.flashcards, "flashcard")} seen` : `${stats.answered} of ${plural(stats.questions, "question")} answered`}
               {missed > 0 && <span className="text-bell-ink">{` · ${missed} missed`}</span>}
             </p>
@@ -404,7 +404,7 @@ function Suggestions({ view }: { view: PathView }) {
       <ul className="mt-2 space-y-3">
         {open.map((s) => (
           <li key={s._id} className="rounded-xl bg-surface p-3">
-            <p className="text-xs text-ink/55">{`@${s.by?.username ?? "someone"} · ${daysAgo(s.at)}`}</p>
+            <p className="text-xs text-ink/65">{`@${s.by?.username ?? "someone"} · ${daysAgo(s.at)}`}</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">
               {s.summary.map((line, i) => (
                 <li key={i}>{line}</li>
@@ -479,7 +479,7 @@ function YourSuggestion({ pathId, suggestion }: { pathId: string; suggestion: Pa
         <h2 id="your-suggestion" className="text-sm font-semibold">
           Your suggestion
         </h2>
-        <span className="text-xs text-ink/50">{daysAgo(suggestion.at)}</span>
+        <span className="text-xs text-ink/65">{daysAgo(suggestion.at)}</span>
         <Chip tone={status.tone}>{status.label}</Chip>
       </div>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">

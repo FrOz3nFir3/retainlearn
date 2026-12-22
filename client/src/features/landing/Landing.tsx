@@ -79,7 +79,7 @@ export default function Landing() {
               Browse subjects
             </Link>
           </div>
-          <p className="mt-4 max-w-xl text-sm text-pretty text-ink/55">
+          <p className="mt-4 max-w-xl text-sm text-pretty text-ink/65">
             No account needed to try one. Free for good and open source: no premium tier, no ads, and no selling what you study.
           </p>
         </div>
@@ -161,18 +161,18 @@ function StartWithAPath() {
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {paths.map((path) => (
           <li key={path._id}>
-            <Link to={pathPath(path._id)} className="block h-full rounded-2xl border border-ink/8 bg-surface p-4 transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <Link to={pathPath(path._id)} className="block h-full rounded-2xl border border-ink/8 bg-surface p-4 transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink">
               <span className="flex items-center gap-2 font-semibold text-balance">
-                <Icon name="path" className="size-4 shrink-0 text-brand" />
+                <Icon name="path" className="size-4 shrink-0 text-brand-ink" />
                 {path.title}
               </span>
               {path.description && <span className="mt-1 line-clamp-2 block text-sm text-pretty text-ink/65">{path.description}</span>}
-              <span className="mt-2 block text-xs text-ink/50">{`${count(path.steps, "step")}, ${count(path.flashcards, "flashcard")}, in ${path.category}`}</span>
+              <span className="mt-2 block text-xs text-ink/65">{`${count(path.steps, "step")}, ${count(path.flashcards, "flashcard")}, in ${path.category}`}</span>
             </Link>
           </li>
         ))}
       </ul>
-      <Link to="/paths" className="mt-4 inline-block text-sm font-semibold text-brand underline-offset-2 hover:underline">
+      <Link to="/paths" className="mt-4 inline-block text-sm font-semibold text-brand-ink underline-offset-2 hover:underline">
         All paths
       </Link>
     </section>

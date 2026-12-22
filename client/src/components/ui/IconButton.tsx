@@ -14,7 +14,7 @@ export function IconButton({ icon, label, size = "md", type = "button", classNam
       title={label}
       className={cx(
         "grid shrink-0 cursor-pointer place-items-center rounded-xl text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink",
-        "focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45",
+        "focus-visible:outline-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-45",
         size === "sm" ? "size-8" : "size-10",
         className,
       )}

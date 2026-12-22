@@ -80,7 +80,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
       updated={updated}
       contents={
         <nav ref={contents} aria-label="On this page" className="legal-contents sticky top-24">
-          <p className="mb-3 px-2 text-[10px] font-semibold tracking-[0.16em] text-ink/40 uppercase">On this page</p>
+          <p className="mb-3 px-2 text-[10px] font-semibold tracking-[0.16em] text-ink/65 uppercase">On this page</p>
           <ul className="space-y-0.5">
             {sections.map(({ title }) => {
               const id = idFor(title);
@@ -91,7 +91,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
                     onClick={(e) => show(e, id)}
                     aria-current={reading === id ? "location" : undefined}
                     className={cx(
-                      "block rounded-md border-l-2 border-transparent px-2 py-1.5 text-sm text-ink/55 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand",
+                      "block rounded-md border-l-2 border-transparent px-2 py-1.5 text-sm text-ink/65 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink",
                       !TRACKED && reading === id && "target-current",
                     )}
                   >

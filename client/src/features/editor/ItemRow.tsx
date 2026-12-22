@@ -19,7 +19,7 @@ const MARK: Record<Mark, { label: string; tone: ChipTone; edge: string }> = {
 };
 
 // A checkbox with its label as the target: 24px, 44px on touch screens (guide: checkbox).
-export const CHECKBOX_LABEL = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md pointer-coarse:size-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand";
+export const CHECKBOX_LABEL = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md pointer-coarse:size-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink";
 
 type Props = {
   id: string;
@@ -54,12 +54,12 @@ export function ItemRow({ id, number, tone, mark, name, select, onUndo, children
           <span
             className={cx(
               "grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold tabular-nums",
-              deleted ? "bg-rose-wash text-rose-ink" : tone === "brand" ? "bg-brand/10 text-brand" : "bg-bell-wash text-bell-ink",
+              deleted ? "bg-rose-wash text-rose-ink" : tone === "brand" ? "bg-brand/10 text-brand-ink" : "bg-bell-wash text-bell-ink",
             )}
           >
             {number === null ? <Icon name="trash" className="size-4" /> : number}
           </span>
-          <div className={cx("min-w-0 flex-1", deleted && "text-ink/50 [&_p]:line-through")}>
+          <div className={cx("min-w-0 flex-1", deleted && "text-ink/65 [&_p]:line-through")}>
             {mark && (
               <Chip tone={MARK[mark].tone} className="mb-1.5">
                 {MARK[mark].label}
@@ -108,7 +108,7 @@ export function SelectAll({ count, total, filtered, onChange }: { count: number;
     if (box.current) box.current.indeterminate = count > 0 && count < total;
   }, [count, total]);
   return (
-    <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-lg pr-2 pl-1 text-sm text-ink/65 pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
+    <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-lg pr-2 pl-1 text-sm text-ink/65 pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink">
       <span className="grid size-6 place-items-center">
         <input ref={box} type="checkbox" className="size-4 accent-brand" checked={total > 0 && count === total} onChange={(e) => onChange(e.target.checked)} />
       </span>

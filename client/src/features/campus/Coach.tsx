@@ -77,12 +77,12 @@ export function CoachCard({ who, news, onTalk }: { who: Who; news: boolean; onTa
       type="button"
       onClick={onTalk}
       aria-label={news ? `Coach ${who.name} has news: talk` : `Talk to Coach ${who.name}`}
-      className={cx(COACH_CARD, "cursor-pointer transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:hover:translate-y-0")}
+      className={cx(COACH_CARD, "cursor-pointer transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:hover:translate-y-0")}
     >
       <CoachFace who={who} />
       <span className="min-w-0 flex-1">
         <span className="block font-display text-lg font-semibold">Coach {who.name}</span>
-        <span className="block truncate text-xs text-ink/55">{news ? "Has something to tell you" : "Tap to talk: what's on today"}</span>
+        <span className="block truncate text-xs text-ink/65">{news ? "Has something to tell you" : "Tap to talk: what's on today"}</span>
       </span>
       {news && <span className="grid size-6 shrink-0 place-items-center rounded-full bg-bell text-xs font-bold text-night">!</span>}
     </button>
@@ -112,7 +112,7 @@ export function CoachTalk({ who, line, lines, onNext, onDone, onGo }: TalkProps)
           {also.length > 0 && (
             // On a phone, the options have a row of their own above Later and the line's button.
             <div role="group" aria-label="Also" className="mr-auto flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-1">
-              <span className="text-[11px] font-semibold text-ink/45">Also</span>
+              <span className="text-[11px] font-semibold text-ink/65">Also</span>
               {also.map((l) => (
                 <Button key={l.key} size="sm" icon={l.chip.icon} className="!rounded-full" title={l.text} onClick={() => l.act && go(l.act)}>
                   {l.chip.label}

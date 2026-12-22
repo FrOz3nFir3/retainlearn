@@ -117,13 +117,13 @@ export function FoundCards({ subject, search, topic, topicCount, card, when, ret
     <section aria-labelledby="cards-found" className="mt-6 space-y-4">
       <h2 id="cards-found" className="flex items-baseline gap-1.5 text-base font-semibold">
         {`Cards matching “${search}”`}
-        {data && <span className="text-sm font-normal text-ink/50 tabular-nums">{total.toLocaleString("en")}</span>}
+        {data && <span className="text-sm font-normal text-ink/65 tabular-nums">{total.toLocaleString("en")}</span>}
       </h2>
       <p role="status" className="sr-only">
         {data ? `${plural(total, "card")} found` : ""}
       </p>
       {result.isError ? (
-        <p className="text-sm text-ink/60">
+        <p className="text-sm text-ink/65">
           {"The cards' search didn't load. "}
           <Button tone="link" onClick={() => void result.refetch()}>
             Try again
@@ -138,7 +138,7 @@ export function FoundCards({ subject, search, topic, topicCount, card, when, ret
           </div>
         </Loading>
       ) : total === 0 ? (
-        <p className="text-sm text-ink/60">{`No flashcard or quiz question has every word of “${search}”.`}</p>
+        <p className="text-sm text-ink/65">{`No flashcard or quiz question has every word of “${search}”.`}</p>
       ) : (
         (["flashcard", "question"] as const).map((kind) => (
           <FoundGroup
@@ -175,7 +175,7 @@ function FoundGroup({ kind, items, total, row }: { kind: Kind; items: FoundItem[
     <div>
       <h3 className="mb-1.5 flex items-baseline gap-1.5 text-sm font-semibold">
         {kind === "flashcard" ? "Flashcards" : "Quiz questions"}
-        <span className="text-xs font-normal text-ink/50 tabular-nums">{total.toLocaleString("en")}</span>
+        <span className="text-xs font-normal text-ink/65 tabular-nums">{total.toLocaleString("en")}</span>
       </h3>
       <ul className="panel divide-y divide-ink/7 bg-surface p-1">
         {shown.map((found) => (
@@ -187,7 +187,7 @@ function FoundGroup({ kind, items, total, row }: { kind: Kind; items: FoundItem[
           {`Show all ${items.length.toLocaleString("en")}`}
         </Button>
       )}
-      {all && total > items.length && <p className="mt-2 text-xs text-ink/55">{`The first ${items.length} of ${total.toLocaleString("en")}: add a word to narrow it down.`}</p>}
+      {all && total > items.length && <p className="mt-2 text-xs text-ink/65">{`The first ${items.length} of ${total.toLocaleString("en")}: add a word to narrow it down.`}</p>}
     </div>
   );
 }
@@ -200,9 +200,9 @@ function FoundRow({ found, kind, words, where, standing, opening, onOpen, onPref
       onClick={onOpen}
       onPointerEnter={onPrefetch}
       onFocus={onPrefetch}
-      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand"
+      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand-ink"
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand">
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand-ink">
         <Icon name={kind === "flashcard" ? "review" : "quiz"} className="size-4" />
       </span>
       <span className="min-w-0 flex-1">
@@ -210,12 +210,12 @@ function FoundRow({ found, kind, words, where, standing, opening, onOpen, onPref
           <Marked text={found.text} words={words} />
         </span>
         {found.answer && (
-          <span className="mt-0.5 block text-xs text-ink/60">
+          <span className="mt-0.5 block text-xs text-ink/65">
             {"Answer: "}
             <Marked text={found.answer} words={words} />
           </span>
         )}
-        <span className="mt-0.5 block truncate text-[11px] text-ink/55">{opening ? "Opening…" : where}</span>
+        <span className="mt-0.5 block truncate text-[11px] text-ink/65">{opening ? "Opening…" : where}</span>
       </span>
       {standing && (
         <Chip tone={standing.tone} className="shrink-0">
