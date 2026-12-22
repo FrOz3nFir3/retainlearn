@@ -149,7 +149,7 @@ test("news is a first line you haven't been told today", () => {
   assert.equal(isNews(null, DAY, undefined), false);
 });
 
-test("four coaches to choose from: each a different look, a new name, never the coach you have", () => {
+test("four coaches to choose from: each a different look, a new name and a top of their own, never the coach you have", () => {
   const current = coachFor("lee");
   let seed = 0.37;
   const random = () => ((seed = (seed * 9301 + 0.49297) % 1), seed);
@@ -158,7 +158,8 @@ test("four coaches to choose from: each a different look, a new name, never the 
     assert.equal(choices.length, 4);
     assert.equal(new Set(choices.map((c) => c.look)).size, 4, "four looks");
     assert.equal(new Set(choices.map((c) => c.name)).size, 4, "four names");
-    assert.ok(choices.every((c) => c.look !== current.variant && c.name !== current.name && c.look !== 2), JSON.stringify(choices));
+    assert.equal(new Set(choices.map((c) => c.top)).size, 4, "four tops (on the 2D campus a coach is their initial on their top)");
+    assert.ok(choices.every((c) => c.look !== current.variant && c.name !== current.name && c.top !== current.top && c.look !== 2), JSON.stringify(choices));
   }
 });
 

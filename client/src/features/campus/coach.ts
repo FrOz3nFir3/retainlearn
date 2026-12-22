@@ -29,13 +29,14 @@ export function coachFor(username: string | null | undefined, pick?: CoachPick |
   return { name: COACH_NAMES[h % COACH_NAMES.length] ?? "Riley", top: COACH_TOPS[Math.floor(h / 13) % COACH_TOPS.length] ?? "#F59E0B", variant: COACH_LOOKS[Math.floor(h / 7) % COACH_LOOKS.length] ?? 0 };
 }
 
-// Four coaches to choose from in the talk: each a different look and a new name, never the coach you have, in a top
-// from the roster. random: Math.random, or a fixed one in tests.
+// Four coaches to choose from: each a different look, a new name and a top of their own (on the 2D campus a coach is
+// their initial on their top), none of them the coach you have. random: Math.random, or a fixed one in tests.
 export function coachChoices(current: Coach, random: () => number): CoachPick[] {
   const draw = <T,>(pool: T[]): T => pool.splice(Math.floor(random() * pool.length), 1)[0] as T;
   const looks = COACH_LOOKS.filter((look) => look !== current.variant);
   const names = COACH_NAMES.filter((name) => name !== current.name);
-  return Array.from({ length: 4 }, () => ({ name: draw(names), look: draw(looks), top: COACH_TOPS[Math.floor(random() * COACH_TOPS.length)] ?? "#F59E0B" }));
+  const tops = COACH_TOPS.filter((top) => top !== current.top);
+  return Array.from({ length: 4 }, () => ({ name: draw(names), look: draw(looks), top: draw(tops) }));
 }
 
 // The days your coach comes, in words, the week from Monday: "every day", "never", "weekdays", "weekends", or the days

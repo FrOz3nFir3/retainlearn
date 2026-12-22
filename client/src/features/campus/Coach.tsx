@@ -154,8 +154,9 @@ export function CoachTalk({ who, line, lines, onNext, onDone, onGo, plans }: Tal
     step === null ? (
       <>
         {(also.length > 0 || canChange) && (
-          // On a phone, the options have a row of their own above Later and the line's button.
-          <div role="group" aria-label="Also" className="mr-auto flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto sm:flex-1">
+          // The options have a row of their own above Later and the line's button (side by side, a wrapped row of them
+          // would stretch those two).
+          <div role="group" aria-label="Also" className="flex w-full min-w-0 flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-semibold text-ink/65">Also</span>
             {also.map((l) => (
               <Button key={l.key} size="sm" icon={l.chip.icon} className="!rounded-full" title={l.text} onClick={() => l.act && go(l.act)}>
