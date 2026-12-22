@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Campus } from "@retainlearn/core";
-import { coachFor, coachLines, isNews } from "./coach.ts";
+import { coachChoices, coachFor, coachLines, daysSaid, isNews, planSaid } from "./coach.ts";
 
 const DAY = "2026-11-27";
 const SET = "0".repeat(23) + "1";
@@ -147,4 +147,36 @@ test("news is a first line you haven't been told today", () => {
   assert.equal(isNews(`${DAY}|period:0:x`, DAY, "period:0:x"), false);
   assert.equal(isNews("2026-11-26|period:0:x", DAY, "period:0:x"), true, "yesterday's isn't today's");
   assert.equal(isNews(null, DAY, undefined), false);
+});
+
+test("four coaches to choose from: each a different look, a new name, never the coach you have", () => {
+  const current = coachFor("lee");
+  let seed = 0.37;
+  const random = () => ((seed = (seed * 9301 + 0.49297) % 1), seed);
+  for (let i = 0; i < 20; i++) {
+    const choices = coachChoices(current, random);
+    assert.equal(choices.length, 4);
+    assert.equal(new Set(choices.map((c) => c.look)).size, 4, "four looks");
+    assert.equal(new Set(choices.map((c) => c.name)).size, 4, "four names");
+    assert.ok(choices.every((c) => c.look !== current.variant && c.name !== current.name && c.look !== 2), JSON.stringify(choices));
+  }
+});
+
+test("the days the coach comes, in words", () => {
+  assert.equal(daysSaid(null), "every day");
+  assert.equal(daysSaid([0, 1, 2, 3, 4, 5, 6]), "every day");
+  assert.equal(daysSaid([]), "never");
+  assert.equal(daysSaid([5, 1, 2, 3, 4]), "weekdays");
+  assert.equal(daysSaid([6, 0]), "weekends");
+  assert.equal(daysSaid([3, 1]), "Mondays and Wednesdays");
+  assert.equal(daysSaid([0, 1, 5]), "Mondays, Fridays and Sundays", "the week starts on Monday");
+});
+
+test("what the coach says to each change of plan", () => {
+  assert.equal(planSaid({ days: [1, 3] }), "Mondays and Wednesdays it is. The other days I'm at my office: tap me any time.");
+  assert.equal(planSaid({ days: [0, 1, 2, 3, 4, 5, 6] }), "Every day it is. See you tomorrow!");
+  assert.equal(planSaid({ days: [] }), "I won't come over, then. Tap me at my office whenever you want me.");
+  assert.equal(planSaid({ awayUntil: "2026-12-29" }), "Enjoy the break! I'll come over again on Tuesday, December 29. Your cards will fade a little; we'll win them back.");
+  assert.equal(planSaid({ awayUntil: null }), "Welcome back! I'll come over as before.");
+  assert.equal(planSaid({ pick: { name: "Priya", look: 4, top: "#14B8A6" } }), "Hi, I'm Coach Priya! Good to meet you.");
 });

@@ -169,7 +169,7 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
           />
         </Suspense>
       </SceneBoundary>
-      {onCampus && coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} onGo={coachGo} />}
+      {onCampus && coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} onGo={coachGo} plans={coach.plans} />}
     </div>
   );
 }

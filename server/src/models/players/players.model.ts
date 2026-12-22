@@ -4,7 +4,7 @@ import { Types } from "mongoose";
 import Player, { SETTINGS_DEFAULTS } from "#models/players/players.mongo.ts";
 import type { PlayerDoc } from "#models/players/players.mongo.ts";
 import { BOT_LEVELS, currentStreak, daysBetween, levelOf, streakAfterClass, trophiesAfter } from "@retainlearn/core";
-import type { BotLevel, Campus, CoachPatchBody, Day, ReportCard, SettingsPatchBody, StadiumChoice, Streak } from "@retainlearn/core";
+import type { BotLevel, Campus, CoachPatchBody, CoachPick, Day, ReportCard, SettingsPatchBody, StadiumChoice, Streak } from "@retainlearn/core";
 import { isDuplicateKey } from "#models/db.ts";
 
 // A subject's summary, as the rules work it out from your progress in the topics you study there (services/campus.ts).
@@ -51,7 +51,8 @@ export function campusPlayer(player: PlayerDoc, today: Day): Campus["player"] {
       toured: coach?.toured ?? false,
       days: coach?.days ? [...coach.days] : null,
       awayUntil: coach?.awayUntil ?? null,
-      pick: coach?.pick?.name ? { name: coach.pick.name, look: coach.pick.look ?? 0, top: coach.pick.top ?? "" } : null,
+      // Checked against the roster as it was kept (CoachPatch).
+      pick: coach?.pick?.name ? ({ name: coach.pick.name, look: coach.pick.look ?? 0, top: coach.pick.top ?? "" } as CoachPick) : null,
     },
     xp,
     level: levelOf(xp),

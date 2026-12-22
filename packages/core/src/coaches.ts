@@ -11,7 +11,8 @@ export const COACH_TOPS = ["#F59E0B", "#14B8A6", "#F97066", "#8B5CF6", "#84CC16"
 // A break: up to a month, from tomorrow.
 export const BREAK_MAX_DAYS = 31;
 
-export type CoachPick = { name: string; look: number; top: string };
+// A coach you chose: a name and a top from the roster (the server refuses others), and a look.
+export type CoachPick = { name: (typeof COACH_NAMES)[number]; look: number; top: (typeof COACH_TOPS)[number] };
 // When the coach walks over: on these weekdays (Sunday 0 to Saturday 6; null: every day, []: never), and not before
 // awayUntil, the day a break ends.
 export type CoachPlan = { days: readonly number[] | null; awayUntil: Day | null };

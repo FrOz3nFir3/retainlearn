@@ -9,7 +9,7 @@ import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
 import { testOutHref } from "#features/paths/pathView.ts";
 import { matchPeriodHref, trainingHref } from "#features/stadium/addresses.ts";
-import { plural } from "#utils/format.ts";
+import { dayName, plural } from "#utils/format.ts";
 import { setTitleOn } from "./subjects.ts";
 
 // key: what the line is about, so the coach comes over only with something you haven't heard. act: its button, a
@@ -27,6 +27,41 @@ export function coachFor(username: string | null | undefined, pick?: CoachPick |
   let h = 7;
   for (const ch of String(username ?? "")) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
   return { name: COACH_NAMES[h % COACH_NAMES.length] ?? "Riley", top: COACH_TOPS[Math.floor(h / 13) % COACH_TOPS.length] ?? "#F59E0B", variant: COACH_LOOKS[Math.floor(h / 7) % COACH_LOOKS.length] ?? 0 };
+}
+
+// Four coaches to choose from in the talk: each a different look and a new name, never the coach you have, in a top
+// from the roster. random: Math.random, or a fixed one in tests.
+export function coachChoices(current: Coach, random: () => number): CoachPick[] {
+  const draw = <T,>(pool: T[]): T => pool.splice(Math.floor(random() * pool.length), 1)[0] as T;
+  const looks = COACH_LOOKS.filter((look) => look !== current.variant);
+  const names = COACH_NAMES.filter((name) => name !== current.name);
+  return Array.from({ length: 4 }, () => ({ name: draw(names), look: draw(looks), top: COACH_TOPS[Math.floor(random() * COACH_TOPS.length)] ?? "#F59E0B" }));
+}
+
+// The days your coach comes, in words, the week from Monday: "every day", "never", "weekdays", "weekends", or the days
+// named ("Mondays and Wednesdays").
+const WEEK = [1, 2, 3, 4, 5, 6, 0];
+const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+export function daysSaid(days: readonly number[] | null): string {
+  const on = WEEK.filter((d) => days === null || days.includes(d));
+  if (on.length === 7) return "every day";
+  if (!on.length) return "never";
+  if (on.join() === "1,2,3,4,5") return "weekdays";
+  if (on.join() === "6,0") return "weekends";
+  return listed(on.map((d) => WEEKDAYS[d] ?? ""));
+}
+
+// What the coach says to a change of plan: the days they come, a break (until its last day) or back from one, or, as
+// the coach you just picked, hello.
+export type PlanChange = { days: number[] } | { awayUntil: Day | null } | { pick: CoachPick };
+export function planSaid(change: PlanChange): string {
+  if ("pick" in change) return `Hi, I'm Coach ${change.pick.name}! Good to meet you.`;
+  if ("awayUntil" in change)
+    return change.awayUntil ? `Enjoy the break! I'll come over again on ${dayName(change.awayUntil)}. Your cards will fade a little; we'll win them back.` : "Welcome back! I'll come over as before.";
+  const said = daysSaid(change.days);
+  if (said === "every day") return "Every day it is. See you tomorrow!";
+  if (said === "never") return "I won't come over, then. Tap me at my office whenever you want me.";
+  return `${capital(said)} it is. The other days I'm at my office: tap me any time.`;
 }
 
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
