@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Email, NewPassword, NewStudySet, ObjectIdHex, SaveAnswers, SignUpBody, StudySetReport, SubjectName, TimeZone, Username, subjectName, z } from "@retainlearn/core";
+import { CoachPatch, Email, NewPassword, NewStudySet, ObjectIdHex, SaveAnswers, SignUpBody, StudySetReport, SubjectName, TimeZone, Username, subjectName, z } from "@retainlearn/core";
 
 test("an id is 24 hexadecimal digits, as MongoDB's ids travel in URLs and JSON", () => {
   assert.equal(ObjectIdHex.safeParse("6740f1a2b3c4d5e6f7a8b9c0").success, true);
@@ -84,4 +84,14 @@ test("signing up: a username of 3 to 30 letters, numbers and underscores, and a 
   assert.equal(SignUpBody.safeParse({ ...body, confirmPassword: "Strong-pass1!" }).success, true);
   assert.equal(SignUpBody.safeParse({ ...body, confirmPassword: "different" }).error?.issues[0]?.message, "The two passwords don't match.");
   assert.equal(Email.safeParse("not-an-email").success, false);
+});
+
+test("what you tell your coach: days 0 to 6 once each, a break's last day as a date (or none), and a coach from the roster", () => {
+  const ok = { days: [1, 3], awayUntil: "2026-12-29", pick: { name: "Priya", look: 4, top: "#14B8A6" } };
+  assert.equal(CoachPatch.safeParse(ok).success, true);
+  assert.equal(CoachPatch.safeParse({ days: [] }).success, true, "never walking over is a choice");
+  assert.equal(CoachPatch.safeParse({ awayUntil: null }).success, true, "back from a break");
+  for (const bad of [{ days: [7] }, { days: [1, 1] }, { days: [1.5] }, { days: [0, 1, 2, 3, 4, 5, 6, 0] }, { awayUntil: "soon" }, { awayUntil: "2026-12-32" }, { awayUntil: "2027-02-30" }, { quiet: "2026-13-01" }, { pick: { ...ok.pick, look: 2 } }, { pick: { ...ok.pick, name: "Bob" } }, { pick: { ...ok.pick, top: "#000000" } }, { pick: { ...ok.pick, extra: 1 } }]) {
+    assert.equal(CoachPatch.safeParse(bad).success, false, JSON.stringify(bad));
+  }
 });

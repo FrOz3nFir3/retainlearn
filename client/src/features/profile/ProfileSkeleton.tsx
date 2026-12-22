@@ -1,7 +1,7 @@
-// Your profile's skeleton, and the parts of a profile's frame both profiles use: the card with who you
-// are, a section's box, and a study set someone made; and your Display section's rows. Loaded with the app, so /profile
-// shows it the moment it's opened; your details come with the session, so the page itself only waits for the sets you
-// made (their list's placeholder is here too) and your campus's settings (Display's campus and sky).
+// Your profile's skeleton, and the parts of a profile's frame both profiles use: the card with who you are, a
+// section's box, and a study set someone made; and your Display and coach sections' rows. Loaded with the app, so
+// /profile shows it the moment it's opened; your details come with the session, so the page itself only waits for the
+// sets you made (their list's placeholder is here too) and your campus (Display's campus and sky, and your coach).
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Sky } from "@retainlearn/core";
@@ -15,6 +15,7 @@ import type { IconName } from "#components/ui/Icon.tsx";
 import { Page, PageSkeleton } from "#components/ui/Page.tsx";
 import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { selectCurrentUser } from "#app/authSlice.ts";
+import { BREAKS, CoachChoicesSkeleton, DaysPickerSkeleton } from "#features/campus/CoachPlans.tsx";
 import { PHASES } from "#features/campus/daytime.ts";
 import type { Phase } from "#features/campus/daytime.ts";
 import { webglWorks } from "#features/campus/view.ts";
@@ -27,19 +28,20 @@ export const SECTION = "rounded-2xl border border-ink/[0.07] bg-surface p-4";
 export const SECTION_TITLE = "font-semibold";
 export const SETS_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 
-// Display's rows: the campus in 3D or as the 2D map, the theme, and the 3D campus's sky, each with what it does and
-// where else it's found, then its choice. Where WebGL doesn't run, the campus is the 2D map, with no switch on it and
-// no sky, so only the theme's row shows.
-export function DisplayRows({ campus, theme, sky }: { campus: ReactNode; theme: ReactNode; sky: ReactNode }) {
-  const row = (title: string, hint: string, choice: ReactNode) => (
-    <div className="space-y-2 border-t border-ink/6 py-3 last:pb-0">
-      <div>
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-xs text-ink/65">{hint}</p>
-      </div>
-      {choice}
+// A setting's row: what it is, what it does and where else it's found, then its choice.
+const row = (title: string, hint: string, choice: ReactNode) => (
+  <div className="space-y-2 border-t border-ink/6 py-3 last:pb-0">
+    <div>
+      <p className="text-sm font-semibold">{title}</p>
+      <p className="text-xs text-ink/65">{hint}</p>
     </div>
-  );
+    {choice}
+  </div>
+);
+
+// Display's rows: the campus in 3D or as the 2D map, the theme, and the 3D campus's sky. Where WebGL doesn't run, the
+// campus is the 2D map, with no switch on it and no sky, so only the theme's row shows.
+export function DisplayRows({ campus, theme, sky }: { campus: ReactNode; theme: ReactNode; sky: ReactNode }) {
   const in3d = webglWorks();
   return (
     <div className="mt-3">
@@ -64,6 +66,29 @@ export function SkyChoicesSkeleton() {
         <span key={choice.value} className="kit-skeleton flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-transparent">
           <Icon name={choice.icon} className="size-3.5" />
           {choice.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// Your coach's rows: who they are, the days they walk over, and a break (as in their talk on the campus).
+export function CoachRows({ coach, days, away }: { coach: ReactNode; days: ReactNode; away: ReactNode }) {
+  return (
+    <div className="mt-3">
+      {row("Coach", "Who walks over to you on the campus. Also in their talk there: Change plans.", coach)}
+      {row("Days they come over", "With news, on these days. On the others they're at their office: tap them there any time.", days)}
+      {row("A break", "They stay at their office until it ends. Your cards still fade a little.", away)}
+    </div>
+  );
+}
+// A break's buttons while your campus loads: the same buttons, as words in their shape.
+export function BreakChoicesSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-wrap gap-2">
+      {BREAKS.map(([n, label]) => (
+        <span key={n} className={buttonClass("quiet", "sm")}>
+          {label}
         </span>
       ))}
     </div>
@@ -139,6 +164,10 @@ export function ProfileSkeleton() {
         <div className={SECTION}>
           <p className={SECTION_TITLE}>Display</p>
           <DisplayRows campus={<DisplayChoiceSkeleton />} theme={<DisplayChoiceSkeleton />} sky={<SkyChoicesSkeleton />} />
+        </div>
+        <div className={SECTION}>
+          <p className={SECTION_TITLE}>Your coach</p>
+          <CoachRows coach={<CoachChoicesSkeleton />} days={<DaysPickerSkeleton />} away={<BreakChoicesSkeleton />} />
         </div>
         {/* Skills earned (paths/Skills.tsx): a chip's placeholder, as the section shows while your report card loads. */}
         <div className={SECTION}>

@@ -84,7 +84,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
         </div>
       )}
       <CoachCard who={coach.who} news={coach.news} onTalk={coach.open} />
-      {coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} />}
+      {coach.line && <CoachTalk who={coach.who} line={coach.line} lines={coach.lines} onNext={coach.next} onDone={coach.done} plans={coach.plans} />}
       <Timetable campus={campus} ringing={ringing} />
       <section aria-labelledby="subjects-title" className="mt-8">
         <h2 id="subjects-title" className={SUBJECTS_HEADING}>

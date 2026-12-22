@@ -1,8 +1,8 @@
 // What the coach says, in which order, and when it's news. Each test is a rule written as an example.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Campus } from "@retainlearn/core";
-import { coachFor, coachLines, isNews } from "./coach.ts";
+import type { Campus, CoachPick } from "@retainlearn/core";
+import { coachChoices, coachFor, coachLines, daysSaid, isNews, planSaid } from "./coach.ts";
 
 const DAY = "2026-11-27";
 const SET = "0".repeat(23) + "1";
@@ -10,7 +10,7 @@ const campus = (over: { player?: Partial<Campus["player"]>; timetable?: Campus["
   day: DAY,
   player: {
     settings: { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, timeZone: "Asia/Kolkata" },
-    coach: { heard: null, quiet: null, toured: true },
+    coach: { heard: null, quiet: null, toured: true, days: null, awayUntil: null, pick: null },
     xp: 0,
     level: 1,
     streak: { count: 0, freezes: 0, keptToday: false },
@@ -32,8 +32,25 @@ test("your coach is the same every day for you, and someone else's for someone e
   assert.notDeepEqual(coachFor("lee_learner"), coachFor("ada_author"));
 });
 
+test("the coach you picked is your coach, the tour's too; with none, the one from your username", () => {
+  const priya: CoachPick = { name: "Priya", look: 4, top: "#14B8A6" };
+  assert.deepEqual(coachFor("lee", priya), { name: "Priya", variant: 4, top: "#14B8A6" });
+  assert.deepEqual(coachFor("lee", null), coachFor("lee"));
+  const [hello] = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false, days: null, awayUntil: null, pick: priya } } }), "lee");
+  assert.match(hello?.text ?? "", /^Hi, I'm Coach Priya!/);
+});
+
+test("nothing to do once you've started: good work, not just a quiet day", () => {
+  const programming = { category: "Programming", plot: 0, started: 3, mastery: 0.9, missed: 0, lastAt: null, status: "warm" as const, sets: 2, topics: null, topicCount: 1 };
+  const [line] = coachLines(campus({ subjects: [programming] }), "lee");
+  assert.equal(line?.key, "fresh");
+  assert.equal(line?.text, "All your cards are fresh and nothing's due. Good work! Pick something new, or play a match in the stadium.");
+  assert.deepEqual(line?.act, { label: "Browse subjects", to: "/subjects" });
+  assert.equal(coachLines(campus({ subjects: [{ ...programming, started: 0 }] }), "lee")[0]?.key, "quiet", "nothing started yet: a quiet day");
+});
+
 test("a first visit is the tour, then the news; the report card is always an option", () => {
-  const lines = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false } }, timetable: [period(false)] }), "lee");
+  const lines = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false, days: null, awayUntil: null, pick: null } }, timetable: [period(false)] }), "lee");
   assert.deepEqual(
     lines.map((l) => l.key),
     ["tour:1", "tour:2", "tour:3", `period:0:${SET}:review`, "report"],
@@ -130,4 +147,39 @@ test("news is a first line you haven't been told today", () => {
   assert.equal(isNews(`${DAY}|period:0:x`, DAY, "period:0:x"), false);
   assert.equal(isNews("2026-11-26|period:0:x", DAY, "period:0:x"), true, "yesterday's isn't today's");
   assert.equal(isNews(null, DAY, undefined), false);
+});
+
+test("four coaches to choose from: each a different look, a new name and a top of their own, never the coach you have", () => {
+  const current = coachFor("lee");
+  let seed = 0.37;
+  const random = () => ((seed = (seed * 9301 + 0.49297) % 1), seed);
+  for (let i = 0; i < 20; i++) {
+    const choices = coachChoices(current, random);
+    assert.equal(choices.length, 4);
+    assert.equal(new Set(choices.map((c) => c.look)).size, 4, "four looks");
+    assert.equal(new Set(choices.map((c) => c.name)).size, 4, "four names");
+    assert.equal(new Set(choices.map((c) => c.top)).size, 4, "four tops (on the 2D campus a coach is their initial on their top)");
+    assert.ok(choices.every((c) => c.look !== current.variant && c.name !== current.name && c.top !== current.top && c.look !== 2), JSON.stringify(choices));
+  }
+});
+
+test("the days the coach comes, in words", () => {
+  assert.equal(daysSaid(null), "every day");
+  assert.equal(daysSaid([0, 1, 2, 3, 4, 5, 6]), "every day");
+  assert.equal(daysSaid([]), "never");
+  assert.equal(daysSaid([5, 1, 2, 3, 4]), "weekdays");
+  assert.equal(daysSaid([6, 0]), "weekends");
+  assert.equal(daysSaid([3, 1]), "Mondays and Wednesdays");
+  assert.equal(daysSaid([0, 1, 5]), "Mondays, Fridays and Sundays", "the week starts on Monday");
+});
+
+test("what the coach says to each change of plan", () => {
+  assert.equal(planSaid({ days: [1, 3] }), "Mondays and Wednesdays it is. The other days I'm at my office: tap me any time.");
+  assert.equal(planSaid({ days: [0, 1, 2, 3, 4, 5, 6] }), "Every day it is. See you tomorrow!");
+  assert.equal(planSaid({ days: [] }), "I won't come over, then. Tap me at my office whenever you want me.");
+  assert.equal(planSaid({ awayUntil: "2026-12-29" }), "Enjoy the break! I'll come over again on Tuesday, December 29. Your cards will fade a little; we'll win them back.");
+  assert.equal(planSaid({ awayUntil: "2026-12-25" }, [1]), "Enjoy the break! I'll come over again on Monday, December 28. Your cards will fade a little; we'll win them back.", "Mondays only: the first Monday from the day it ends");
+  assert.equal(planSaid({ awayUntil: "2026-12-25" }, []), "Enjoy the break! I'm at my office whenever you want me. Your cards will fade a little; we'll win them back.", "they don't walk over at all");
+  assert.equal(planSaid({ awayUntil: null }), "Welcome back! I'll come over as before.");
+  assert.equal(planSaid({ pick: { name: "Priya", look: 4, top: "#14B8A6" } }), "Hi, I'm Coach Priya! Good to meet you.");
 });

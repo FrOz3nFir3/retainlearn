@@ -17,6 +17,7 @@ export * from "./match.ts";
 export * from "./topics.ts";
 export * from "./penalties.ts";
 export * from "./training.ts";
+export * from "./coaches.ts";
 export * from "./rewards.ts";
 export * from "./schemas.ts";
 export * from "./studySetChanges.ts";

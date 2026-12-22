@@ -18,6 +18,8 @@ import type { MatchCard, Outcome, Side } from "./match.ts";
 import type { PlayerCardStats } from "./answerTime.ts";
 import { PENALTIES } from "./penalties.ts";
 import { TRAINING } from "./training.ts";
+import { COACH_LOOKS, COACH_NAMES, COACH_TOPS } from "./coaches.ts";
+import type { CoachPick } from "./coaches.ts";
 import type { SubjectStatus, TopicFading } from "./progress.ts";
 import type { TopicCount } from "./topics.ts";
 import type { Day, FlashcardProgress, QuestionProgress } from "./types.ts";
@@ -59,13 +61,29 @@ export const SettingsPatch = z.object({
 });
 export type SettingsPatchBody = z.input<typeof SettingsPatch>;
 
-// PATCH /api/campus/coach?tz=…: what the coach has told you, kept so it isn't told twice. heard: the day and the line
-// you were told ("2026-11-27|period:0:…"); quiet: a day you said "Later" (no walking up again that day); toured: the
-// first-visit tour was given.
+// PATCH /api/campus/coach?tz=…: what the coach has told you, kept so it isn't told twice, and what you've told them.
+// heard: the day and the line you were told ("2026-11-27|period:0:…"); quiet: a day you said "Later" (no walking up
+// again that day); toured: the first-visit tour was given. days: the weekdays they walk over (Sunday 0 to Saturday 6;
+// none: never); awayUntil: the day a break ends (null: back now; the server checks it's 1 to BREAK_MAX_DAYS away);
+// pick: the coach you chose, from the roster (coaches.ts).
+const DayKey = z.iso.date(); // a day on the calendar, "2026-12-22" (not "2026-12-32")
 export const CoachPatch = z.object({
   heard: z.string().min(1).max(160).optional(),
-  quiet: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  quiet: DayKey.optional(),
   toured: z.literal(true).optional(),
+  days: z
+    .array(z.number().int().min(0).max(6))
+    .max(7)
+    .refine((days) => new Set(days).size === days.length, "Each day once.")
+    .optional(),
+  awayUntil: DayKey.nullable().optional(),
+  pick: z
+    .strictObject({
+      name: z.enum(COACH_NAMES),
+      look: z.number().refine((look) => (COACH_LOOKS as readonly number[]).includes(look), "A coach's look."),
+      top: z.enum(COACH_TOPS),
+    })
+    .optional(),
 });
 export type CoachPatchBody = z.input<typeof CoachPatch>;
 
@@ -408,7 +426,7 @@ export type Campus = {
   day: Day;
   player: {
     settings: { view3d: boolean | null; look: string; sky: string; theme: string; studyView: string; extraTime: boolean; timeZone: string };
-    coach: { heard: string | null; quiet: string | null; toured: boolean };
+    coach: { heard: string | null; quiet: string | null; toured: boolean; days: number[] | null; awayUntil: Day | null; pick: CoachPick | null };
     xp: number;
     level: number;
     streak: { count: number; freezes: number; keptToday: boolean }; // keptToday: a class finished today already

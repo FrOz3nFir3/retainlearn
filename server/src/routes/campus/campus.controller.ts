@@ -1,7 +1,7 @@
 // The campus: everything it shows, in one call. Two point reads on most loads (your player and today's
 // activity); at the day's first load the timetable and fading cards are drawn up from your progress, and kept.
 import type { Request, Response } from "express";
-import { AddSubject, CampusQuery, CoachPatch, SettingsPatch, SubjectParams, SubjectTopicsPatch, dayKey, daysSince, studiedTopics, studiesTopic, subjectStatus } from "@retainlearn/core";
+import { AddSubject, BREAK_MAX_DAYS, CampusQuery, CoachPatch, SettingsPatch, SubjectParams, SubjectTopicsPatch, dayKey, daysBetween, daysSince, studiedTopics, studiesTopic, subjectStatus } from "@retainlearn/core";
 import type { AddedSubject, Campus, When } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
 import { userIdOf } from "#middleware/routeHelpers.ts";
@@ -135,12 +135,18 @@ export async function patchSettings(req: Request, res: Response) {
   res.json(body);
 }
 
-// PATCH /api/campus/coach?tz=…  { heard?, quiet?, toured? }: what the coach has told you, so it isn't told twice, and
-// a day you said "Later". Your player is made first if this is before your first visit. Answers with what was saved.
+// PATCH /api/campus/coach?tz=…  { heard?, quiet?, toured?, days?, awayUntil?, pick? }: what the coach has told you,
+// so it isn't told twice, a day you said "Later", and what you've told them (CoachPatch). A break ends 1 to
+// BREAK_MAX_DAYS days after today where you are. Your player is made first if this is before your first visit.
+// Answers with what was saved.
 export async function patchCoach(req: Request, res: Response) {
   const { query, body } = inputOf<typeof coachInput>(res);
   const userId = userIdOf(req);
   const when: When = { today: dayKey(new Date(), query.tz), timeZone: query.tz };
+  if (body.awayUntil) {
+    const days = daysBetween(when.today, body.awayUntil);
+    if (days < 1 || days > BREAK_MAX_DAYS) return res.status(400).json({ error: `A break ends 1 to ${BREAK_MAX_DAYS} days from today.` });
+  }
   await playerOf(userId, query.tz, () => subjectsFromProgress(userId, when));
   await updateCoach(userId, body);
   res.json(body);

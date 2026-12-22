@@ -23,6 +23,8 @@ const allPages = [
   { name: "quiz", path: `/study-sets/${JS}/quiz`, hold: /\/api\/study-sets\/[0-9a-f]{24}(\/progress)?$/ },
   { name: "subjects", path: "/subjects", hold: /\/api\/subjects\?/ },
   { name: "subject", path: "/subjects/Programming", hold: /\/api\/(subjects\/|campus\?|report-card\?)/ },
+  // Your profile: its frame comes with the session; the sets you made and your campus (Display, your coach) are held.
+  { name: "profile", path: "/profile", hold: /\/api\/(campus\?|users\/[^/]+\/cards)/ },
   ...(PATH
     ? [
         { name: "paths", path: "/paths", hold: /\/api\/paths(\?|$)/ },

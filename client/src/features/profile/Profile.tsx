@@ -1,14 +1,14 @@
 // Your profile (/profile): who you are and a link to how others see you, your details to change (checked like signing
-// up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky), your Google account (linked
-// from a token Google gives this app, which the server checks with Google), the study sets you made, and your data and
-// privacy. Your details come with the session; only the sets you made are fetched (and your campus, which the top bar
-// reads anyway). Signed out, the way to sign in, and back here after.
-import { useState } from "react";
+// up: the shared rules), how the app looks (the campus in 3D or 2D, the theme, the sky), your coach (who, which days,
+// a break), your Google account (linked from a token Google gives this app, which the server checks with Google), the
+// study sets you made, and your data and privacy. Your details come with the session; only the sets you made are
+// fetched (and your campus, which the top bar reads anyway). Signed out, the way to sign in, and back here after.
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GoogleOAuthProvider, useGoogleLogin } from "@react-oauth/google";
-import { AccountName, Email, Username } from "@retainlearn/core";
-import type { SessionUser } from "@retainlearn/core";
+import { AccountName, Email, Username, dayAfter } from "@retainlearn/core";
+import type { Campus, Day, SessionUser } from "@retainlearn/core";
 import { setColorScheme, useColorScheme } from "#app/colorScheme.ts";
 import type { SchemeChoice } from "#app/colorScheme.ts";
 import { useAppDispatch, useAppSelector } from "#app/hooks.ts";
@@ -22,16 +22,22 @@ import { Page } from "#components/ui/Page.tsx";
 import { Pager } from "#components/ui/Pager.tsx";
 import { Segmented } from "#components/ui/Segmented.tsx";
 import { selectCurrentUser, updateUserProfile } from "#app/authSlice.ts";
-import { useCampus, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
+import { useCampus, useSaveCoachMutation, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
 import { ViewSwitch } from "#features/campus/CampusSkeleton.tsx";
+import { CoachFace } from "#features/campus/Coach.tsx";
+import { backOn, coachChoices, coachFor } from "#features/campus/coach.ts";
+import { BREAKS, CoachChoices, CoachChoicesSkeleton, DaysPicker, DaysPickerSkeleton, EVERY_DAY } from "#features/campus/CoachPlans.tsx";
 import { PHASES } from "#features/campus/daytime.ts";
 import type { Phase } from "#features/campus/daytime.ts";
 import { shows3d, useBroken, usePickView } from "#features/campus/view.ts";
 import { GOOGLE_CLIENT_ID } from "#features/sign-in/GoogleSignIn.tsx";
 import { useLogout } from "#hooks/useLogout.ts";
+import { dayName } from "#utils/format.ts";
 import {
   AuthoredSetCard,
   AuthoredSetsSkeleton,
+  BreakChoicesSkeleton,
+  CoachRows,
   DisplayChoiceSkeleton,
   DisplayRows,
   IdentityCard,
@@ -106,6 +112,7 @@ function ProfileView({ user }: { user: SessionUser }) {
           />
           <EditDetails user={user} />
           <Display />
+          <YourCoach username={user.username} />
           <ProfileSkills />
           <ProfileTrophies />
         </div>
@@ -236,6 +243,72 @@ function Display() {
         }
       />
     </section>
+  );
+}
+
+// Your coach, as you'd tell them in their talk on the campus (Change plans): who they are, the days they walk over, and
+// a break. Each is kept as you pick it, as Display's are. They wait for your campus, in their shape.
+function YourCoach({ username }: { username: string }) {
+  const campus = useCampus();
+  const unloaded = campus.isError && <p className="text-xs text-ink/65">It didn't load. Check your connection, then reload the page.</p>;
+  return (
+    <section aria-labelledby="coach-title" className={SECTION}>
+      <h2 id="coach-title" className={SECTION_TITLE}>
+        Your coach
+      </h2>
+      {campus.data ? (
+        <CoachPlanRows username={username} coach={campus.data.player.coach} day={campus.data.day} />
+      ) : (
+        <CoachRows coach={unloaded || <CoachChoicesSkeleton />} days={unloaded || <DaysPickerSkeleton />} away={unloaded || <BreakChoicesSkeleton />} />
+      )}
+    </section>
+  );
+}
+
+// The coaches to choose from start with yours, so a tap back on them undoes a change; the others are new each visit.
+function CoachPlanRows({ username, coach, day }: { username: string; coach: Campus["player"]["coach"]; day: Day }) {
+  const [save] = useSaveCoachMutation();
+  const who = coachFor(username, coach.pick);
+  const [tiles] = useState(() => [{ name: who.name, look: who.variant, top: who.top }, ...coachChoices(who, Math.random).slice(0, 3)]);
+  const away = coach.awayUntil && coach.awayUntil > day ? coach.awayUntil : null;
+  const back = away && backOn(away, coach.days ?? null);
+  const awayId = useId();
+  // Starting or ending a break replaces the button pressed: focus goes to the one in its place ("I'm back" says when
+  // the break ends), only when it was lost, so a change made elsewhere doesn't move it.
+  const breakRow = useRef<HTMLDivElement>(null);
+  const was = useRef(away);
+  useEffect(() => {
+    if (was.current === away) return;
+    was.current = away;
+    if (document.activeElement === document.body) breakRow.current?.querySelector("button")?.focus();
+  }, [away]);
+  return (
+    <CoachRows
+      coach={<CoachChoices legend="Coach" choices={tiles} value={who.name} onChange={(pick) => void save({ pick })} face={(pick) => <CoachFace who={pick} />} />}
+      days={<DaysPicker legend="Days they come over" legendClass="sr-only" value={coach.days ?? EVERY_DAY} onChange={(days) => void save({ days })} />}
+      away={
+        <div ref={breakRow}>
+          {away ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p id={awayId} className="text-sm">
+                {back ? `Back on ${dayName(back)}` : `On a break until ${dayName(away)}`}
+              </p>
+              <Button size="sm" aria-describedby={awayId} onClick={() => void save({ awayUntil: null })}>
+                I'm back
+              </Button>
+            </div>
+          ) : (
+            <div role="group" aria-label="A break" className="flex flex-wrap gap-2">
+              {BREAKS.map(([n, label]) => (
+                <Button key={n} size="sm" onClick={() => void save({ awayUntil: dayAfter(day, n) })}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      }
+    />
   );
 }
 

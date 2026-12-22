@@ -55,6 +55,12 @@ const playerSchema = new Schema(
       heard: { type: String, default: null }, // "2026-11-20|fading": the news last told, so it isn't told twice
       quiet: { type: String, default: null }, // a day you said "Later"
       toured: { type: Boolean, default: false },
+      // What you've told the coach: the weekdays they walk over (Sunday 0 to Saturday 6; never set: every day, so no
+      // default, as an array's would be [], never), the day a break ends, and the coach you picked (none: the one
+      // from your username).
+      days: { type: [Number], default: undefined },
+      awayUntil: { type: String, default: null },
+      pick: { type: new Schema({ name: String, look: Number, top: String }, { _id: false }), default: null },
     },
     xp: { type: Number, default: 0 },
     streak: {
