@@ -1,5 +1,5 @@
 // Your progress in a study set and in a subject, and the one status a study set shows. It only reads progress
-// (answers.ts changes it), from the new progress documents (PLAN 14.3b).
+// (answers.ts changes it), from the new progress documents.
 //
 // A study set comes either with its content or counted (types.ts). With content, only items still in the set count.
 // Counted, progress is taken as it is: items deleted from a set leave its progress when the progress's setInfo is

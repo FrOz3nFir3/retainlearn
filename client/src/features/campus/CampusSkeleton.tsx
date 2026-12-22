@@ -1,4 +1,4 @@
-// The campus's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment the campus is opened,
+// The campus's skeleton: loaded with the app, so the route shows it the moment the campus is opened,
 // before the campus's own code arrives, and the campus shows it while its data loads. Two, as the campus shows in 2D or
 // 3D (this device's last, view.ts):
 // - the 2D page's, from its real frame: today's date, the coach's card, the timetable's section and heading, and the

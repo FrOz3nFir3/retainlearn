@@ -1,6 +1,6 @@
 // Copies each account's study history out of `users.studying[]` into `progress`: one document per account and study
-// set (P1-05, PLAN 14.3b). It only makes documents that aren't there yet, so it never overwrites what the new app has
-// saved, and running it again changes nothing. `studying[]` itself is left as it is until you decide (D-15).
+// set. It only makes documents that aren't there yet, so it never overwrites what the new app has
+// saved, and running it again changes nothing. `studying[]` itself is left as it is until you decide.
 //
 // How today's progress maps:
 // - an entry for a study set that's been deleted is left out, and so are flashcards and questions deleted since;

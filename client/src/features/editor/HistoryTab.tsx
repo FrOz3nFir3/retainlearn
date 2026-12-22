@@ -1,4 +1,4 @@
-// The set's history (PLAN 14.14, point 5): one entry per save (an editor's, an accepted suggestion, an undo), newest
+// The set's history: one entry per save (an editor's, an accepted suggestion, an undo), newest
 // first, with who and when, what it did in words, and its changes a tap away, before and after; ten at a time, and
 // searchable by what each says. The set's editors can undo a save: its opposite is saved as a new save, and an item
 // someone changed since stays as it is (and is said). Entries from before the editing API are shown as they were

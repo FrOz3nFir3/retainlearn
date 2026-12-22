@@ -1,5 +1,5 @@
-// Your progress in study sets (PLAN 14.3b): read when a classroom opens, and saved a few answers at a time while you
-// study (PLAN 14.10).
+// Your progress in study sets: read when a classroom opens, and saved a few answers at a time while you
+// study.
 import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import Progress from "#models/progress/progress.mongo.ts";

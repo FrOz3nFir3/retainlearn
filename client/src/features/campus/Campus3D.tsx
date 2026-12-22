@@ -1,6 +1,6 @@
 // The campus in 3D, in the app's frame (WorldHost.tsx), for a signed-in player in 3D (view.ts decides): the world
 // (scene/World.tsx, its own chunk, loaded from here) fills the screen under the bars, and stays alive behind the pages
-// that open over it (D-20). On the campus itself, a HUD over it: the 3D / 2D switch and the map buttons top
+// that open over it. On the campus itself, a HUD over it: the 3D / 2D switch and the map buttons top
 // right, today's timetable as a slim bar, and the coach, who walks over with news and whose talk comes up from the
 // bottom as on the 2D campus. A period's Start walks you to its building (the match's, to the stadium), then opens
 // it; back from a finished class, its building sparkles. The clock tower says where the bell stands (a toast). While

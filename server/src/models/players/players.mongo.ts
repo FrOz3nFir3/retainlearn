@@ -4,7 +4,7 @@ import type { Lean } from "#models/lean.ts";
 
 // One per account (`_id` is the account's _id): settings, the coach, XP and the streak, the campus, the stadium and
 // paths. Read on every campus load; written when a class ends, and by settings and the coach. Its only index is _id.
-// Days ("2026-11-20") are the player's local day, from `settings.timeZone` (PLAN 14.3b).
+// Days ("2026-11-20") are the player's local day, from `settings.timeZone`.
 
 // A building on your campus: a subject you study, its place, and your summary of it, refreshed when a class ends.
 // Only what your own writes change lives here. What changes without you doesn't: how many player cards are fading changes

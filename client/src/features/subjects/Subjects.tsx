@@ -53,7 +53,7 @@ export default function Subjects() {
   const list = useGetSubjectsQuery({ search, page });
   const session = useSession();
   const signedIn = session === "in";
-  // In 3D, the subjects list is a panel over the campus (D-20).
+  // In 3D, the subjects list is a panel over the campus.
   const world = useWorld();
   const overWorld = world.shown && world.view.kind === "directory";
   const campus = useCampus(!signedIn);

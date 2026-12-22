@@ -2,7 +2,7 @@
 // over .env.local and .env.
 // - MongoDB: a local database only for tests, `retainlearn_test`, dropped at the start of each run (helpers.js).
 // - Redis: database 1, so tests and development (database 0) never share cached responses. The cache stays off in
-//   these first tests; the cache-safety tests (P0-08) turn it on for their own runs.
+//   these first tests; the cache-safety tests turn it on for their own runs.
 process.env.NODE_ENV = "test";
 process.env.MONGO_URI = process.env.TEST_MONGO_URI ?? "mongodb://localhost:27017/retainlearn_test";
 process.env.REDIS_URI = process.env.TEST_REDIS_URI ?? "redis://localhost:6379/1";

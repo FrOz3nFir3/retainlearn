@@ -1,4 +1,4 @@
-// The 3D campus's world stays alive behind the pages over it (D-20), as Lee:
+// The 3D campus's world stays alive behind the pages over it, as Lee:
 // - signed out (crawlers too), a subject's page is the 2D page, and asks for no campus;
 // - the same canvas from the campus into a building, a classroom, back out, and the subjects list;
 // - the lobby panel, its rooms as links, "+ New study set" opening the form, the classroom over its room, Back;

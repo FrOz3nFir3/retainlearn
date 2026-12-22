@@ -4,7 +4,7 @@ import { LRUCache } from "lru-cache";
 import { answered, redis } from "../services/redis.js";
 import env from "../config/env.js";
 
-// The visitor's address, which the limits below count by (P0-10).
+// The visitor's address, which the limits below count by.
 // - Behind Cloudflare (ENABLE_PROXY), it's the CF-Connecting-IP header. Cloudflare sets it on every request and
 //   replaces any value the visitor sent. X-Forwarded-For can't be used: its first entries are whatever the visitor
 //   wrote, so it could look like a new visitor on every request.

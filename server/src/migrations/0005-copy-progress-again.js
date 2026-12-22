@@ -1,4 +1,4 @@
-// The second copy of each account's study history out of `users.studying[]` into `progress` (P1-05, D-17). It runs as
+// The second copy of each account's study history out of `users.studying[]` into `progress`. It runs as
 // the new study screens go live, and brings over what's been studied in the old app since the first copy (0004), with
 // 0004's progressFrom, unchanged, so both copies map the same way.
 // - A set started in the old app since then: its document is made, as 0004 makes them.

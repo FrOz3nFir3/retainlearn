@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import type { InferSchemaType, Types } from "mongoose";
 import type { Lean } from "#models/lean.ts";
 
-// One player's daily penalties in a topic on a day (Phase 4, PLAN 5.7): one try, begun when the first penalty shows
+// One player's daily penalties in a topic on a day: one try, begun when the first penalty shows
 // (status "started") and done when the shots come in (sent when the last is taken, or when the player leaves: the
 // ones not taken are misses). A try begun and never finished stays at 0. Today's table reads these, best first. Its
 // indexes are made by migration 0007.

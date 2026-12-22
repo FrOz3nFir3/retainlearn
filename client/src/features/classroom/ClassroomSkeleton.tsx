@@ -1,4 +1,4 @@
-// The classroom's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment a classroom is opened,
+// The classroom's skeleton: loaded with the app, so the route shows it the moment a classroom is opened,
 // before the classroom's own code arrives, and the classroom shows it while the set, your progress and your settings
 // load. Built from the classroom's real frame: the heading's placeholders (and Edit's, signed in), how you stand
 // (signed in, or being checked) or a guest's note, Study with what each round shows, Up next, the rounds' heading

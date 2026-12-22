@@ -171,7 +171,7 @@ function generateCacheKey(req, cacheType) {
     let identifier = path.replace(/^\//, '').replace(/\//g, ':') || 'root';
 
     // A route for signed-in users only (req.signedInOnly, set by the auth checks) may return the user's own data, so
-    // its key always holds the user's id (P0-08). This doesn't depend on a list of paths, or on how they're typed.
+    // its key always holds the user's id. This doesn't depend on a list of paths, or on how they're typed.
     if (req.signedInOnly) {
         const userId = req.token?.id;
         if (!userId) return null;
@@ -205,7 +205,7 @@ function keyQuery(query = {}) {
  */
 async function cacheResponse(req, responseData, cacheKey, options) {
     try {
-        // Only successful responses (2xx) are cached (PLAN 14.11, rule 6).
+        // Only successful responses (2xx) are cached.
         if (responseData.statusCode < 200 || responseData.statusCode >= 300) {
             return;
         }

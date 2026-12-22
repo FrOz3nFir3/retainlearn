@@ -1,4 +1,4 @@
-// The daily penalties' frame and its skeleton (PLAN 14.15). The skeleton is loaded with the app, so /stadium/penalties
+// The daily penalties' frame and its skeleton. The skeleton is loaded with the app, so /stadium/penalties
 // shows it the moment it's opened, while the session is checked and while today's five load. It's the screen's own
 // frame: the header (the topic, the day, the five spots), the pitch, and the panel with the intro (beside the pitch on
 // a wide screen, under it on a phone); the topic is in the address, so only today's clocks wait.

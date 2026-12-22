@@ -1,4 +1,4 @@
-// A match in the stadium (PLAN 5.4): you and a bot take turns, each turn sending one player card at the other side, who
+// A match in the stadium: you and a bot take turns, each turn sending one player card at the other side, who
 // must answer it. A miss is a goal worth the card's power; a right answer stops it, and whoever stopped it gains an
 // energy point. First to 20 wins, over 12 turns (6 each), the last three doubled; a tie at full time goes to a golden
 // goal of up to 4 more turns.

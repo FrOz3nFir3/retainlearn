@@ -7,7 +7,7 @@
 // the API.
 // Needs: a fresh seed; the API and the client's dev server. Signs in 3 times (the API allows 10 in 15 minutes).
 // Run from client/: node e2e/editor.mjs
-import { API, BASE, SHOTS, check, collectErrors, finish, launch, signIn, stopped } from "./lib.mjs";
+import { API, BASE, END_OF_FIELD, SHOTS, check, collectErrors, finish, launch, signIn, stopped } from "./lib.mjs";
 
 const SET = "000000000000000000000b01";
 const EDIT = `${BASE}/study-sets/${SET}/edit`;
@@ -103,14 +103,14 @@ try {
     check((await editor(page, "Question").innerHTML()).includes('<span class="inline-code">let</span>'), "rich text: `backticks` make inline code");
     await editor(page, "Answer").click();
     await toolbarButton(page, "Answer", "Bulleted list").click();
-    await page.keyboard.press("Meta+B");
+    await page.keyboard.press("ControlOrMeta+B");
     await page.keyboard.type("Scope:");
-    await page.keyboard.press("Meta+B");
+    await page.keyboard.press("ControlOrMeta+B");
     await page.keyboard.type(" the block it's written in.");
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Meta+B");
+    await page.keyboard.press("ControlOrMeta+B");
     await page.keyboard.type("Reassigning:");
-    await page.keyboard.press("Meta+B");
+    await page.keyboard.press("ControlOrMeta+B");
     await page.keyboard.type(" allowed, unlike const.");
     await page.keyboard.press("Enter");
     await page.keyboard.press("Enter"); // out of the list
@@ -142,7 +142,7 @@ try {
     await dialog(page).getByText("No changes yet").waitFor();
     check(await dialog(page).getByRole("button", { name: "Update flashcard" }).isDisabled(), "edit: Update waits for a change");
     await editor(page, "Question").click();
-    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press(END_OF_FIELD);
     await page.keyboard.type(" (since ES2015)");
     await dialog(page).getByRole("button", { name: "Update flashcard" }).click();
     await closed(page);
@@ -178,7 +178,7 @@ try {
     await dialog(page).getByRole("button", { name: "Add question", exact: true }).click();
     check((await dialog(page).getByText("It's the same as the correct answer.").count()) === 1, "new question: an option the same as the answer is caught");
     await editor(page, "Wrong option 2").click();
-    await page.keyboard.press("Meta+A");
+    await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("function");
     await dialog(page).locator("label", { hasText: /^Hard$/ }).click();
     check(await dialog(page).getByRole("radio", { name: "Hard" }).isChecked(), "new question: its difficulty picked");
@@ -257,7 +257,7 @@ try {
     await page.getByRole("button", { name: "Details", exact: true }).click();
     await dialog(page).getByLabel("Subtopic").fill("Fundamentals and scope");
     await editor(page, "Description").click();
-    await page.keyboard.press("Meta+A");
+    await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type("Variables, scope and the event loop, with code.");
     await dialog(page).getByRole("button", { name: "Update details" }).click();
     await closed(page);
@@ -310,7 +310,7 @@ try {
     await second.goto(EDIT);
     await second.getByRole("button", { name: "Edit flashcard 1" }).click();
     await editor(second, "Question").click();
-    await second.keyboard.press("Meta+ArrowDown");
+    await second.keyboard.press(END_OF_FIELD);
     await second.keyboard.type(" [second]");
     await dialog(second).getByRole("button", { name: "Update flashcard" }).click();
     await closed(second);
@@ -319,7 +319,7 @@ try {
     await tabs(first).filter({ hasText: "Flashcards" }).click();
     await first.getByRole("button", { name: "Edit flashcard 1" }).click();
     await editor(first, "Question").click();
-    await first.keyboard.press("Meta+ArrowDown");
+    await first.keyboard.press(END_OF_FIELD);
     await first.keyboard.type(" [first]");
     await dialog(first).getByRole("button", { name: "Update flashcard" }).click();
     await closed(first);
@@ -351,7 +351,7 @@ try {
     check(same(await tabNames(page), ["Flashcards 3", `Quiz questions ${set.questions.length}`, "Suggestions 0", "History"]), `contributor: tabs ${JSON.stringify(await tabNames(page))}`);
     await page.getByRole("button", { name: "Edit flashcard 1" }).click();
     await editor(page, "Answer").click();
-    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press(END_OF_FIELD);
     await page.keyboard.type(" It can't be declared twice in one block.");
     await dialog(page).getByRole("button", { name: "Update flashcard" }).click();
     await closed(page);

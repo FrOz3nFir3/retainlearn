@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import type { InferSchemaType, Types } from "mongoose";
 import type { Lean } from "#models/lean.ts";
 
-// One per account and day (the player's local day). Today's is read on every campus load (PLAN 14.3b). The work that
+// One per account and day (the player's local day). Today's is read on every campus load. The work that
 // depends on the date rather than on a write happens once, at the day's first load, and is kept here: the timetable
 // (so it doesn't reshuffle), how many player cards are fading in each topic, and, back after days away, how many
 // started fading meanwhile. Then what was done. (The daily penalties keep their own collection, daily_penalties, so a

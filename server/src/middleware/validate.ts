@@ -1,5 +1,5 @@
 // Checks what a request sends against Zod schemas before its route runs, and replies 400 with the reason when it
-// doesn't fit (PLAN 14.15). What passes is put in res.locals.input, parsed: a Zod object keeps only the fields it
+// doesn't fit. What passes is put in res.locals.input, parsed: a Zod object keeps only the fields it
 // lists, so a stray field (`role: "admin"`) never reaches the route. So routes read their input from there, never
 // from req.body, req.params or req.query.
 //

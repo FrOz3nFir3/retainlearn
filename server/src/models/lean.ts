@@ -1,7 +1,7 @@
 // A document as `.lean()` reads it, from its schema's inferred type (InferSchemaType). Mongoose types a list of
 // subdocuments as a DocumentArray and a map as a Map, even where a lean read gives a plain array or object, so the
 // new models export `Lean<InferSchemaType<typeof schema>>` and read with `.lean<ThatType>()`. The type the code reads
-// then always comes from the schema, and changing one changes the other (PLAN 14.15).
+// then always comes from the schema, and changing one changes the other.
 import type { Types } from "mongoose";
 
 export type Lean<T> = T extends Types.ObjectId | Date

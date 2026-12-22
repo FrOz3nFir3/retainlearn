@@ -1,4 +1,4 @@
-// Suggestions (PLAN 14.14; one suggestion per person): changes from people who can't edit the set, the latest sent
+// Suggestions (one suggestion per person): changes from people who can't edit the set, the latest sent
 // first, each with who sent it, when, their note and when it lapses. The set's editors decide change by change: each
 // shown before and after, all accepted to begin with; a change that needs another (a question linked to a new
 // flashcard) follows it either way, and one whose item someone changed since is said (accepting it can't apply it).

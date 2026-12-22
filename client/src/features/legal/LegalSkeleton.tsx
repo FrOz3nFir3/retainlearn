@@ -1,4 +1,4 @@
-// The Privacy Policy's and the Terms' frame (/privacy, /terms) and its skeleton (PLAN 14.15): the eyebrow, the title
+// The Privacy Policy's and the Terms' frame (/privacy, /terms) and its skeleton: the eyebrow, the title
 // and the date it was last updated, then on wide screens a contents list that stays in view beside the text. The page
 // fills it with the text; the skeleton, loaded with the app, with lines while the text's code arrives.
 import type { ReactNode } from "react";

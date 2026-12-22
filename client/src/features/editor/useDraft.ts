@@ -1,4 +1,4 @@
-// The editor's unsaved changes on screen (draft.ts's rules; PLAN 14.14): the set as it was read and what you changed,
+// The editor's unsaved changes on screen (draft.ts's rules): the set as it was read and what you changed,
 // kept on this device as you go, and the three ways they leave it: saved (the set's editors), sent as your one
 // suggestion (anyone else signed in), or discarded. The set moving on (someone else saved) applies them again to it;
 // a change whose item someone else changed meanwhile waits as a clash. For anyone else, your open suggestion is part of

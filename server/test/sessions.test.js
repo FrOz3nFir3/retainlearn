@@ -1,4 +1,4 @@
-// Signing in and sessions (P0-10, P0-13). Only text is looked up as a sign-in name. A refresh renews the whole
+// Signing in and sessions. Only text is looked up as a sign-in name. A refresh renews the whole
 // session. Logging out ends the account's sessions everywhere, and sessions from before this change keep working.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";

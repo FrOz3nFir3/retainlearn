@@ -28,8 +28,15 @@ export const CHROME = {
   no3d: ["--disable-3d-apis"],
 };
 
-// Chrome, started: { webgl: true } with WebGL on the GPU, { webgl: false } with no WebGL, and with neither as it comes.
-export const launch = ({ webgl } = {}) => chromium.launch({ executablePath: CHROME.path, args: webgl === undefined ? [] : webgl ? CHROME.webgl : CHROME.no3d });
+// The key that moves the cursor to the end of a text field: Cmd+Down on a Mac, Ctrl+End elsewhere (CI runs Linux). For
+// Cmd-or-Ctrl shortcuts (select all, bold, a link in a new tab), Playwright's "ControlOrMeta" picks the right one.
+export const END_OF_FIELD = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+
+// Chrome, started: { webgl: true } with WebGL on the GPU, { webgl: false } with no WebGL, and with neither as it comes,
+// unless E2E_NO_3D is set (ci.mjs sets it): then with no WebGL too. Where there's no GPU, as on CI's machines, Chrome
+// would draw the 3D world behind the pages in software, slowing every step down to seconds.
+const asItComes = () => (process.env.E2E_NO_3D ? CHROME.no3d : []);
+export const launch = ({ webgl } = {}) => chromium.launch({ executablePath: CHROME.path, args: webgl === undefined ? asItComes() : webgl ? CHROME.webgl : CHROME.no3d });
 
 // Signs a page in as one of the seed's people, the way the app does: the sign-in sent from the page (so the cookies
 // are the browser's), then the flag the app reads at start to know someone's signed in. Open a page of the app first

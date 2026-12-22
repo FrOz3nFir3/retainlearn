@@ -1,4 +1,4 @@
-// Saving a class's answers, a batch at a time (PLAN 14.10). The reply holds the items the batch changed, so your
+// Saving a class's answers, a batch at a time. The reply holds the items the batch changed, so your
 // progress in the set is updated in place from it, with no refetch. What else the answers change is marked out of date,
 // so each is fetched again the next time it's shown: the campus and the report card (XP, today's answers, the set's
 // progress), and the stadium (your player cards, so whether a match is ready, and the ones fading for training). Your

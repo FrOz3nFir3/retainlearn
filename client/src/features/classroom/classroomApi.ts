@@ -1,4 +1,4 @@
-// A study set and your progress in it (PLAN 14.10). The content is public and changes rarely, so it stays cached for
+// A study set and your progress in it. The content is public and changes rarely, so it stays cached for
 // ten minutes after its last use. Your progress is updated in place from what each saved batch returns (classesApi.ts),
 // with no refetch. "Report this set" sends a report.
 import type { ProgressView, StudySetContent, StudySetReportBody } from "@retainlearn/core";

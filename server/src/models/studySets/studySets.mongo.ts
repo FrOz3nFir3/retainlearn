@@ -11,7 +11,7 @@ import type { Types } from "mongoose";
 
 // wrongAnswers: the other options, as HTML (1 to 7, core's EDITING). difficulty: its editors' (null: Auto, estimated
 // from its content); explanation: why the answer is right, in HTML, shown first under "Why?" ("" for none). Both from
-// the editing API (PLAN 14.14, point 7).
+// the editing API.
 const questionSchema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
@@ -22,7 +22,7 @@ const questionSchema = new Schema({
 });
 
 // recall: how the answer is reviewed, when an editor changed what the app works out (core's RecallOverrides; null: as
-// worked out). From the editing API (PLAN 14.14, point 7).
+// worked out). From the editing API.
 const flashcardSchema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
@@ -71,7 +71,7 @@ const studySetSchema = new Schema(
       },
     },
     // Whether the set appears in the categories, the category pages and the sitemap, and can be indexed by search
-    // engines (P0-14). Missing means listed: every set from before this field is. A new account's sets start with
+    // engines. Missing means listed: every set from before this field is. A new account's sets start with
     // `listed: false` and `listAt`, the day they're listed by themselves. Sets unlisted after reports have no
     // `listAt`: they stay unlisted until listed by hand. Reads use `listedFilter` (studySets.model.ts).
     listed: {
@@ -80,7 +80,7 @@ const studySetSchema = new Schema(
     listAt: {
       type: Date,
     },
-    // The content's version (PLAN 14.14, point 7): moved by a save, an accepted suggestion or an undo, never by the
+    // The content's version: moved by a save, an accepted suggestion or an undo, never by the
     // rest (reviewers, reports, suggestions), unlike updatedAt. Filled from updatedAt by migration 0008.
     contentAt: {
       type: Date,

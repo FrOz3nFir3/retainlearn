@@ -1,4 +1,4 @@
-// The subjects (P2-20): every subject with its counts, a page at a time with search, and one subject's study sets,
+// The subjects: every subject with its counts, a page at a time with search, and one subject's study sets,
 // for everyone; and a subject put on your campus before you study it, or taken off again while you haven't.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";

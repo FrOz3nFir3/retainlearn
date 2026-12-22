@@ -1,4 +1,4 @@
-// The subjects directory's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment /subjects is
+// The subjects directory's skeleton: loaded with the app, so the route shows it the moment /subjects is
 // opened, before the directory's own code arrives; and its list part, which the directory shows while a page of
 // subjects loads. Built from the directory's real frame: its heading, the search box and "New subject" as they look
 // (not yet usable, so nothing typed is lost), the New subject form when the campus's "Add a subject" opened the page

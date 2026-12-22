@@ -3,11 +3,11 @@ import type { InferSchemaType, Types } from "mongoose";
 import { PATH_VISIBILITIES } from "@retainlearn/core";
 import type { Lean } from "#models/lean.ts";
 
-// Paths (P2-07): an ordered list of steps in one subject that adds up to a skill (core's paths.ts has the rules). Its
+// Paths: an ordered list of steps in one subject that adds up to a skill (core's paths.ts has the rules). Its
 // author and editors change it; anyone signed in can follow it. Read for its page, the lists and your timetable;
 // written when its editors save it. contentAt: when its content last changed, the version an edit or a suggestion is
 // made against (a report or a new editor changes updatedAt, not it, so they never refuse an edit). As a study set's
-// (P0-14), a new account's public path is unlisted (listed false, listAt when the account is trusted), and reports
+//, a new account's public path is unlisted (listed false, listAt when the account is trusted), and reports
 // unlist one until it's listed by hand. deletedAt: taken down by its author; kept, as its history and the skills
 // earned on it point at it, but shown to nobody. Its indexes are made by migration 0006 (autoIndex is off).
 

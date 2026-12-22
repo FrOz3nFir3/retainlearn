@@ -1,4 +1,4 @@
-// The stadium's addresses (TRACKER step 5, decision 13), in one place: the stadium itself (/stadium), a match, the
+// The stadium's addresses (decision 13), in one place: the stadium itself (/stadium), a match, the
 // daily penalties and training, each on a topic (?subject=…&topic=…), or one of its study sets or paths.
 import type { MatchPeriod } from "@retainlearn/core";
 

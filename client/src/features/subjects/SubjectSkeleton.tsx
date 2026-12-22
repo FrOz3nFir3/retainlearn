@@ -1,4 +1,4 @@
-// A subject page's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment a subject is opened,
+// A subject page's skeleton: loaded with the app, so the route shows it the moment a subject is opened,
 // before the page's own code arrives, and the page shows it while the subject loads. Built from the page's real frame:
 // the subject's name (from the address, as it's kept), its counts to come, on a phone "Add to my campus" (signed in,
 // unless your campus is loaded and has the subject), its topics when what's loaded says it has two or more, Up next

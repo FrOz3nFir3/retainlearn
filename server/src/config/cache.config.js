@@ -11,7 +11,7 @@ export const CACHE_CONFIG = {
     // Cache behavior settings
     ENABLED: env.REDIS_CACHE_ENABLED !== false, // Enabled by default
 
-    // How long a cached response lives, in seconds: a minute (PLAN 14.11, rule 3). Writes clear what they change
+    // How long a cached response lives, in seconds: a minute. Writes clear what they change
     // before replying, and the short life covers anything that changes them some other way (a script, a moderator).
     // They were 2 and 6 hours.
     TTL: {

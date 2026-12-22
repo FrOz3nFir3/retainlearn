@@ -1,4 +1,4 @@
-// Player cards: the questions you've got right, kept in progress.questions (PLAN 14.3b). A card's level rises when you
+// Player cards: the questions you've got right, kept in progress.questions. A card's level rises when you
 // remember it again on a later day (answers.ts), and it fades once more days than its level's interval have passed
 // since you last remembered it (refreshedAt). Days are counted as the player's local days.
 import { daysSince } from "./days.ts";

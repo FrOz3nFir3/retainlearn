@@ -1,4 +1,4 @@
-// The editor's unsaved changes (PLAN 14.14): the set as it was read and the changes made to it. Nothing reaches the
+// The editor's unsaved changes: the set as it was read and the changes made to it. Nothing reaches the
 // database until they're saved (the set's editors) or sent as a suggestion (anyone else); until then they're kept on
 // this device, per account and set, so a reload or a closed tab loses nothing. The draft is the set with the changes
 // applied (core's applyChanges); the changes are always what core's diffSets finds between the set and the draft, one

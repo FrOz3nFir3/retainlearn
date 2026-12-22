@@ -1,4 +1,4 @@
-// The 3D world in the app's frame (D-20): behind the campus, and behind the pages that open over it in 3D (a subject's
+// The 3D world in the app's frame: behind the campus, and behind the pages that open over it in 3D (a subject's
 // page inside its building, a study set's page over its room, the subjects list, the card of an address the app
 // doesn't know), so it stays alive from one to the next instead of starting again with each page. useWorld (view.ts)
 // says when and as what; the world's code comes in its own chunks (Campus3D.tsx, and in it scene/World.tsx), loaded

@@ -1,4 +1,4 @@
-// Google sign-in is verified on the server (P0-05). Google itself is stood in for (mock.method on googleAuth), so
+// Google sign-in is verified on the server. Google itself is stood in for (mock.method on googleAuth), so
 // these tests check what the server does with what Google says, and that nothing the browser posts can take its place.
 // Before this fix, posting an email and any Google id signed you in as that email's owner.
 import { after, before, beforeEach, mock, test } from "node:test";

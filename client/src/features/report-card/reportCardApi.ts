@@ -1,4 +1,4 @@
-// The report card (PLAN 14.10): your progress in every set you've started, and your player's totals, in one call for
+// The report card: your progress in every set you've started, and your player's totals, in one call for
 // the browser's time zone. It's fetched again after a saved class (the ReportCard tag, classesApi.ts) and after a
 // set's quizzes are reset. A reset returns your progress in that set, which replaces the classroom's copy (if it has
 // one) with no refetch; the campus is marked out of date, since what you missed in that subject changed.

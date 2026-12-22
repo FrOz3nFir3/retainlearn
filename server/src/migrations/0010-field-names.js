@@ -1,4 +1,4 @@
-// The study sets' fields get the names the API has used from its first endpoint (PLAN 14.3b; 14.14, point 7), now that
+// The study sets' fields get the names the API has used from its first endpoint, now that
 // the old code that read the old ones is gone (#85):
 // - main-topic → topic, sub-topic → subtopic, review → flashcards, quizzes → questions;
 // - in each question: quizQuestion → question, quizAnswer → answer, options ([{ _id, value }]) → wrongAnswers (the

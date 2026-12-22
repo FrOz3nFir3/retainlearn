@@ -1,4 +1,4 @@
-// The campus (P1-07, PLAN 14.10): one call for everything it shows. The player is made at the first visit, with its
+// The campus: one call for everything it shows. The player is made at the first visit, with its
 // subjects from the progress already there (the copy from the old app). Today's timetable is drawn up at the day's
 // first load and kept; finishing its classes ticks them off, and finishing them all gives the bonus, once.
 import { after, before, test } from "node:test";

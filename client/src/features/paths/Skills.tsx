@@ -1,4 +1,4 @@
-// Skills (P2-07): the paths' skills you've earned, kept for good with their path's title as it was. On your report
+// Skills: the paths' skills you've earned, kept for good with their path's title as it was. On your report
 // card, under Skills, with the path you follow and how far along it you are; on your profile, as chips.
 import { Link } from "react-router-dom";
 import type { CampusPath, ReportCard } from "@retainlearn/core";

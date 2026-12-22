@@ -1,5 +1,5 @@
-// The stadium's full-screen frame (a match, the daily penalties; in its evening colours), and a match's skeleton (PLAN
-// 14.15), loaded with the app so /stadium/match shows it the moment it's opened and while the match is dealt. The
+// The stadium's full-screen frame (a match, the daily penalties; in its evening colours), and a match's skeleton,
+// loaded with the app so /stadium/match shows it the moment it's opened and while the match is dealt. The
 // skeleton is the screen itself before kick-off: the header, the board, and the intro beside it (under it on a phone),
 // with the bot met in the stadium (its level and seed are in the address, and the server meets the same one); only
 // what the deal decides waits (what it will ask, the clocks, who goes first).

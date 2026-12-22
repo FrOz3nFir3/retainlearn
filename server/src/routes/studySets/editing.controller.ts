@@ -1,4 +1,4 @@
-// Making and editing a study set (PLAN 14.14, point 7): a new set (POST /api/study-sets), and under /api/study-sets/:id
+// Making and editing a study set: a new set (POST /api/study-sets), and under /api/study-sets/:id
 // a save by its editors, suggestions from anyone else and their review, history with undo, its reviewers and reports.
 // Editors are the set's reviewers (its author is one). The work is in studySetEdits.model.ts; here, who may, and what
 // each outcome answers.

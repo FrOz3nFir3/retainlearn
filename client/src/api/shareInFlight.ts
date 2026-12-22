@@ -1,5 +1,5 @@
 // Shares calls that are already under way: a call made while another with the same key is still running gets that
-// one's result instead of starting a second. Used for the session refreshes in apiSlice.ts (P0-15), so the queries
+// one's result instead of starting a second. Used for the session refreshes in apiSlice.ts, so the queries
 // that fail together when a session expires wait for one refresh between them.
 export function shareInFlight() {
   const running = new Map<string, Promise<unknown>>();

@@ -1,6 +1,6 @@
-// Paths (P2-07, TRACKER step 4): an ordered list of steps in one subject, each a whole study set or flashcards picked
+// Paths: an ordered list of steps in one subject, each a whole study set or flashcards picked
 // from one, that adds up to a skill. The rules the server and the client share, with the decisions agreed on 2026-11-27
-// (TRACKER step 4): what a path may hold, how far along one you are, testing out of a step, and what changed between
+//: what a path may hold, how far along one you are, testing out of a step, and what changed between
 // two versions of one (its history, and suggestions).
 import { z } from "zod";
 import { MASTERED, studySetStats } from "./progress.ts";

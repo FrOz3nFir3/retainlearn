@@ -1,5 +1,5 @@
 // How long a question gets in timed play (matches and the daily penalties), and what it's worth as a player card: its
-// cost in energy, the points a goal from it scores, and the footballer it plays as (PLAN 5.2, 5.4). Authors will tag a
+// cost in energy, the points a goal from it scores, and the footballer it plays as. Authors will tag a
 // question's difficulty (step 6, the editor); until then it's estimated from the content. On top of the thinking time
 // comes the time to read it: prose at about 200 words a minute, code by the line, and more per line when the question
 // asks you to trace the code ("what will be logged?"). Later, with enough answers, measured times replace the estimate.

@@ -116,7 +116,7 @@ function Failed({ retry }: { retry: () => void }) {
 type Notice = { tone: "done" | "failed"; text: string };
 
 // onCampus: the subject on your campus, false when it isn't there, null when signed out (or the campus didn't load).
-// overWorld: in 3D, the page is a panel over the world (D-20). For a subject on your campus, its building's lobby, the
+// overWorld: in 3D, the page is a panel over the world. For a subject on your campus, its building's lobby, the
 // building opened up behind it: no cards, as the floors are the list; the lift instead of pages. For one off your
 // campus (no building), the list: the 2D page's content in a wider panel over the campus.
 // path: the path you follow, when it's this subject's: rooms in its order, Up next its current step, its card, and each

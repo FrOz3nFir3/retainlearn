@@ -1,4 +1,4 @@
-// The small words every screen writes the same way (P2-18): counts, shares, days and dates, and places in a table.
+// The small words every screen writes the same way: counts, shares, days and dates, and places in a table.
 import { dayKey, daysSince } from "@retainlearn/core";
 
 // A count with its noun: "1 card", "3 cards", "1,204 flashcards". many: a plural that isn't one + "s".

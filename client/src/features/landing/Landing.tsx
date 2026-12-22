@@ -1,4 +1,4 @@
-// The home page for a visitor (/ signed out; with what the old home page did well, P2-13): the promise beside a class
+// The home page for a visitor (/ signed out; with what the old home page did well): the promise beside a class
 // happening (ClassDemo), a class to try with no account (the most-written subject's first set, as a guest: kept on the
 // device till they sign in), free and open source said up front, today's numbers from the subjects, how it works
 // (HowItWorks: the loop, step by step), and one closing call beside a campus a few weeks in (a screenshot of the 3D

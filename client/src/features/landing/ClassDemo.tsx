@@ -1,4 +1,4 @@
-// A class, step by step, on the home page (P2-13: today's page's flip-the-card demo, in the new look): a flashcard's
+// A class, step by step, on the home page (today's page's flip-the-card demo, in the new look): a flashcard's
 // question, its answer with the recall points you tick, then a quiz question answered right, which becomes a player
 // card. Drawn like the class screens themselves. It moves on by itself every few seconds, with a Pause button beside it
 // (guide: motion, WCAG 2.2.2) and a button for each step; it holds still while the pointer or focus is on it, and never

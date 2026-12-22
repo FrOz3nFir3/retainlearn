@@ -1,6 +1,6 @@
 // The sitemap (/api/sitemap.xml): the site's public pages for search engines, each with when it last changed where
 // that's known. The home page and the two lists, every subject, every listed study set and every listed public path.
-// Listed only (P0-14): a new account's sets and paths join once it's trusted, and reported ones leave.
+// Listed only: a new account's sets and paths join once it's trusted, and reported ones leave.
 // One sitemap holds 50,000 addresses (or 50 MB) at most: near that, this becomes a sitemap index pointing to pages of
 // them (/api/sitemap-index.xml, then /api/sitemap/sets.xml?page=1, ...).
 import type { Request, Response } from "express";

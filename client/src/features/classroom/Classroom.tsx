@@ -81,7 +81,7 @@ export default function Classroom() {
   const waiting =
     session === "checking" || (signedIn && (progress.isLoading || (!campus.data && !campus.isError) || (!!inPath && !path.data && !path.isError) || (holdsCards && hub.isLoading))) || study.loading;
   if (!set.data || waiting) return <ClassroomSkeleton />;
-  // In 3D, a classroom whose subject is on your campus is a panel over its room, in its building (D-20).
+  // In 3D, a classroom whose subject is on your campus is a panel over its room, in its building.
   const overRoom = world.shown && world.view.kind === "room";
   return (
     <ClassroomView
@@ -408,7 +408,7 @@ function Noticeboard({ set }: { set: StudySetContent }) {
         <ul className="space-y-2">
           {latest.map((entry) => (
             <li key={entry._id} className="rounded-2xl border border-ink/[0.07] bg-surface px-3 py-2.5">
-              <p className="line-clamp-2 text-sm">{entry.summary.replace(/^Collaborative Edit: /, "")}</p>
+              <p className="line-clamp-2 text-sm">{entry.summary}</p>
               <p className="mt-0.5 text-xs text-ink/50">
                 {entry.by?.name || "A deleted account"}, {daysAgo(entry.at)}
               </p>

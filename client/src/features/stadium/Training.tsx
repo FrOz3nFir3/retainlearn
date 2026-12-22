@@ -1,4 +1,4 @@
-// Training (/stadium/training, PLAN 5.3b), full screen: your fading player cards, back to full strength. A card fades
+// Training (/stadium/training), full screen: your fading player cards, back to full strength. A card fades
 // when you haven't answered it for a while, and plays a level weaker in matches; answering it again is what brings it
 // back. A session is your fading cards in what you play on (the stadium's "Questions from"), up to 10, the
 // longest-forgotten first, fixed when it starts, in an empty stadium where each card's player takes on a drill. Right,

@@ -1,4 +1,4 @@
-// Paths (P2-07): the lists, a path's page and everything done on it (/api/paths). A path's page is one request with
+// Paths: the lists, a path's page and everything done on it (/api/paths). A path's page is one request with
 // what's yours in it (whether you follow it, your test outs, your progress in its sets, your suggestion, its skill), so
 // whatever changes any of those marks the path out of date. Following one changes your campus (its subject goes on it,
 // and your timetable's first period); a skill shows on your report card.

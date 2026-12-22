@@ -1,4 +1,4 @@
-// The report card (PLAN 14.10): your progress in every set you've started, and your player's totals, in one call. Two
+// The report card: your progress in every set you've started, and your player's totals, in one call. Two
 // reads, side by side: your player by its id, and your progress on its userId + setId index.
 import type { Request, Response } from "express";
 import { ReportCardQuery, dayKey } from "@retainlearn/core";

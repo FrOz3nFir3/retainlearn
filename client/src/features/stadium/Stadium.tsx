@@ -1,8 +1,8 @@
-// The stadium (/stadium, PLAN 5.3): what you play on is chosen once, in the
+// The stadium (/stadium): what you play on is chosen once, in the
 // "Questions from" bar at the top, for both tabs; it's remembered for next time (and your other devices), and a link
 // (?subject=…&topic=…, with &set= or &path=) chooses for you. Play: Up next (the match to play, or what you need
 // first), today's penalties and training (or your cards), and the bots of the topic's ladder. Player cards: yours in
-// what you play on. In 3D, a panel over the campus (D-20), as the paths list.
+// what you play on. In 3D, a panel over the campus, as the paths list.
 // The bots are met once a visit (switching tabs doesn't draw new ones), and a link naming only a topic keeps your study
 // set or path in it (rather than resetting them).
 import { useEffect, useMemo, useState } from "react";

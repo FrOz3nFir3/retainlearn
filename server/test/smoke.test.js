@@ -1,4 +1,4 @@
-// The first API tests (P0-04): the harness itself, against real routes. The security fixes add their tests here.
+// The first API tests: the harness itself, against real routes. The security fixes add their tests here.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { startApi } from "./helpers.js";

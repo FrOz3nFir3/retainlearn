@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import type { InferSchemaType, Types } from "mongoose";
 import type { Lean } from "#models/lean.ts";
 
-// A change to a path suggested by someone who can't edit it (P2-07, decisions 4 and 12): one open per person per path
+// A change to a path suggested by someone who can't edit it (decisions 4 and 12): one open per person per path
 // (sending another replaces it), accepted or declined by its editors. before: the path as it was when it was made
 // (version: its contentAt then), after: what it proposes, summary: the change in plain words (core's pathChanges).
 // Decided ones stay, with their status and note, so their suggester sees what happened; every one goes 15 days after

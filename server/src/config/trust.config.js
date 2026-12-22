@@ -1,4 +1,4 @@
-// How much the app trusts new accounts with public study sets (P0-14). These are starting values, to tune or replace
+// How much the app trusts new accounts with public study sets. These are starting values, to tune or replace
 // as the site grows: change them here.
 // - An account is new for its first NEW_ACCOUNT_DAYS days (its age comes from its _id, which holds when it was made).
 //   A new account's sets start unlisted: not in the categories, the category pages or the sitemap, and not indexed by

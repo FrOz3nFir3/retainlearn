@@ -13,7 +13,7 @@ import { Toasts } from "#components/ui/Toast.tsx";
 import { WorldHost } from "#features/campus/WorldHost.tsx";
 import { isClassPath } from "#features/classes/modes.ts";
 // Each screen's skeleton, loaded with the app, so a screen shows it the moment it's opened, before its own code
-// arrives (PLAN 14.15).
+// arrives.
 import { CampusSkeleton } from "#features/campus/CampusSkeleton.tsx";
 import { ClassroomSkeleton } from "#features/classroom/ClassroomSkeleton.tsx";
 import { ClassSkeleton } from "#features/classes/ClassSkeleton.tsx";
@@ -75,7 +75,7 @@ const HomeRoute = () =>
   );
 
 // Each page's one address, for search engines (the site the server's sitemap names): its path without a trailing slash
-// and without anything after it (a search, a filter), so every variant of a page counts as that page (P2-10).
+// and without anything after it (a search, a filter), so every variant of a page counts as that page.
 const SITE = "https://retainlearn.com";
 const canonicalOf = (pathname: string): string => `${SITE}${pathname.replace(/\/+$/, "") || "/"}`;
 
@@ -101,7 +101,7 @@ const RootLayout = () => {
           <Outlet />
         </Suspense>
       </main>
-      {/* The 3D world, behind the pages it stands behind (D-20). */}
+      {/* The 3D world, behind the pages it stands behind. */}
       {!inClass && <WorldHost />}
       {!inClass && <SiteFooter />}
       {!inClass && <TabBar />}

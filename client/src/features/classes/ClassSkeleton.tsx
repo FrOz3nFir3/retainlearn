@@ -1,7 +1,7 @@
 // A class while its set and your progress load, in the class's own frame (ClassFrame): Leave, the titles and how far
 // through as placeholders, then the shape of what's coming: for a review, a flashcard and its button; for a quiz, the
 // question, its four answers and the hint under them. Screen readers hear label (Loading). Its own small file, loaded
-// with the app (PLAN 14.15), so the route shows it before the class's code arrives too.
+// with the app, so the route shows it before the class's code arrives too.
 import { useParams } from "react-router-dom";
 import type { ClassMode } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";

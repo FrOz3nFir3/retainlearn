@@ -1,4 +1,4 @@
-// The bots you play in the stadium (PLAN 5.5): three levels, each met with a name, a team colour and a temperament,
+// The bots you play in the stadium: three levels, each met with a name, a team colour and a temperament,
 // always labelled as a bot. How a bot plays: which of its cards it sends, whether it answers yours, which wrong answer
 // it picks, and how long it takes. Every draw comes from a sequence seeded by the match, so the server can replay a
 // match exactly as the browser played it (match.ts).

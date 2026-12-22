@@ -1,4 +1,4 @@
-// Studying a set (PLAN 14.4, 14.10): its content, your progress in it, and saving your answers as a class goes. And
+// Studying a set: its content, your progress in it, and saving your answers as a class goes. And
 // the sets someone made, for their profile.
 import type { Request, Response } from "express";
 import { AUTHORED_PER_PAGE, AuthoredSetsQuery, ResetQuizQuery, SaveAnswers, SetParams, StudySetOrder, dayKey, z } from "@retainlearn/core";

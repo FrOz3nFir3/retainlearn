@@ -1,4 +1,4 @@
-// A study set's editor (/study-sets/:id/edit; PLAN 14.14): its flashcards, its quiz questions, suggestions, its
+// A study set's editor (/study-sets/:id/edit): its flashcards, its quiz questions, suggestions, its
 // reviewers and its history, as tabs (?view=), with the set's details behind a button (?details=open opens them: the
 // classroom's "Edit details" links here). What you change waits on this device, marked, until the bar at the bottom
 // saves it (the set's reviewers, its author among them) or sends it as your one suggestion (anyone else signed in); a

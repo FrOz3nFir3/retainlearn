@@ -196,7 +196,7 @@ export async function stadiumHub(userId: string | null, ask: { subject?: string 
   return { day: when.today, arenas, last: player?.last ?? null, extraTime: player?.extraTime ?? false, chosen };
 }
 
-// The day's match, the timetable's last period (PLAN 5.6): in your stadium topic (the one you chose last, when it's in
+// The day's match, the timetable's last period: in your stadium topic (the one you chose last, when it's in
 // one of your subjects and can be played in), else the topic of your subjects where you hold most cards (then the most
 // questions). A match once you hold enough cards there, else its daily penalties; none without a topic to play in.
 // Worked out at the day's first campus load, when the timetable is planned.

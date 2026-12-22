@@ -1,4 +1,4 @@
-// The editor's flashcards on your changes (PLAN 14.14): a list to search, each flashcard with its recall points and its
+// The editor's flashcards on your changes: a list to search, each flashcard with its recall points and its
 // quiz questions (a link to them in the next tab), marked while your changes to it aren't saved, with its Undo, and its
 // buttons: edit, add a quiz question linked to it, move it up or down, delete it. Select several to delete them at
 // once, or paste several to add them. Deleting a flashcard deletes the questions linked to it, as it always has. A

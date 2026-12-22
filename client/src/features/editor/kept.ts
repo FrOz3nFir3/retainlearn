@@ -1,4 +1,4 @@
-// The editor's unsaved changes kept on this device (PLAN 14.14), apart from the rest of the draft's code (draft.ts) so
+// The editor's unsaved changes kept on this device, apart from the rest of the draft's code (draft.ts) so
 // signing out can forget them without loading the editor.
 import type { Change, Clash } from "@retainlearn/core";
 

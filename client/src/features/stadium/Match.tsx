@@ -1,4 +1,4 @@
-// A match (/stadium/match, PLAN 5.4), full screen: the board always in view, a panel beside it (wide screens) or under
+// A match (/stadium/match), full screen: the board always in view, a panel beside it (wide screens) or under
 // it (phones) with the intro, a card of yours read, the card in play or the result, and the dock with your hand. Dealt
 // by the server when the page opens (against the bot the stadium showed: ?bot=&seed=, on ?subject=&topic= with &set=
 // or &path=; or a path's final exam: ?exam=), kicked off from its intro (timed or relaxed, with extra time or not),
