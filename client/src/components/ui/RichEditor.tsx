@@ -125,7 +125,7 @@ export function RichEditor({ value, onChange, label, labelledBy, describedBy, in
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setActive(false);
       }}
       className={cx(
-        "overflow-hidden rounded-xl border bg-surface focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/10",
+        "overflow-hidden rounded-xl border bg-surface focus-within:border-brand-ink focus-within:ring-4 focus-within:ring-brand/10",
         invalid ? "border-danger" : "border-ink/12",
       )}
     >
@@ -171,7 +171,7 @@ export function RichEditor({ value, onChange, label, labelledBy, describedBy, in
                 rememberLanguage(e.target.value);
                 editor.chain().focus().updateAttributes("codeBlock", { language: e.target.value }).run();
               }}
-              className="rounded-md border border-ink/12 bg-surface px-1.5 py-1 text-xs text-ink focus:border-brand focus:outline-none"
+              className="rounded-md border border-ink/12 bg-surface px-1.5 py-1 text-xs text-ink focus:border-brand-ink focus:outline-none"
             >
               {languages.map((l) => (
                 <option key={l.value} value={l.value}>
