@@ -38,9 +38,8 @@ export async function insertStudySet(name: SetName, author: Types.ObjectId, at: 
 
 // A study set as the database holds it. Written by hand, not inferred from its schema (studySets.mongo.ts): the
 // schema's type would promise every field with a default, but lean reads fill in no defaults, and description, recall,
-// difficulty and explanation are missing from sets saved before those fields existed. Migration 0008 gave every set
-// then a contentAt, and a new one gets it when made, but the old editor still made sets after 0008 ran: updatedAt
-// stands in where it's missing (versionOf), until production's data shows none is.
+// difficulty and explanation are missing from sets saved before those fields existed. Every set has a contentAt:
+// migration 0008 gave one to the sets of the time, and a set gets it when made (production checked 2026-12-22).
 type StoredFlashcard = { _id: Types.ObjectId; question?: string; answer?: string; recall?: RecallOverrides | null };
 type StoredQuestion = {
   _id: Types.ObjectId;
@@ -65,11 +64,8 @@ export type StoredSet = {
   questions?: StoredQuestion[];
 };
 
-// The content's version: contentAt, moved only by edits; updatedAt for a set from before it.
-const versionOf = (set: { contentAt?: Date; updatedAt?: Date }) => {
-  const at = set.contentAt ?? set.updatedAt;
-  return at ? new Date(at).getTime() : 0;
-};
+// The content's version: contentAt, moved only by edits.
+const versionOf = (set: { contentAt?: Date }) => (set.contentAt ? new Date(set.contentAt).getTime() : 0);
 export const contentVersionOf = versionOf;
 
 const flashcardOf = (card: StoredFlashcard) => ({ _id: String(card._id), question: card.question ?? "", answer: card.answer ?? "", recall: card.recall ?? null });
@@ -182,7 +178,7 @@ export type StudySetOutline = {
 };
 
 export async function studySetOutline(id: string): Promise<StudySetOutline | null> {
-  const set = await StudySet.findById(id, { category: 1, topic: 1, subtopic: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }).lean<StoredSet>();
+  const set = await StudySet.findById(id, { category: 1, topic: 1, subtopic: 1, contentAt: 1, "flashcards._id": 1, "questions._id": 1, "questions.flashcardId": 1 }).lean<StoredSet>();
   if (!set) return null;
   return {
     _id: String(set._id),
@@ -393,7 +389,7 @@ export async function setsWithQuestions(ids: readonly string[]): Promise<Map<str
   if (!wanted.length) return new Map();
   const sets = await StudySet.find(
     { _id: { $in: wanted } },
-    { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, updatedAt: 1, contentAt: 1, "flashcards._id": 1, "flashcards.question": 1, questions: 1 },
+    { category: 1, topic: 1, subtopic: 1, listed: 1, listAt: 1, contentAt: 1, "flashcards._id": 1, "flashcards.question": 1, questions: 1 },
   ).lean<StoredSet[]>();
   return new Map(
     sets.map((set) => [

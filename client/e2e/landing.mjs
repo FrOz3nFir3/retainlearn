@@ -143,7 +143,7 @@ try {
   const cta = home.getByRole("link", { name: "Try a 5-minute class" }).first();
   await cta.waitFor({ timeout: 20000 });
   const popup = context.waitForEvent("page", { timeout: 5000 }).catch(() => null);
-  await cta.click({ modifiers: ["Meta"] });
+  await cta.click({ modifiers: ["ControlOrMeta"] });
   const tab = await popup;
   await home.waitForTimeout(3500);
   check(!!tab && new URL(tab.url() === "about:blank" ? (await tab.waitForURL((url) => url.href.startsWith(BASE)).then(() => tab.url())) : tab.url()).pathname === "/subjects", `Cmd-click: a new tab at /subjects (${tab ? new URL(tab.url()).pathname : "none"})`);

@@ -34,6 +34,7 @@ export const studySets = () => [
     category: "Programming",
     description: "Variables, scope and the event loop.",
     author: ids.author,
+    contentAt: new Date(),
     reviewers: [ids.author],
     flashcards: [
       { _id: ids.constCard, question: "<p>What does <code>const</code> declare?</p>", answer: "<p>A block-scoped binding that can't be reassigned.</p>" },
@@ -54,6 +55,7 @@ export const studySets = () => [
     subtopic: "Basics",
     category: "Biology",
     author: ids.author,
+    contentAt: new Date(),
     reviewers: [ids.author],
     flashcards: [{ _id: ids.cellCard, question: "<p>Which organelle makes most of a cell's energy?</p>", answer: "<p>The mitochondrion.</p>" }],
     questions: [],

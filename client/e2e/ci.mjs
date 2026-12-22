@@ -25,6 +25,9 @@ const API_ENV = {
   REFRESH_TOKEN_SECRET: process.env.REFRESH_TOKEN_SECRET || "e2e-only",
   COOKIE_SECRET: process.env.COOKIE_SECRET || "e2e-only",
 };
+// Chrome without WebGL for these checks (lib.mjs's launch): the app as a browser without it gets it, at full speed with
+// no GPU, and the same here as on CI.
+process.env.E2E_NO_3D = "1";
 
 // Each check with what it needs first: `fresh` a new seed, `setups` the setup scripts (with their arguments).
 const CHECKS = [
