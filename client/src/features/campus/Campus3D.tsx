@@ -48,8 +48,8 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
   const [walk, setWalk] = useState<ClassWalk | null>(null);
   const walkToClass = (category: string, to: string) => setWalk((w) => w ?? { category, then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() });
   // The day's match period walks you to the stadium instead.
-  const startClass = (period: Campus["timetable"][number], to: string) =>
-    period.kind === "match" ? setWalk((w) => w ?? { category: "", place: "stadium", then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() }) : walkToClass(period.set?.category ?? "", to);
+  const walkToStadium = (to: string) => setWalk((w) => w ?? { category: "", place: "stadium", then: () => navigate(to, { state: { returnTo: "/" } }), n: performance.now() });
+  const startClass = (period: Campus["timetable"][number], to: string) => (period.kind === "match" ? walkToStadium(to) : walkToClass(period.set?.category ?? "", to));
   // A walk that hasn't arrived in 20 s (a route that can't be walked, say): the class opens anyway, so Start is never
   // left waiting. The longest walk, across a big campus at a run, takes about 12 s.
   useEffect(() => {
@@ -62,10 +62,11 @@ export default function Campus3D({ campus, view, category, onPick, onBroken }: P
   useEffect(() => {
     if (!onCampus) setWalk(null);
   }, [onCampus]);
-  // The coach's buttons that open a class walk you there too; their other pages open at once.
+  // The coach's buttons that open a class, or training, walk you there too; their other pages open at once.
   const coachGo = (act: CoachAct) => {
-    if (!act.category) return false;
-    walkToClass(act.category, act.to);
+    if (act.place === "stadium") walkToStadium(act.to);
+    else if (act.category) walkToClass(act.category, act.to);
+    else return false;
     return true;
   };
   // Back from a finished class (the class's end says which subject): its building sparkles, once; the address's state is

@@ -3,6 +3,7 @@
 // line is what the coach comes over and says; the rest are named one-tap options under it, all at once, never a line
 // at a time behind "What else?" (few would tap it). With the stadium: the day's match, a match once the timetable's
 // done, and training for fading cards. Plain TypeScript, tested in coach.test.ts.
+import { TRAINING } from "@retainlearn/core";
 import type { Campus, ClassMode, Day, Why } from "@retainlearn/core";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
@@ -12,9 +13,9 @@ import { plural } from "#utils/format.ts";
 import { setTitleOn } from "./subjects.ts";
 
 // key: what the line is about, so the coach comes over only with something you haven't heard. act: its button, a
-// page or a class (null: "Thanks"); a class's subject (category), so the 3D campus can walk you to its building first.
-// more: a tour line's button, which moves on instead.
-export type CoachAct = { label: string; to: string; category?: string };
+// page or a class (null: "Thanks"); a class's subject (category), or the stadium (place), so the 3D campus can walk
+// you there first. more: a tour line's button, which moves on instead.
+export type CoachAct = { label: string; to: string; category?: string; place?: "stadium" };
 export type CoachLine = { key: string; text: string; act: CoachAct | null; chip: { label: string; icon: IconName }; more?: string };
 
 // Your coach: a name, a look (which of the 3D campus's characters they are: never the one that's you, 2) and the colour
@@ -145,14 +146,17 @@ export function coachLines(campus: Campus, username: string | null | undefined):
     lines.push({ key: "timetable-done", text: "That's today's timetable done, and the bell's rung. Anything more today is a bonus.", act: { label: "Play a match", to: "/stadium" }, chip: { label: "Play a match", icon: "swords" } });
 
   // Fading player cards: training in the stadium wins them back, straight away in the topic with the most (the stadium,
-  // where today's count came before topics were kept).
+  // where today's count came before topics were kept). A session trains up to 10 of that topic's, so the chip says how
+  // many of them it brings back, never more.
   if (fadingCount) {
     const top = fading.toSorted((a, b) => b.count - a.count)[0];
+    const session = Math.min(TRAINING.cards, top?.topic ? top.count : fadingCount);
+    const capped = session === TRAINING.cards && fadingCount > session;
     lines.push({
       key: `fading:${fadingCount}`,
-      text: `${fadingCount === 1 ? "One of your player cards is" : `${fadingCount} of your player cards are`} fading${top?.topic && fading.length > 1 ? `, most in ${top.topic}` : ""}. A training session in the stadium gets them back to full strength.`,
-      act: { label: "Train them", to: top?.topic ? trainingHref({ subject: top.category, topic: top.topic }) : "/stadium" },
-      chip: { label: `Train ${plural(fadingCount, "fading card")}`, icon: "clock" },
+      text: `${fadingCount === 1 ? "One of your player cards is" : `${fadingCount} of your player cards are`} fading${top?.topic && fading.length > 1 ? `, most in ${top.topic}` : ""}. ${capped ? `A training session in the stadium brings back ${session} at a time, the longest-forgotten first.` : "A training session in the stadium gets them back to full strength."}`,
+      act: { label: "Train them", to: top?.topic ? trainingHref({ subject: top.category, topic: top.topic }) : "/stadium", place: "stadium" },
+      chip: { label: session < fadingCount ? `Train ${session} of ${fadingCount} fading cards` : `Train ${plural(fadingCount, "fading card")}`, icon: "clock" },
     });
   }
 
