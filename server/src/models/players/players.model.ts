@@ -45,7 +45,14 @@ export function campusPlayer(player: PlayerDoc, today: Day): Campus["player"] {
       extraTime: settings?.extraTime ?? SETTINGS_DEFAULTS.extraTime,
       timeZone: settings?.timeZone ?? SETTINGS_DEFAULTS.timeZone,
     },
-    coach: { heard: coach?.heard ?? null, quiet: coach?.quiet ?? null, toured: coach?.toured ?? false },
+    coach: {
+      heard: coach?.heard ?? null,
+      quiet: coach?.quiet ?? null,
+      toured: coach?.toured ?? false,
+      days: coach?.days ? [...coach.days] : null,
+      awayUntil: coach?.awayUntil ?? null,
+      pick: coach?.pick?.name ? { name: coach.pick.name, look: coach.pick.look ?? 0, top: coach.pick.top ?? "" } : null,
+    },
     xp,
     level: levelOf(xp),
     streak: { count: currentStreak(streakOf(player), today), freezes: player.streak?.freezes ?? 0, keptToday: player.streak?.lastDay === today },
@@ -99,7 +106,7 @@ export async function updateSettings(userId: string, patch: SettingsPatchBody): 
   if (Object.keys(changes).length) await Player.updateOne({ _id: userId }, { $set: changes });
 }
 
-// What the coach has told you (PATCH /api/campus/coach): the fields sent.
+// What the coach has told you, and what you've told them (PATCH /api/campus/coach): the fields sent, each whole.
 export async function updateCoach(userId: string, patch: CoachPatchBody): Promise<void> {
   const changes = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined).map(([key, value]) => [`coach.${key}`, value]));
   if (Object.keys(changes).length) await Player.updateOne({ _id: userId }, { $set: changes });

@@ -4,7 +4,7 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Types } from "mongoose";
-import { dayKey } from "@retainlearn/core";
+import { dayAfter, dayKey } from "@retainlearn/core";
 import type { Campus, SavedAnswers } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids, PASSWORD } from "./fixtures.js";
@@ -143,10 +143,31 @@ test("what the coach has told you is kept: the line heard today, a day of Later,
   const today = dayKey(new Date(), IST);
   assert.equal((await patch({ heard: `${today}|period:0:x`, toured: true })).status, 200);
   assert.equal((await patch({ quiet: today })).status, 200);
-  assert.deepEqual((await campus(ada)).player.coach, { heard: `${today}|period:0:x`, quiet: today, toured: true });
+  assert.deepEqual((await campus(ada)).player.coach, { heard: `${today}|period:0:x`, quiet: today, toured: true, days: null, awayUntil: null, pick: null }, "no plan yet: every day, as before");
   assert.equal((await patch({ quiet: "tomorrow" })).status, 400, "a day is a date");
   assert.equal((await patch({ toured: false })).status, 400, "the tour can't be taken back");
   assert.equal((await t.api(`/api/campus/coach?tz=${encodeURIComponent(IST)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: "{}" })).status, 401);
+});
+
+test("what you tell your coach is kept: the days they come, a break of up to a month, and the coach you picked", async () => {
+  const patch = (body: object) => t.api(`/api/campus/coach?tz=${encodeURIComponent(IST)}`, { method: "PATCH", headers: ada, body: JSON.stringify(body) });
+  const coach = async () => (await campus(ada)).player.coach;
+  const today = dayKey(new Date(), IST);
+  const priya = { name: "Priya", look: 4, top: "#14B8A6" };
+  assert.equal((await patch({ days: [1, 3] })).status, 200);
+  assert.equal((await patch({ awayUntil: dayAfter(today, 7) })).status, 200);
+  assert.equal((await patch({ pick: priya })).status, 200);
+  assert.deepEqual(await coach(), { ...(await coach()), days: [1, 3], awayUntil: dayAfter(today, 7), pick: priya });
+  assert.equal((await patch({ days: [] })).status, 200);
+  assert.deepEqual((await coach()).days, [], "never walking over is kept as a choice, not as every day");
+  assert.equal((await patch({ awayUntil: today })).status, 400, "a break ends after today");
+  assert.equal((await patch({ awayUntil: dayAfter(today, 32) })).status, 400, "a break is a month at most");
+  assert.equal((await patch({ awayUntil: dayAfter(today, 31) })).status, 200);
+  assert.equal((await patch({ awayUntil: null })).status, 200);
+  assert.equal((await coach()).awayUntil, null, "back from the break");
+  assert.equal((await patch({ pick: { ...priya, look: 2 } })).status, 400, "look 2 is you");
+  assert.equal((await patch({ pick: { ...priya, name: "Bob" } })).status, 400, "a name from the roster");
+  assert.deepEqual((await coach()).pick, priya, "a refused pick changes nothing");
 });
 
 test("back after days away: how many, and the streak that ended meanwhile", async () => {
