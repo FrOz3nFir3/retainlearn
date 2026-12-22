@@ -6,7 +6,8 @@
 // change that's already been made counts as done, so repeating a save that stopped half way finishes it. No DOM: the
 // server runs it too.
 import { DIFFICULTIES, plainText } from "./answerTime.ts";
-import { ObjectIdHex, SubjectName, tidySpaces, z } from "./schemas.ts";
+import { ObjectIdHex, SubjectName, z } from "./schemas.ts";
+import { tidySpaces } from "./topics.ts";
 
 // What an answer is compared by wherever answers must differ (the editor's dialog, a paste, the save): its text, the
 // tags dropped, in any case. One rule, so the editor never allows what the save then refuses. toLowerCase, not

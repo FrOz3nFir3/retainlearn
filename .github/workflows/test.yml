@@ -69,6 +69,10 @@ jobs:
       # shared rules' packages are there.
       - run: npm ci
       - run: npm run build
+      # Zod (the shared rules' schemas chunk) stays off a first visit: it loads with the screens that check what you
+      # send. A first screen importing a value from a module that builds schemas would put it back in index.html.
+      - name: Zod isn't in the first visit
+        run: "! grep -q '/assets/schemas-' ../server/public/index.html"
       - run: npm run typecheck
       # React's rules for hooks (client/.oxlintrc.json).
       - run: npm run lint
