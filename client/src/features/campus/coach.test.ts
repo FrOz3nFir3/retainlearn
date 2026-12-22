@@ -178,6 +178,8 @@ test("what the coach says to each change of plan", () => {
   assert.equal(planSaid({ days: [0, 1, 2, 3, 4, 5, 6] }), "Every day it is. See you tomorrow!");
   assert.equal(planSaid({ days: [] }), "I won't come over, then. Tap me at my office whenever you want me.");
   assert.equal(planSaid({ awayUntil: "2026-12-29" }), "Enjoy the break! I'll come over again on Tuesday, December 29. Your cards will fade a little; we'll win them back.");
+  assert.equal(planSaid({ awayUntil: "2026-12-25" }, [1]), "Enjoy the break! I'll come over again on Monday, December 28. Your cards will fade a little; we'll win them back.", "Mondays only: the first Monday from the day it ends");
+  assert.equal(planSaid({ awayUntil: "2026-12-25" }, []), "Enjoy the break! I'm at my office whenever you want me. Your cards will fade a little; we'll win them back.", "they don't walk over at all");
   assert.equal(planSaid({ awayUntil: null }), "Welcome back! I'll come over as before.");
   assert.equal(planSaid({ pick: { name: "Priya", look: 4, top: "#14B8A6" } }), "Hi, I'm Coach Priya! Good to meet you.");
 });

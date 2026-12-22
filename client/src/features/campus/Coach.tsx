@@ -134,12 +134,16 @@ export function CoachTalk({ who, line, lines, onNext, onDone, onGo, plans }: Tal
   useEffect(() => {
     body.current?.closest("dialog")?.querySelector<HTMLElement>("[data-autofocus], input")?.focus();
   }, [step]);
+  // However the talk goes (the 3D campus stays up behind other pages, so going back in the browser ends it without
+  // onDone), a coach being shown goes back to yours.
+  const onPreview = plans?.onPreview;
+  useEffect(() => () => onPreview?.(null), [onPreview]);
 
   const change = (c: PlanChange) => {
     if (!plans) return;
     plans.onSave(c);
     if ("pick" in c) plans.onPreview(null);
-    setStep({ said: planSaid(c) });
+    setStep({ said: planSaid(c, plans.plan.days) });
   };
   const back = () => {
     if (step === "pick") {

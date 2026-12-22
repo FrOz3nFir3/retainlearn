@@ -91,7 +91,7 @@ test("what you tell your coach: days 0 to 6 once each, a break's last day as a d
   assert.equal(CoachPatch.safeParse(ok).success, true);
   assert.equal(CoachPatch.safeParse({ days: [] }).success, true, "never walking over is a choice");
   assert.equal(CoachPatch.safeParse({ awayUntil: null }).success, true, "back from a break");
-  for (const bad of [{ days: [7] }, { days: [1, 1] }, { days: [1.5] }, { days: [0, 1, 2, 3, 4, 5, 6, 0] }, { awayUntil: "soon" }, { pick: { ...ok.pick, look: 2 } }, { pick: { ...ok.pick, name: "Bob" } }, { pick: { ...ok.pick, top: "#000000" } }, { pick: { ...ok.pick, extra: 1 } }]) {
+  for (const bad of [{ days: [7] }, { days: [1, 1] }, { days: [1.5] }, { days: [0, 1, 2, 3, 4, 5, 6, 0] }, { awayUntil: "soon" }, { awayUntil: "2026-12-32" }, { awayUntil: "2027-02-30" }, { quiet: "2026-13-01" }, { pick: { ...ok.pick, look: 2 } }, { pick: { ...ok.pick, name: "Bob" } }, { pick: { ...ok.pick, top: "#000000" } }, { pick: { ...ok.pick, extra: 1 } }]) {
     assert.equal(CoachPatch.safeParse(bad).success, false, JSON.stringify(bad));
   }
 });

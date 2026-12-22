@@ -3,6 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { COACH_LOOKS, COACH_NAMES, COACH_TOPS, coachVisits, dayAfter, weekdayOf } from "@retainlearn/core";
+import type { CoachPlan } from "@retainlearn/core";
 
 test("a day's weekday, Sunday 0 to Saturday 6, and the day some days after it", () => {
   assert.equal(weekdayOf("2026-12-20"), 0, "a Sunday");
@@ -29,6 +30,10 @@ test("not while you're on a break: they come again on the day it ends", () => {
   assert.equal(coachVisits(away, "2026-12-24"), false);
   assert.equal(coachVisits(away, "2026-12-25"), true);
   assert.equal(coachVisits({ days: [1], awayUntil: "2026-12-25" }, "2026-12-28"), true, "after a break, your days again: a Monday");
+});
+
+test("a coach from a server that doesn't keep a plan yet (while a deploy is under way): every day, as before", () => {
+  assert.equal(coachVisits({} as CoachPlan, "2026-12-22"), true);
 });
 
 test("the roster: names, looks and colours to pick from, never your own look", () => {

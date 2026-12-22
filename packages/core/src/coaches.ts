@@ -17,8 +17,9 @@ export type CoachPick = { name: (typeof COACH_NAMES)[number]; look: number; top:
 // awayUntil, the day a break ends.
 export type CoachPlan = { days: readonly number[] | null; awayUntil: Day | null };
 
-// Whether your coach walks over to you today (on other days they wait at their office, and a tap still talks).
+// Whether your coach walks over to you today (on other days they wait at their office, and a tap still talks). No days
+// kept, or none sent (a server from before plans, while a deploy is under way): every day.
 export function coachVisits(plan: CoachPlan, today: Day): boolean {
   if (plan.awayUntil && today < plan.awayUntil) return false;
-  return plan.days === null || plan.days.includes(weekdayOf(today));
+  return plan.days == null || plan.days.includes(weekdayOf(today));
 }

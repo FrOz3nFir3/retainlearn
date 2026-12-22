@@ -66,7 +66,7 @@ export type SettingsPatchBody = z.input<typeof SettingsPatch>;
 // again that day); toured: the first-visit tour was given. days: the weekdays they walk over (Sunday 0 to Saturday 6;
 // none: never); awayUntil: the day a break ends (null: back now; the server checks it's 1 to BREAK_MAX_DAYS away);
 // pick: the coach you chose, from the roster (coaches.ts).
-const DayKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const DayKey = z.iso.date(); // a day on the calendar, "2026-12-22" (not "2026-12-32")
 export const CoachPatch = z.object({
   heard: z.string().min(1).max(160).optional(),
   quiet: DayKey.optional(),

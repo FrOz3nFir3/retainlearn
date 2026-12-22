@@ -3,7 +3,7 @@
 // line is what the coach comes over and says; the rest are named one-tap options under it, all at once, never a line
 // at a time behind "What else?" (few would tap it). With the stadium: the day's match, a match once the timetable's
 // done, and training for fading cards. Plain TypeScript, tested in coach.test.ts.
-import { COACH_LOOKS, COACH_NAMES, COACH_TOPS, TRAINING } from "@retainlearn/core";
+import { COACH_LOOKS, COACH_NAMES, COACH_TOPS, TRAINING, coachVisits, dayAfter } from "@retainlearn/core";
 import type { Campus, ClassMode, CoachPick, Day, Why } from "@retainlearn/core";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
@@ -52,13 +52,22 @@ export function daysSaid(days: readonly number[] | null): string {
   return listed(on.map((d) => WEEKDAYS[d] ?? ""));
 }
 
-// What the coach says to a change of plan: the days they come, a break (until its last day) or back from one, or, as
-// the coach you just picked, hello.
+// The day your coach walks over again after a break: the first of your days from the day it ends (null: you have no
+// days, so they don't walk over).
+export function backOn(awayUntil: Day, days: readonly number[] | null): Day | null {
+  return [0, 1, 2, 3, 4, 5, 6].map((n) => dayAfter(awayUntil, n)).find((day) => coachVisits({ days, awayUntil }, day)) ?? null;
+}
+
+// What the coach says to a change of plan: the days they come, a break (the day they come again, from your days) or
+// back from one, or, as the coach you just picked, hello.
 export type PlanChange = { days: number[] } | { awayUntil: Day | null } | { pick: CoachPick };
-export function planSaid(change: PlanChange): string {
+export function planSaid(change: PlanChange, days: readonly number[] | null = null): string {
   if ("pick" in change) return `Hi, I'm Coach ${change.pick.name}! Good to meet you.`;
-  if ("awayUntil" in change)
-    return change.awayUntil ? `Enjoy the break! I'll come over again on ${dayName(change.awayUntil)}. Your cards will fade a little; we'll win them back.` : "Welcome back! I'll come over as before.";
+  if ("awayUntil" in change) {
+    if (!change.awayUntil) return "Welcome back! I'll come over as before.";
+    const back = backOn(change.awayUntil, days);
+    return `Enjoy the break! ${back ? `I'll come over again on ${dayName(back)}.` : "I'm at my office whenever you want me."} Your cards will fade a little; we'll win them back.`;
+  }
   const said = daysSaid(change.days);
   if (said === "every day") return "Every day it is. See you tomorrow!";
   if (said === "never") return "I won't come over, then. Tap me at my office whenever you want me.";

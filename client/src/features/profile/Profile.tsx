@@ -3,7 +3,7 @@
 // a break), your Google account (linked from a token Google gives this app, which the server checks with Google), the
 // study sets you made, and your data and privacy. Your details come with the session; only the sets you made are
 // fetched (and your campus, which the top bar reads anyway). Signed out, the way to sign in, and back here after.
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GoogleOAuthProvider, useGoogleLogin } from "@react-oauth/google";
@@ -25,7 +25,7 @@ import { selectCurrentUser, updateUserProfile } from "#app/authSlice.ts";
 import { useCampus, useSaveCoachMutation, useSaveSettingsMutation } from "#features/campus/campusApi.ts";
 import { ViewSwitch } from "#features/campus/CampusSkeleton.tsx";
 import { CoachFace } from "#features/campus/Coach.tsx";
-import { coachChoices, coachFor } from "#features/campus/coach.ts";
+import { backOn, coachChoices, coachFor } from "#features/campus/coach.ts";
 import { BREAKS, CoachChoices, CoachChoicesSkeleton, DaysPicker, DaysPickerSkeleton, EVERY_DAY } from "#features/campus/CoachPlans.tsx";
 import { PHASES } from "#features/campus/daytime.ts";
 import type { Phase } from "#features/campus/daytime.ts";
@@ -271,27 +271,42 @@ function CoachPlanRows({ username, coach, day }: { username: string; coach: Camp
   const who = coachFor(username, coach.pick);
   const [tiles] = useState(() => [{ name: who.name, look: who.variant, top: who.top }, ...coachChoices(who, Math.random).slice(0, 3)]);
   const away = coach.awayUntil && coach.awayUntil > day ? coach.awayUntil : null;
+  const back = away && backOn(away, coach.days ?? null);
+  const awayId = useId();
+  // Starting or ending a break replaces the button pressed: focus goes to the one in its place ("I'm back" says when
+  // the break ends), only when it was lost, so a change made elsewhere doesn't move it.
+  const breakRow = useRef<HTMLDivElement>(null);
+  const was = useRef(away);
+  useEffect(() => {
+    if (was.current === away) return;
+    was.current = away;
+    if (document.activeElement === document.body) breakRow.current?.querySelector("button")?.focus();
+  }, [away]);
   return (
     <CoachRows
       coach={<CoachChoices legend="Coach" choices={tiles} value={who.name} onChange={(pick) => void save({ pick })} face={(pick) => <CoachFace who={pick} />} />}
       days={<DaysPicker legend="Days they come over" legendClass="sr-only" value={coach.days ?? EVERY_DAY} onChange={(days) => void save({ days })} />}
       away={
-        away ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="text-sm">Back on {dayName(away)}</p>
-            <Button size="sm" onClick={() => void save({ awayUntil: null })}>
-              I'm back
-            </Button>
-          </div>
-        ) : (
-          <div role="group" aria-label="A break" className="flex flex-wrap gap-2">
-            {BREAKS.map(([n, label]) => (
-              <Button key={n} size="sm" onClick={() => void save({ awayUntil: dayAfter(day, n) })}>
-                {label}
+        <div ref={breakRow}>
+          {away ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <p id={awayId} className="text-sm">
+                {back ? `Back on ${dayName(back)}` : `On a break until ${dayName(away)}`}
+              </p>
+              <Button size="sm" aria-describedby={awayId} onClick={() => void save({ awayUntil: null })}>
+                I'm back
               </Button>
-            ))}
-          </div>
-        )
+            </div>
+          ) : (
+            <div role="group" aria-label="A break" className="flex flex-wrap gap-2">
+              {BREAKS.map(([n, label]) => (
+                <Button key={n} size="sm" onClick={() => void save({ awayUntil: dayAfter(day, n) })}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
       }
     />
   );

@@ -166,9 +166,15 @@ try {
   await section.getByRole("button", { name: "A week" }).click();
   check((await sent).status() === 200, "Settings: a break is kept");
   await section.getByText(/^Back on \w+day, \w+ \d+$/).waitFor({ timeout: 5000 });
+  // The button pressed is replaced: focus goes to the one in its place, which says when the break ends.
+  const focused = () => page.evaluate(() => ({ text: document.activeElement?.textContent ?? "", about: document.getElementById(document.activeElement?.getAttribute("aria-describedby") ?? "")?.textContent ?? "" }));
+  let now = await focused();
+  check(now.text === "I'm back" && /^Back on /.test(now.about), `Settings: focus on "I'm back", which says when the break ends (${JSON.stringify(now)})`);
   sent = patched();
   await section.getByRole("button", { name: "I'm back" }).click();
   check(JSON.parse((await sent).request().postData() ?? "{}").awayUntil === null, "Settings: and \"I'm back\"");
+  now = await focused();
+  check(now.text === "3 days", `Settings: then focus on the break's first button (${JSON.stringify(now)})`);
   const another = (await section.getByRole("radio").evaluateAll((radios) => radios.map((r) => r.closest("label")?.lastChild?.textContent?.trim()))).find((n) => n !== chosen);
   sent = patched();
   await tap(section, "radio", another).click();
