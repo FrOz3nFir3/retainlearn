@@ -5,8 +5,9 @@
    follows, with the browser's own scrollbars and form controls. ink: text and lines (faint fills at low opacity).
    surface: panels, cards, inputs. mist: a panel within a panel. chalk: the page. night: dark fills in both themes,
    with white text. The tones (mint, bell, rose, cold, orange) each have a wash (a tinted background) and an ink (text
-   on it), so a badge reads in both themes. brand: the accent's fills (white text on them), lines and focus rings;
-   brand-ink: its text, lighter in the dark theme, where no one shade does both at 4.5:1.
+   on it), so a badge reads in both themes. brand: the accent's fills (white text on them) and lines;
+   brand-ink: its text and focus rings, lighter in the dark theme, where no one shade does both (4.5:1 for text, 3:1
+   for a ring on mist).
 
    Text keeps WCAG's 4.5:1 (3:1 at 24px, or 18.66px bold) in both themes: ink at 65% or more on surface, mist and
    chalk; dark text (night) on mint and bell fills. e2e/contrast.mjs checks the main screens. */
@@ -160,7 +161,7 @@
       color: white;
     }
     &:focus-visible {
-      outline: 2px solid var(--color-brand);
+      outline: 2px solid var(--color-brand-ink);
       outline-offset: 2px;
     }
   }
@@ -735,7 +736,7 @@ html {
 /* A place's label is its link for the keyboard and screen readers (a pointer taps the place itself, through it): in
    plain sight while it has focus, faded or not. */
 .scene-chip:focus-visible {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-brand-ink);
   outline-offset: 2px;
 }
 .scene-chip[data-culled="true"]:focus-visible {

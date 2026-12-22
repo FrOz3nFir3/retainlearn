@@ -20,7 +20,7 @@ const GROUP: Record<Variant, string> = {
   row: "kit-tabs flex gap-1.5",
 };
 // relative: the hidden radio stays inside its option, so the row scrolls to it as it takes the focus.
-const OPTION = "relative flex cursor-pointer items-center gap-1.5 text-xs font-semibold whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand";
+const OPTION = "relative flex cursor-pointer items-center gap-1.5 text-xs font-semibold whitespace-nowrap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink";
 const PICKED_FORCED = "forced-color-adjust-none forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]";
 
 // A pill (wrap and row; skeletons draw one not picked). On a row it keeps its width, and its outline and focus ring are

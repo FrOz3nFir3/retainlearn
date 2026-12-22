@@ -77,7 +77,7 @@ export function LinkPicks({ picks, flashcards, value, onPick }: Props) {
               aria-pressed={chosen}
               onClick={() => onPick(flashcard._id)}
               className={cx(
-                "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-brand",
+                "flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-brand-ink",
                 chosen ? "border-brand bg-brand/[0.06]" : "border-ink/10 bg-surface hover:border-brand/50 hover:bg-brand/[0.03]",
               )}
             >

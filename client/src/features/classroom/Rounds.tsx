@@ -40,7 +40,7 @@ type Props = {
 
 const TAG = "shrink-0 rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand-ink";
 
-const BUTTON = "relative flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors pointer-coarse:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand";
+const BUTTON = "relative flex min-h-7 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition-colors pointer-coarse:min-h-9 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-ink";
 const TONE = {
   done: "border-mint/40 bg-mint-wash text-mint-ink hover:border-mint",
   again: "border-bell/50 bg-bell-wash text-bell-ink hover:border-bell",
@@ -88,7 +88,7 @@ export function RoundList({ set, rounds, states, progress, view, when, current, 
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpen(isOpen ? null : r.n)}
-                className="flex min-h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md text-left hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand"
+                className="flex min-h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-md text-left hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand-ink"
               >
                 <Icon name={isOpen ? "chevronDown" : "chevronRight"} className="size-4 shrink-0 text-ink/40" />
                 <span className="shrink-0 text-sm font-semibold">Round {r.n}</span>
@@ -159,7 +159,7 @@ function ItemState({ tone, children }: { tone: "done" | "missed" | "new"; childr
 function Item({ text, state, label, onOpen }: { text: string; state: ReactNode; label: string; onOpen: () => void }) {
   return (
     <li>
-      <button type="button" onClick={onOpen} aria-label={label} className="group flex w-full cursor-pointer items-start gap-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand">
+      <button type="button" onClick={onOpen} aria-label={label} className="group flex w-full cursor-pointer items-start gap-2 py-2 text-left focus-visible:outline-2 focus-visible:outline-brand-ink">
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 text-[13px] leading-snug decoration-brand/40 underline-offset-2 group-hover:text-brand-ink group-hover:underline">{text}</span>
           <span className="mt-0.5 block">{state}</span>

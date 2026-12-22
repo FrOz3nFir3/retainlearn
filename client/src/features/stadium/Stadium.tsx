@@ -148,7 +148,7 @@ function QuestionsFrom({ scope, onChange }: { scope: Scope; onChange: () => void
   const what = scope.set || scope.path ? `${arena.topic}: ${scope.name}` : `All of ${arena.topic}`;
   const line = arena.questions < READY.arena ? `${arena.questions} of ${READY.arena} questions so far` : `faced ${scope.view.answered} of ${plural(scope.view.questions, "question")}`;
   return (
-    <button type="button" onClick={onChange} aria-label={`Questions from ${what}. Change`} className={cx(SCOPE_BAR, "transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand")}>
+    <button type="button" onClick={onChange} aria-label={`Questions from ${what}. Change`} className={cx(SCOPE_BAR, "transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink")}>
       <span className={SCOPE_MARK} aria-hidden="true">
         {initials(arena.topic)}
       </span>

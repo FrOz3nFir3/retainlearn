@@ -115,7 +115,7 @@ export function Menu({ label, trigger, triggerClassName, children }: Props) {
 }
 
 const ITEM =
-  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none pointer-coarse:py-3 focus:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-45";
+  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm outline-none pointer-coarse:py-3 focus:bg-ink/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ink disabled:cursor-not-allowed disabled:opacity-45";
 // The item under the pointer takes focus, so hovering and the keyboard move the same highlight: only while the menu is
 // open, not while it fades out (focus would be lost with it).
 const focusOnHover = (e: PointerEvent<HTMLElement>) => {

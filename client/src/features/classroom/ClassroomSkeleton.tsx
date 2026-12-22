@@ -26,7 +26,7 @@ export const STUDY_VIEWS_ITEMS = [
 ] as const;
 // About's labels (Topic, Subtopic, Description), on the page and in its skeleton.
 export const ABOUT_LABEL = "w-24 shrink-0 text-xs leading-5 text-ink/65";
-export const DESK_ROW = "flex items-center gap-3 px-3.5 py-2.5 text-sm hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand";
+export const DESK_ROW = "flex items-center gap-3 px-3.5 py-2.5 text-sm hover:bg-ink/[0.03] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ink";
 
 // A guest's note at the top of a classroom: they can study, and signing in, before or after a class, saves it
 // (features/classes/guestClasses.ts). The skeleton shows the same note, so nothing moves as the classroom comes.

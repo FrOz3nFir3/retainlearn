@@ -21,7 +21,7 @@ export function AnswerOption({ html, index, answered, correct, picked, xp, onPic
       onClick={onPick}
       aria-disabled={answered || undefined}
       className={cx(
-        "relative flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand",
+        "relative flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-brand-ink",
         isRight
           ? "border-mint bg-mint-wash motion-safe:animate-[kit-glow_0.9s_ease-out]"
           : isWrong

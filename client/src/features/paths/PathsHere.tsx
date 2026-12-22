@@ -11,7 +11,7 @@ export function FollowedHere({ path, along }: { path: PathView; along: PathProgr
   const n = along.total;
   const current = along.current;
   return (
-    <Link to={pathPath(path._id)} className={cx(FOLLOWED_CARD, "transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-brand")}>
+    <Link to={pathPath(path._id)} className={cx(FOLLOWED_CARD, "transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-brand-ink")}>
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-semibold text-balance">{path.title}</span>
         <span className="text-xs text-ink/65">your path</span>

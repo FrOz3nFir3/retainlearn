@@ -153,7 +153,7 @@ export function RichEditor({ value, onChange, label, labelledBy, describedBy, in
                   onFocus={() => setStop(n)}
                   onMouseDown={(e) => e.preventDefault()} // keeps the selection in the text
                   onClick={() => t.run(editor)}
-                  className="grid min-h-7 min-w-7 place-items-center rounded-md border border-transparent px-1.5 text-ink/70 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand/30 aria-pressed:bg-brand/10 aria-pressed:text-brand-ink pointer-coarse:min-h-9 pointer-coarse:min-w-9"
+                  className="grid min-h-7 min-w-7 place-items-center rounded-md border border-transparent px-1.5 text-ink/70 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink aria-pressed:border-brand/30 aria-pressed:bg-brand/10 aria-pressed:text-brand-ink pointer-coarse:min-h-9 pointer-coarse:min-w-9"
                 >
                   {t.glyph}
                 </button>

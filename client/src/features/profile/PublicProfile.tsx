@@ -73,7 +73,7 @@ export default function PublicProfile() {
           <ul className="flex flex-wrap gap-2">
             {profile.data.subjects?.map((subject) => (
               <li key={subject}>
-                <Link to={subjectPath(subject)} className="block rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand-ink hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <Link to={subjectPath(subject)} className="block rounded-full bg-brand/10 px-3 py-1 text-sm font-semibold text-brand-ink hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink">
                   {subject}
                 </Link>
               </li>

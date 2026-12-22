@@ -125,7 +125,7 @@ export function QuizEnd({ set, mode, progress, when, plan, mine, answers, marks,
                   {/* Dealt in one by one, 90 ms apart, each turning over as it comes; with reduced motion they're simply
                       there (guide: dynamic-sibling-animations). Nothing in it takes the focus, so the row does, for
                       scrolling it with the arrow keys (guide: natural-interactions). */}
-                  <ul tabIndex={0} className="flex gap-2 overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" aria-label="The player cards this quiz won">
+                  <ul tabIndex={0} className="flex gap-2 overflow-x-auto pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink" aria-label="The player cards this quiz won">
                     {won.map((a) => {
                       const q = questionOf(a.id);
                       const now = mine[a.id];

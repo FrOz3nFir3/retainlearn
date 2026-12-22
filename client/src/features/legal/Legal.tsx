@@ -91,7 +91,7 @@ export default function Legal({ kind }: { kind: LegalKind }) {
                     onClick={(e) => show(e, id)}
                     aria-current={reading === id ? "location" : undefined}
                     className={cx(
-                      "block rounded-md border-l-2 border-transparent px-2 py-1.5 text-sm text-ink/65 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand",
+                      "block rounded-md border-l-2 border-transparent px-2 py-1.5 text-sm text-ink/65 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink",
                       !TRACKED && reading === id && "target-current",
                     )}
                   >

@@ -125,7 +125,7 @@ export function StepPicker({ category, step, onClose, onDone }: PickerProps) {
             <ul className="space-y-1.5">
               {matching.map((s) => (
                 <li key={s._id}>
-                  <button type="button" onClick={() => setSetId(s._id)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-ink/8 px-3 py-2.5 text-left hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-brand">
+                  <button type="button" onClick={() => setSetId(s._id)} className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-ink/8 px-3 py-2.5 text-left hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-brand-ink">
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold">{s.subtopic}</span>
                       <span className="block text-xs text-ink/65">{`${s.topic} · ${plural(s.flashcards, "flashcard")}, ${plural(s.questions, "quiz question")}`}</span>

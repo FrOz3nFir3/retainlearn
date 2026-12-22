@@ -123,7 +123,7 @@ export function PlayerCard({ card, size = "card", selected = false, dim = false,
       disabled={disabled}
       aria-pressed={selected || undefined}
       aria-label={name}
-      className={cx(shape, "transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-safe:enabled:hover:-translate-y-1.5 disabled:cursor-not-allowed disabled:opacity-45")}
+      className={cx(shape, "transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-safe:enabled:hover:-translate-y-1.5 disabled:cursor-not-allowed disabled:opacity-45")}
       style={border}
     >
       {face}

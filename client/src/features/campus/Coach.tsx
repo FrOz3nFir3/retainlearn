@@ -77,7 +77,7 @@ export function CoachCard({ who, news, onTalk }: { who: Who; news: boolean; onTa
       type="button"
       onClick={onTalk}
       aria-label={news ? `Coach ${who.name} has news: talk` : `Talk to Coach ${who.name}`}
-      className={cx(COACH_CARD, "cursor-pointer transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand motion-reduce:hover:translate-y-0")}
+      className={cx(COACH_CARD, "cursor-pointer transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink motion-reduce:hover:translate-y-0")}
     >
       <CoachFace who={who} />
       <span className="min-w-0 flex-1">

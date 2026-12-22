@@ -34,7 +34,7 @@ export function SignInFrame({ mode, children }: { mode: SignInMode; children: Re
   return (
     <div className="grid min-h-dvh bg-mist text-ink md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-10">
-        <Link to="/" className="flex w-fit items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        <Link to="/" className="flex w-fit items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink">
           <img src="/images/logo.svg" alt="" width={32} height={31} className="size-8" />
           <span className="text-[17px] font-bold tracking-tight">RetainLearn</span>
         </Link>
@@ -44,7 +44,7 @@ export function SignInFrame({ mode, children }: { mode: SignInMode; children: Re
           <ModeSwitch mode={mode} />
           {children}
         </div>
-        <Link to="/" className="mx-auto flex w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-ink/65 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+        <Link to="/" className="mx-auto flex w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-ink/65 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink">
           <Icon name="arrowLeft" className="size-4" /> Back to the home page
         </Link>
       </div>
@@ -78,7 +78,7 @@ function ModeSwitch({ mode }: { mode: SignInMode }) {
       state={state}
       aria-current={mode === to ? "page" : undefined}
       className={cx(
-        "flex-1 rounded-[10px] px-2 py-1.5 text-center text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand",
+        "flex-1 rounded-[10px] px-2 py-1.5 text-center text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-ink",
         mode === to ? "bg-surface text-ink shadow-sm" : "text-ink/65 hover:text-ink",
       )}
     >

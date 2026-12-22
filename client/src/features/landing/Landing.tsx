@@ -161,7 +161,7 @@ function StartWithAPath() {
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {paths.map((path) => (
           <li key={path._id}>
-            <Link to={pathPath(path._id)} className="block h-full rounded-2xl border border-ink/8 bg-surface p-4 transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <Link to={pathPath(path._id)} className="block h-full rounded-2xl border border-ink/8 bg-surface p-4 transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink">
               <span className="flex items-center gap-2 font-semibold text-balance">
                 <Icon name="path" className="size-4 shrink-0 text-brand-ink" />
                 {path.title}

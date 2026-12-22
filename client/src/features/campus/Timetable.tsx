@@ -133,7 +133,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
           onFocus={() => setTabStop(i)}
           onClick={() => setPicked({ day, i })}
           className={cx(
-            "relative grid shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+            "relative grid shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink",
             "aria-pressed:after:absolute aria-pressed:after:-bottom-1.75 aria-pressed:after:left-1/2 aria-pressed:after:h-0.75 aria-pressed:after:w-3.5 aria-pressed:after:-translate-x-1/2 aria-pressed:after:rounded-full aria-pressed:after:bg-brand",
             shape.dot,
             dot.tone,

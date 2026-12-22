@@ -240,7 +240,7 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
                       {r.edited && " · edited"}
                     </Chip>
                     {count > 0 ? (
-                      <button type="button" onClick={() => showQuestions(r.id)} className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-brand">
+                      <button type="button" onClick={() => showQuestions(r.id)} className="inline-flex cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-brand-ink">
                         <Chip className="hover:bg-ink/10">
                           {plural(count, "quiz question")} <Icon name="chevronRight" className="size-3" />
                         </Chip>

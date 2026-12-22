@@ -19,7 +19,7 @@ const MARK: Record<Mark, { label: string; tone: ChipTone; edge: string }> = {
 };
 
 // A checkbox with its label as the target: 24px, 44px on touch screens (guide: checkbox).
-export const CHECKBOX_LABEL = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md pointer-coarse:size-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand";
+export const CHECKBOX_LABEL = "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md pointer-coarse:size-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink";
 
 type Props = {
   id: string;
@@ -108,7 +108,7 @@ export function SelectAll({ count, total, filtered, onChange }: { count: number;
     if (box.current) box.current.indeterminate = count > 0 && count < total;
   }, [count, total]);
   return (
-    <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-lg pr-2 pl-1 text-sm text-ink/65 pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand">
+    <label className="flex min-h-8 w-fit cursor-pointer items-center gap-2 rounded-lg pr-2 pl-1 text-sm text-ink/65 pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-ink">
       <span className="grid size-6 place-items-center">
         <input ref={box} type="checkbox" className="size-4 accent-brand" checked={total > 0 && count === total} onChange={(e) => onChange(e.target.checked)} />
       </span>

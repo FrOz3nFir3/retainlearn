@@ -200,7 +200,7 @@ function FoundRow({ found, kind, words, where, standing, opening, onOpen, onPref
       onClick={onOpen}
       onPointerEnter={onPrefetch}
       onFocus={onPrefetch}
-      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand"
+      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand-ink"
     >
       <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand-ink">
         <Icon name={kind === "flashcard" ? "review" : "quiz"} className="size-4" />

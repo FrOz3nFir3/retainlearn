@@ -291,7 +291,7 @@ function Room({ room, name, boardText, x, y, rw, back, front, selected, accent, 
           go={() => onOpen(set._id)}
           rank={null}
           chip={false}
-          className={`flex items-center gap-1 rounded-full bg-surface p-1 shadow-[0_8px_18px_-8px_rgb(30_27_75/0.45)] ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${selected ? "ring-2 ring-brand" : "ring-ink/10"}`}
+          className={`flex items-center gap-1 rounded-full bg-surface p-1 shadow-[0_8px_18px_-8px_rgb(30_27_75/0.45)] ring-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink ${selected ? "ring-2 ring-brand" : "ring-ink/10"}`}
         >
           {badge && <StepBadge badge={badge} compact />}
           <Chip tone={SET_STATUS_TONE[status.key]} className="px-1.5! text-[10px]!">

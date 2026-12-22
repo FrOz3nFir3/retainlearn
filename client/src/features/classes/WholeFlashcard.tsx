@@ -103,7 +103,7 @@ export function WholeFlashcard({ shell, flashcard, onDone, notice, questionRef }
       ) : (
         // Its name is the face showing (the other is hidden from screen readers): a label in its place would hide the
         // question and the answer from them.
-        <button ref={card} type="button" className="kit-flip block h-72 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setRevealed((r) => !r)}>
+        <button ref={card} type="button" className="kit-flip block h-72 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-brand-ink" onClick={() => setRevealed((r) => !r)}>
           <span className={`kit-flip-inner block ${revealed ? "is-flipped" : ""}`}>
             <span className="kit-flip-face flex flex-col rounded-3xl bg-brand p-6 text-white shadow-[0_18px_40px_-18px_rgb(79_70_229/0.8)]" aria-hidden={revealed}>
               <span className="text-xs font-semibold text-white">Question</span>

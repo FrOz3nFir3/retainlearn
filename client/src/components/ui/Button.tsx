@@ -16,18 +16,18 @@ export type ButtonSize = "md" | "sm";
 // 3:1 on both); amber is the bell on the night frame. A tone is one set of classes: one added in className doesn't
 // reliably beat the tone's own (the generated CSS decides, not the order written).
 const TONES: Record<Exclude<ButtonTone, "link">, string> = {
-  primary: "bg-brand text-white hover:bg-brand-deep focus-visible:outline-brand",
-  quiet: "border border-ink/10 bg-surface text-ink hover:bg-ink/[0.04] focus-visible:outline-brand",
-  danger: "bg-danger text-white hover:bg-danger-deep focus-visible:outline-brand",
-  mint: "bg-mint text-night hover:bg-mint/90 focus-visible:outline-brand",
-  bell: "bg-bell text-night hover:bg-bell/90 focus-visible:outline-brand",
+  primary: "bg-brand text-white hover:bg-brand-deep focus-visible:outline-brand-ink",
+  quiet: "border border-ink/10 bg-surface text-ink hover:bg-ink/[0.04] focus-visible:outline-brand-ink",
+  danger: "bg-danger text-white hover:bg-danger-deep focus-visible:outline-brand-ink",
+  mint: "bg-mint text-night hover:bg-mint/90 focus-visible:outline-brand-ink",
+  bell: "bg-bell text-night hover:bg-bell/90 focus-visible:outline-brand-ink",
   amber: "bg-bell text-night hover:bg-amber-400 focus-visible:outline-white",
   surface: "bg-surface text-ink hover:bg-mist focus-visible:outline-white",
   dark: "bg-white/10 text-white hover:bg-white/20 focus-visible:outline-white",
 };
 const SIZES: Record<ButtonSize, string> = { md: "px-3.5 py-2 text-sm", sm: "px-2.5 py-1.5 text-xs" };
 const STATES = "focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45";
-const LINK = "cursor-pointer font-semibold text-brand-ink underline-offset-2 hover:underline focus-visible:outline-brand";
+const LINK = "cursor-pointer font-semibold text-brand-ink underline-offset-2 hover:underline focus-visible:outline-brand-ink";
 
 export const buttonClass = (tone: ButtonTone = "quiet", size: ButtonSize = "md"): string =>
   tone === "link"

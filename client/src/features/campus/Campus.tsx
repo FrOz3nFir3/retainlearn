@@ -131,7 +131,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
           <li>
             <Link
               to={ADD_SUBJECT_HREF}
-              className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand-ink transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand-ink transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink"
             >
               <Icon name="plus" className="size-4" /> Add a subject
             </Link>

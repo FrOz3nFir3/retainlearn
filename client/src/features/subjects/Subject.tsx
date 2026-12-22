@@ -561,7 +561,7 @@ const trainingFor = (subject: string, room: Room): UpNextView => ({
 
 // A set in "Also needs attention", as a row that does what it says: Training for fading cards, else its next class in
 // one tap (fetched ahead on hover or focus).
-const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-default";
+const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand-ink disabled:cursor-default";
 function AttentionRow({ room, title, subject, classes }: { room: Room; title: string; subject: string; classes: ReturnType<typeof useNextClass> }) {
   const { set, status } = room;
   const training = status.key === "fading";

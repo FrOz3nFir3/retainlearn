@@ -53,7 +53,7 @@ export function RecallMap({ analysis, overrides, onOverride, readOnly = false }:
 
 const excerptOf = (html: string) => clip(textOf(html), 180);
 const codeLine = (b: AnswerBlock) => `Code${b.lang ? ` (${b.lang})` : ""}: ${clip(b.text, 140)}`;
-const LINK = "min-h-6 cursor-pointer text-xs font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-brand";
+const LINK = "min-h-6 cursor-pointer text-xs font-semibold text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-brand-ink";
 // A checkbox with its label as the target (44px on touch screens; guide: checkbox).
 const CHECK = "flex min-h-6 shrink-0 cursor-pointer items-center pointer-coarse:min-h-11 pointer-coarse:min-w-11";
 

@@ -68,7 +68,7 @@ export function ClassDemo({ className }: { className?: string }) {
               aria-current={i === step ? "true" : undefined}
               onClick={() => setStep(i)}
               className={cx(
-                "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand",
+                "cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ink",
                 i === step ? "bg-ink text-surface" : "bg-ink/[0.06] text-ink/70 hover:text-ink",
               )}
             >
@@ -80,7 +80,7 @@ export function ClassDemo({ className }: { className?: string }) {
           <button
             type="button"
             onClick={() => setPaused((p) => !p)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-ink/65 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand-ink"
           >
             <Icon name={paused ? "play" : "pause"} className="size-3.5" />
             {paused ? "Play" : "Pause"}

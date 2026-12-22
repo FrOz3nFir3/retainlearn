@@ -296,7 +296,7 @@ function StepRow({ view, entry, n, signedIn, upNext }: { view: PathView; entry: 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="min-w-0 font-semibold text-balance">
-            <Link to={setPath(set._id)} className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-brand">
+            <Link to={setPath(set._id)} className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-brand-ink">
               {name}
             </Link>
           </h3>
