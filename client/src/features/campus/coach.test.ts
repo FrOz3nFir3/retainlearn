@@ -52,6 +52,13 @@ test("the next period: what, where, why and how long, and its class a tap away",
   assert.equal(topical?.chip.label, "Next: JavaScript · Fundamentals");
 });
 
+test("a period for fading player cards opens a quiz of them (the mixed quiz, fading first), not the next round", () => {
+  const fadingPeriod = { ...period(false, "quiz"), why: { kind: "fading" as const, n: 45 } };
+  const [line] = coachLines(campus({ timetable: [fadingPeriod] }), "lee");
+  assert.equal(line?.text, "First up today: Fundamentals, in Programming. 45 of its player cards are fading. Quiz, about 3 minutes.");
+  assert.deepEqual(line?.act, { label: "Let's go", to: `/study-sets/${SET}/quiz?mix=1`, category: "Programming" });
+});
+
 test("back after days away comes first, without shaming, with the easiest way back in", () => {
   const lines = coachLines(
     campus({ player: { away: { days: 4, endedStreak: 6, faded: 2 } }, timetable: [period(false)], subjects: [{ category: "Programming", plot: 0, started: 1, mastery: 0.2, missed: 0, lastAt: null, status: "cold", sets: 2, topics: null, topicCount: 1 }], fading: [{ category: "Programming", topic: "JavaScript", count: 3 }] }),
@@ -91,12 +98,17 @@ test("a timetable done rings the bell; fading cards say where, and training goes
     ["timetable-done", "fading:5", "report"],
   );
   assert.equal(done[1]?.text, "5 of your player cards are fading, most in JavaScript. A training session in the stadium gets them back to full strength.");
-  assert.deepEqual(done[1]?.act, { label: "Train them", to: "/stadium/training?subject=Programming&topic=JavaScript" });
+  assert.deepEqual(done[1]?.act, { label: "Train them", to: "/stadium/training?subject=Programming&topic=JavaScript", place: "stadium" }, "the 3D campus walks you to the stadium");
+  assert.equal(done[1]?.chip.label, "Train 4 of 5 fading cards", "a session trains the topic with the most: its 4");
   assert.deepEqual(done[0]?.act, { label: "Play a match", to: "/stadium" });
   // Counted before topics were kept (today's first load, before this release): the stadium, and no "most in".
   const before = coachLines(campus({ fading: [{ category: "Programming", topic: "", count: 2 }] }), "lee").find((l) => l.key === "fading:2");
   assert.equal(before?.text, "2 of your player cards are fading. A training session in the stadium gets them back to full strength.");
-  assert.deepEqual(before?.act, { label: "Train them", to: "/stadium" });
+  assert.deepEqual(before?.act, { label: "Train them", to: "/stadium", place: "stadium" });
+  // More than a session trains (10, from the topic with the most): the chip and the line say so.
+  const many = coachLines(campus({ fading: [{ category: "Programming", topic: "JavaScript", count: 60 }, { category: "Programming", topic: "Python", count: 28 }] }), "lee").find((l) => l.key === "fading:88");
+  assert.equal(many?.chip.label, "Train 10 of 88 fading cards");
+  assert.equal(many?.text, "88 of your player cards are fading, most in JavaScript. A training session in the stadium brings back 10 at a time, the longest-forgotten first.");
   assert.deepEqual(
     coachLines(campus(), "lee").map((l) => l.key),
     ["quiet", "report"],

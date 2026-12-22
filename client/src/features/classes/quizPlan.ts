@@ -1,6 +1,7 @@
 // What a quiz asks, in a shuffled order:
 // - a round: the questions on a few flashcards in a row (packages/core rounds), the next one by default, or ?round=n;
-// - mixed (?mix=1): up to 5 questions you already hold, from across the set (mixedQuestions);
+// - mixed (?mix=1): up to 5 questions you already hold, from across the set, the fading ones first (mixedQuestions);
+//   also what a quiz asks by default once every round has three stars, so a set with questions always has a quiz;
 // - your pick (?ids=…): the questions you chose in the classroom;
 // - a retry (the retryMissed class): up to 8 of the questions you've missed, or those of them you picked;
 // - a path's step of picked flashcards (?step=): a round's worth of its questions, the ones you don't hold yet first
@@ -14,7 +15,8 @@ import type { ProgressView, QuestionProgress, StudySetContent, When } from "@ret
 import { recallPoints } from "./recallPoints.ts";
 
 export type QuizQuestion = StudySetContent["questions"][number];
-export type QuizPlan = { title: string | null; questions: QuizQuestion[]; round: number | null };
+// mix: a mixed quiz (asked for, or a quiz with no round left to ask), so the class is kept as one ("mix" in its key).
+export type QuizPlan = { title: string | null; questions: QuizQuestion[]; round: number | null; mix?: true };
 // A path's step: its flashcards and questions (core's stepItems), and whether this is a test out of it.
 export type StepChoice = { flashcards: ReadonlySet<string>; questions: ReadonlySet<string>; testOut: boolean };
 export type QuizChoice = { round?: number | null; mix?: boolean; picked?: ReadonlySet<string> | null; step?: StepChoice | null };
@@ -59,10 +61,20 @@ export function planQuiz(
   }
   if (choice.picked) return { title: "Your pick", questions: shuffled(set.questions.filter((q) => choice.picked?.has(q._id)), random), round: null };
   const rounds = setRounds(set, progress?.order, loadOf);
-  if (choice.mix) return { title: "Mixed quiz", questions: shuffled(mixedQuestions(rounds, progress, when, undefined, random), random), round: null };
-  const round = choice.round ? rounds[choice.round - 1] : nextRound(rounds, rounds.map((r) => roundState(r, progress, when)), true);
-  if (!round) return { title: null, questions: [], round: null };
-  return { title: `Round ${round.n} of ${rounds.length}`, questions: shuffled(round.questions, random), round: round.n };
+  const mixed = (): QuizPlan => ({ title: "Mixed quiz", questions: shuffled(mixedQuestions(rounds, progress, when, undefined, random), random), round: null, mix: true });
+  if (choice.mix) return mixed();
+  const ofRound = (round: (typeof rounds)[number]) => ({ title: `Round ${round.n} of ${rounds.length}`, questions: shuffled(round.questions, random), round: round.n });
+  // The round asked for, while it has questions (an old address can name one the set no longer has), else the next one.
+  const asked = choice.round ? rounds[choice.round - 1] : undefined;
+  const round = asked?.questions.length ? asked : nextRound(rounds, rounds.map((r) => roundState(r, progress, when)), true);
+  if (round) return ofRound(round);
+  // Three stars everywhere (every question held): a quiz opened from outside the classroom (a timetable's period, the
+  // coach) still has something to ask: your fading cards and the ones held longest, else the first round again. Only a
+  // set without questions has none.
+  const plan = mixed();
+  if (plan.questions.length) return plan;
+  const first = rounds.find((r) => r.questions.length > 0);
+  return first ? ofRound(first) : { title: null, questions: [], round: null };
 }
 
 // A question's options: its answer and up to three of its wrong answers, shuffled. The answer is always one of them.

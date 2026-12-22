@@ -39,6 +39,20 @@ test("a quiz is the next round with questions not answered yet, or the round ask
   assert.equal(planQuiz(set, null, false, when, { round: 2 }, whole, fixed).round, 2);
 });
 
+test("a quiz opened from outside the classroom always has something to ask: with three stars everywhere, your fading cards first (a mixed quiz), else round 1 again", () => {
+  const held = (refreshedAt: string) => progress(Object.fromEntries(set.questions.map((q) => [q._id, { level: 1, refreshedAt, missedOn: null }])));
+  const fading = planQuiz(set, held("2026-10-01T06:00:00Z"), false, when, {}, whole, fixed);
+  assert.deepEqual([fading.title, fading.mix], ["Mixed quiz", true], "kept as a mixed quiz, so it's carried on as one");
+  assert.ok(fading.questions.length > 0, "the fading cards are asked");
+
+  const freshToday = planQuiz(set, held("2026-11-24T06:00:00Z"), false, when, {}, whole, fixed);
+  assert.deepEqual([freshToday.title, freshToday.round, ids(freshToday.questions)], ["Round 1 of 2", 1, ["q1", "q2", "q3", "q4"]]);
+
+  assert.equal(planQuiz(set, null, false, when, { round: 9 }, whole, fixed).round, 1, "an old address's round the set no longer has: the next round");
+  const empty = planQuiz({ ...set, questions: [] }, null, false, when, {}, whole, fixed);
+  assert.deepEqual([empty.title, empty.questions.length], [null, 0], "only a set without questions has no quiz");
+});
+
 test("a retry asks only what you missed, or the missed questions you picked", () => {
   const missed = progress({ q2: { level: 0, missedOn: "2026-11-23" }, q7: { level: 1, missedOn: "2026-11-24" }, q3: { level: 1, missedOn: null } });
   assert.deepEqual(ids(planQuiz(set, missed, true, when, {}, whole, fixed).questions), ["q2", "q7"]);
