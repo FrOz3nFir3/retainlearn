@@ -6,7 +6,8 @@
 // (PATCH /api/campus/coach), so a refresh or another device doesn't bring them back.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { Campus } from "@retainlearn/core";
+import { coachVisits } from "@retainlearn/core";
+import type { Campus, CoachPick, CoachPlan } from "@retainlearn/core";
 import { Button } from "#components/ui/Button.tsx";
 import { Dialog } from "#components/ui/Dialog.tsx";
 import { cx } from "#utils/cx.ts";
@@ -28,10 +29,15 @@ export function CoachFace({ who, className }: { who: Who; className?: string }) 
 }
 
 // The coach on your campus: who they are, their lines, and the talk (open, which line, and what it does). comes: they
-// have news for you today. On the 2D page they come by themselves, a moment after the page; on the 3D campus they walk
-// over first (walksUp: the scene's coach opens the talk as they arrive, scene/People.tsx).
+// have news for you, and today is a day they walk over (your plan: the days you picked, not on a break). On the 2D page
+// they come by themselves, a moment after the page; on the 3D campus they walk over first (walksUp: the scene's coach
+// opens the talk as they arrive, scene/People.tsx). Choosing another coach in the talk shows each one in their place
+// until you choose (preview), then they're yours.
 export function useCoach(campus: Campus, username: string | null, { walksUp = false } = {}) {
-  const who = coachFor(username);
+  const { pick, days, awayUntil } = campus.player.coach;
+  const plan: CoachPlan = { days, awayUntil };
+  const [preview, setPreview] = useState<CoachPick | null>(null);
+  const who = coachFor(username, preview ?? pick);
   const lines = coachLines(campus, username);
   const headline = lines[0]?.key;
   const news = isNews(campus.player.coach.heard, campus.day, headline);
@@ -48,6 +54,7 @@ export function useCoach(campus: Campus, username: string | null, { walksUp = fa
     const tour = lines.filter((l) => l.key.startsWith("tour:")).length;
     const news = tour && talk && talk.index >= tour ? lines[tour]?.key : undefined;
     setTalk(null);
+    setPreview(null);
     const patch = {
       ...(later ? { quiet: campus.day } : {}),
       ...(campus.player.coach.toured ? {} : { toured: true as const }),
@@ -57,8 +64,8 @@ export function useCoach(campus: Campus, username: string | null, { walksUp = fa
   };
   const next = () => setTalk((t) => (t ? { index: t.index + 1 } : t));
 
-  // Arriving with news, on a day you haven't said Later: the coach comes over, a moment after the page.
-  const comes = news && campus.player.coach.quiet !== campus.day && !talk;
+  // Arriving with news, on a day they walk over and you haven't said Later: the coach comes over, a moment after the page.
+  const comes = news && campus.player.coach.quiet !== campus.day && coachVisits(plan, campus.day) && !talk;
   useEffect(() => {
     if (!comes || walksUp) return;
     const timer = setTimeout(open, 600);
@@ -67,7 +74,7 @@ export function useCoach(campus: Campus, username: string | null, { walksUp = fa
   }, [comes, headline, walksUp]);
 
   const line = talk ? (lines[talk.index] ?? lines[0]) : null;
-  return { who, lines, line, news, comes, open, done, next };
+  return { who, lines, line, news, comes, open, done, next, plan, pick, day: campus.day, preview: setPreview, save };
 }
 
 // The card that brings the coach: a "!" when they have news.

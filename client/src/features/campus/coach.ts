@@ -3,8 +3,8 @@
 // line is what the coach comes over and says; the rest are named one-tap options under it, all at once, never a line
 // at a time behind "What else?" (few would tap it). With the stadium: the day's match, a match once the timetable's
 // done, and training for fading cards. Plain TypeScript, tested in coach.test.ts.
-import { TRAINING } from "@retainlearn/core";
-import type { Campus, ClassMode, Day, Why } from "@retainlearn/core";
+import { COACH_LOOKS, COACH_NAMES, COACH_TOPS, TRAINING } from "@retainlearn/core";
+import type { Campus, ClassMode, CoachPick, Day, Why } from "@retainlearn/core";
 import type { IconName } from "#components/ui/Icon.tsx";
 import { CLASS_KINDS, classPath, periodPath } from "#features/classes/modes.ts";
 import { testOutHref } from "#features/paths/pathView.ts";
@@ -19,16 +19,14 @@ export type CoachAct = { label: string; to: string; category?: string; place?: "
 export type CoachLine = { key: string; text: string; act: CoachAct | null; chip: { label: string; icon: IconName }; more?: string };
 
 // Your coach: a name, a look (which of the 3D campus's characters they are: never the one that's you, 2) and the colour
-// of their training top, from your username, so every player has their own and it's the same coach every day (a coach
-// is someone you come to know). Your idea, 2026-11-13.
-const NAMES = ["Riley", "Sam", "Alex", "Jordan", "Casey", "Morgan", "Robin", "Kai", "Noor", "Priya", "Mateo", "Amara", "Kenji", "Zara", "Leo", "Ines", "Aisha", "Yuki", "Nia", "Omar", "Freya", "Ravi", "Lena", "Tomas"];
-const VARIANTS = [0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const TOPS = ["#F59E0B", "#14B8A6", "#F97066", "#8B5CF6", "#84CC16", "#0EA5E9", "#EC4899"];
+// of their training top, from the roster (core's coaches.ts). The one you picked in their talk, else one from your
+// username, so every player has their own and it's the same coach every day (a coach is someone you come to know).
 export type Coach = { name: string; top: string; variant: number };
-export function coachFor(username: string | null | undefined): Coach {
+export function coachFor(username: string | null | undefined, pick?: CoachPick | null): Coach {
+  if (pick) return { name: pick.name, top: pick.top, variant: pick.look };
   let h = 7;
   for (const ch of String(username ?? "")) h = (h * 31 + ch.charCodeAt(0)) % 1000003;
-  return { name: NAMES[h % NAMES.length] ?? "Riley", top: TOPS[Math.floor(h / 13) % TOPS.length] ?? "#F59E0B", variant: VARIANTS[Math.floor(h / 7) % VARIANTS.length] ?? 0 };
+  return { name: COACH_NAMES[h % COACH_NAMES.length] ?? "Riley", top: COACH_TOPS[Math.floor(h / 13) % COACH_TOPS.length] ?? "#F59E0B", variant: COACH_LOOKS[Math.floor(h / 7) % COACH_LOOKS.length] ?? 0 };
 }
 
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
@@ -103,7 +101,7 @@ const carryOnPath = (left: NonNullable<Campus["player"]["classLeft"]>, mode: Cla
 
 export function coachLines(campus: Campus, username: string | null | undefined): CoachLine[] {
   const { player, timetable, subjects, fading, day } = campus;
-  const lines: CoachLine[] = player.coach.toured ? [] : tour(coachFor(username).name);
+  const lines: CoachLine[] = player.coach.toured ? [] : tour(coachFor(username, player.coach.pick).name);
   const tourLength = lines.length;
   const nextIndex = timetable.findIndex((p) => !p.done);
   const nextPeriod = timetable[nextIndex];
@@ -160,8 +158,13 @@ export function coachLines(campus: Campus, username: string | null | undefined):
     });
   }
 
+  // Nothing to do: once you've started studying, that's every card fresh and nothing due, which deserves saying.
   if (lines.length === tourLength)
-    lines.push({ key: "quiet", text: "All quiet today. Pick a subject to study, or play a match in the stadium.", act: { label: "Browse subjects", to: "/subjects" }, chip: { label: "Browse subjects", icon: "layers" } });
+    lines.push(
+      subjects.some((s) => s.started > 0)
+        ? { key: "fresh", text: "All your cards are fresh and nothing's due. Good work! Pick something new, or play a match in the stadium.", act: { label: "Browse subjects", to: "/subjects" }, chip: { label: "Browse subjects", icon: "layers" } }
+        : { key: "quiet", text: "All quiet today. Pick a subject to study, or play a match in the stadium.", act: { label: "Browse subjects", to: "/subjects" }, chip: { label: "Browse subjects", icon: "layers" } },
+    );
   // Always one of the options: how you're doing, on your report card.
   lines.push({ key: "report", text: "Your report card: how you're doing overall.", act: { label: "Report card", to: "/report-card" }, chip: { label: "Report card", icon: "report" } });
   return lines;

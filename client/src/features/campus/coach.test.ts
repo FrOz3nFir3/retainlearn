@@ -10,7 +10,7 @@ const campus = (over: { player?: Partial<Campus["player"]>; timetable?: Campus["
   day: DAY,
   player: {
     settings: { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, timeZone: "Asia/Kolkata" },
-    coach: { heard: null, quiet: null, toured: true },
+    coach: { heard: null, quiet: null, toured: true, days: null, awayUntil: null, pick: null },
     xp: 0,
     level: 1,
     streak: { count: 0, freezes: 0, keptToday: false },
@@ -30,6 +30,23 @@ const period = (done: boolean, mode: "review" | "quiz" = "review") => ({ kind: "
 test("your coach is the same every day for you, and someone else's for someone else", () => {
   assert.deepEqual(coachFor("lee_learner"), coachFor("lee_learner"));
   assert.notDeepEqual(coachFor("lee_learner"), coachFor("ada_author"));
+});
+
+test("the coach you picked is your coach, the tour's too; with none, the one from your username", () => {
+  const priya = { name: "Priya", look: 4, top: "#14B8A6" };
+  assert.deepEqual(coachFor("lee", priya), { name: "Priya", variant: 4, top: "#14B8A6" });
+  assert.deepEqual(coachFor("lee", null), coachFor("lee"));
+  const [hello] = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false, days: null, awayUntil: null, pick: priya } } }), "lee");
+  assert.match(hello?.text ?? "", /^Hi, I'm Coach Priya!/);
+});
+
+test("nothing to do once you've started: good work, not just a quiet day", () => {
+  const programming = { category: "Programming", plot: 0, started: 3, mastery: 0.9, missed: 0, lastAt: null, status: "warm" as const, sets: 2, topics: null, topicCount: 1 };
+  const [line] = coachLines(campus({ subjects: [programming] }), "lee");
+  assert.equal(line?.key, "fresh");
+  assert.equal(line?.text, "All your cards are fresh and nothing's due. Good work! Pick something new, or play a match in the stadium.");
+  assert.deepEqual(line?.act, { label: "Browse subjects", to: "/subjects" });
+  assert.equal(coachLines(campus({ subjects: [{ ...programming, started: 0 }] }), "lee")[0]?.key, "quiet", "nothing started yet: a quiet day");
 });
 
 test("a first visit is the tour, then the news; the report card is always an option", () => {
