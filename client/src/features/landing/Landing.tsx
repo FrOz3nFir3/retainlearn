@@ -79,7 +79,7 @@ export default function Landing() {
               Browse subjects
             </Link>
           </div>
-          <p className="mt-4 max-w-xl text-sm text-pretty text-ink/55">
+          <p className="mt-4 max-w-xl text-sm text-pretty text-ink/65">
             No account needed to try one. Free for good and open source: no premium tier, no ads, and no selling what you study.
           </p>
         </div>
@@ -167,7 +167,7 @@ function StartWithAPath() {
                 {path.title}
               </span>
               {path.description && <span className="mt-1 line-clamp-2 block text-sm text-pretty text-ink/65">{path.description}</span>}
-              <span className="mt-2 block text-xs text-ink/50">{`${count(path.steps, "step")}, ${count(path.flashcards, "flashcard")}, in ${path.category}`}</span>
+              <span className="mt-2 block text-xs text-ink/65">{`${count(path.steps, "step")}, ${count(path.flashcards, "flashcard")}, in ${path.category}`}</span>
             </Link>
           </li>
         ))}

@@ -128,7 +128,7 @@ function CardPicture() {
       </div>
       <div>
         <p className="font-display text-lg font-semibold text-mint-ink">New card!</p>
-        <p className="text-sm text-ink/60">Level 1 of 5</p>
+        <p className="text-sm text-ink/65">Level 1 of 5</p>
       </div>
     </div>
   );
@@ -153,7 +153,7 @@ function TimetablePicture() {
             <Icon name={icon} className="size-4 shrink-0" />
             <span className="min-w-0">
               <span className="block font-semibold">{text}</span>
-              {note && <span className="block text-xs opacity-80">{note}</span>}
+              {note && <span className="block text-xs">{note}</span>}
             </span>
           </div>
         ))}

@@ -19,7 +19,7 @@ export function TabBar() {
             <NavLink
               to={place.to}
               end={place.to === "/"}
-              className="group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold text-ink/60 aria-[current=page]:text-brand"
+              className="group flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-semibold text-ink/70 aria-[current=page]:text-brand"
             >
               <span className="grid h-7 w-12 place-items-center rounded-full transition-colors group-aria-[current=page]:bg-brand group-aria-[current=page]:text-white">
                 <Icon name={place.icon} className="size-5" />
