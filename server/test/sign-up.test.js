@@ -60,7 +60,7 @@ test("only the sign-up fields reach the new account", async () => {
 
   const created = await Users.findOne({ username: "new_person" }).lean();
   assert.equal(created.googleId, undefined);
-  assert.deepEqual(created.studying, []);
+  assert.equal(created.studying, undefined, "progress sent with the sign-up isn't kept");
   assert.notEqual(created._id.toString(), "000000000000000000000a99");
   assert.notEqual(created.password, PASSWORD, "the password is stored hashed");
 });
