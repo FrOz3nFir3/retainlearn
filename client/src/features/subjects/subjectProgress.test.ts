@@ -1,4 +1,4 @@
-// A subject's page (P2-20): each set with your progress from the report card, the subject's numbers, what's up next
+// A subject's page: each set with your progress from the report card, the subject's numbers, what's up next
 // there, and the order that puts what needs you first.
 import { test } from "node:test";
 import assert from "node:assert/strict";

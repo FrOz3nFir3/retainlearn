@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import type { InferSchemaType, Types } from "mongoose";
 import type { Lean } from "#models/lean.ts";
 
-// A path's history (P2-07): one entry per change, append-only, as a study set's is. kind: created, edited (by an
+// A path's history: one entry per change, append-only, as a study set's is. kind: created, edited (by an
 // editor), suggestion (someone's suggestion, accepted: by is the editor, from the suggester) or deleted. summary: the
 // change in plain words (core's pathChanges). Kept when the path is deleted. Its index is made by migration 0006.
 const pathHistorySchema = new Schema(

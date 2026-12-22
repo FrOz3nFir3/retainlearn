@@ -1,4 +1,4 @@
-// Paths (P2-07, TRACKER step 4): the lists and a path's page for everyone; making, editing, deleting and copying one,
+// Paths: the lists and a path's page for everyone; making, editing, deleting and copying one,
 // its editors, suggestions, following it, testing out of a step and claiming its skill, for whoever's signed in and
 // allowed. The rules are core's (paths.ts); the database's side is models/paths/paths.model.ts.
 import type { Request, Response } from "express";
@@ -103,7 +103,7 @@ const CHANGED = "The path changed since you opened it. Look at it again, then tr
 
 const iso = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
-// New accounts (P0-14), as for study sets: fewer a day, and what they publish waits to be listed until they're trusted.
+// New accounts, as for study sets: fewer a day, and what they publish waits to be listed until they're trusted.
 const isNewAccount = (userId: string) => trustedFrom(new Types.ObjectId(userId)) > new Date();
 const dailyCap = (userId: string) => (isNewAccount(userId) ? TRUST.SETS_PER_DAY_NEW_ACCOUNT : TRUST.SETS_PER_DAY);
 const listingFor = (userId: string): { listed?: false; listAt?: Date } => (isNewAccount(userId) ? { listed: false, listAt: trustedFrom(new Types.ObjectId(userId)) } : {});

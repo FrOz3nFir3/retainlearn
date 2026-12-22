@@ -1,5 +1,5 @@
 // Zod schemas shared by the server, which checks every request with them, and the client, which can check forms with
-// them. Their types are inferred from them (z.infer), never written twice (PLAN 14.15). `z` is exported from here so
+// them. Their types are inferred from them (z.infer), never written twice. `z` is exported from here so
 // both sides build their schemas on this one copy of Zod.
 import { z } from "zod";
 import { isTimeZone } from "./days.ts";

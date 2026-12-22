@@ -5,10 +5,10 @@ import type { Lean } from "#models/lean.ts";
 // One per account and study set: where you stand with each flashcard and question, your own round order, and the
 // class in progress (so it resumes on another device). Read when a classroom or class opens, and by the report card;
 // written every few answers. It copies the set's category, titles and counts, so reading it never joins
-// `study_sets` (PLAN 14.3b). "Reviewed" counts the flashcards with a seenAt (packages/core). Flashcards and questions
+// `study_sets`. "Reviewed" counts the flashcards with a seenAt (packages/core). Flashcards and questions
 // are maps keyed by their id, so a batch of answers can `$set` just the items it touched. Recall-point keys are free
 // text (they can hold dots), so they're stored as values, never as field names. The types the code reads come from
-// these schemas (InferSchemaType), so the two can't drift apart (PLAN 14.15).
+// these schemas (InferSchemaType), so the two can't drift apart.
 
 const pointSchema = new Schema({ key: { type: String, required: true }, knew: { type: Boolean, required: true }, at: { type: Date, required: true } }, { _id: false });
 

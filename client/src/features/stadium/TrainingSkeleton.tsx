@@ -1,4 +1,4 @@
-// Training's frame and its skeleton (PLAN 14.15), loaded with the app so /stadium/training shows it the moment it's
+// Training's frame and its skeleton, loaded with the app so /stadium/training shows it the moment it's
 // opened, while the session is checked and while your fading cards load. The skeleton is the screen before a session
 // starts: the header, the pitch, and the intro beside it (under it on a phone); the topic is in the address, so only how
 // many are fading waits.

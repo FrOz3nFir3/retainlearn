@@ -1,4 +1,4 @@
-// The daily penalties (Phase 4, PLAN 5.7): one try per player, topic and day, and a topic's table for a day.
+// The daily penalties: one try per player, topic and day, and a topic's table for a day.
 import { Types } from "mongoose";
 import DailyPenalties from "#models/dailyPenalties/dailyPenalties.mongo.ts";
 import type { DailyPenaltiesDoc } from "#models/dailyPenalties/dailyPenalties.mongo.ts";
@@ -72,7 +72,7 @@ export async function penaltiesTable(arena: string, day: Day, userId: string | n
       $facet: {
         top: [
           { $limit: TABLE_ROWS },
-          // Only the public name leaves the users collection (PLAN 14.11, MongoDB rule 5).
+          // Only the public name leaves the users collection.
           { $lookup: { from: "users", localField: "userId", foreignField: "_id", pipeline: [{ $project: { _id: 0, username: 1, name: 1 } }], as: "u" } },
           { $project: { userId: 1, score: 1, goals: 1, username: { $arrayElemAt: ["$u.username", 0] }, name: { $arrayElemAt: ["$u.name", 0] } } },
         ],

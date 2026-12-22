@@ -1,4 +1,4 @@
-// Database migrations (P1-01): numbered changes to the database (indexes now; new collections and the data copied
+// Database migrations: numbered changes to the database (indexes now; new collections and the data copied
 // into them later), each run once, in order, and recorded in the `migrations` collection. The deployed server runs
 // the new ones itself once it's answering requests (runAtStartup, from server.js), so a deploy needs nothing run by
 // hand. `npm run check:data` shows, read-only, what they'll do to a database before deploying them.

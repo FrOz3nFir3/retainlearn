@@ -54,7 +54,7 @@ export async function httpRefreshToken(req, res) {
     return res.status(401).json({ error: "Invalid refresh token." });
   }
 
-  // The session must still be live (P0-13): the account exists, and nothing has ended its sessions since this token
+  // The session must still be live: the account exists, and nothing has ended its sessions since this token
   // was issued (logging out, or a Google sign-in with the account's email).
   const user = await getUserById(decoded.id, { tokenVersion: 1 });
   if (!user || (user.tokenVersion ?? 0) !== (decoded.v ?? 0)) {
@@ -101,7 +101,7 @@ export async function httpPostAuthDetails(req, res) {
   });
 }
 
-// Sign up with a password. Only the sign-up fields are read (P0-07): anything else in the request, such as a Google id,
+// Sign up with a password. Only the sign-up fields are read: anything else in the request, such as a Google id,
 // progress or an _id, never reaches the new account.
 export async function httpCreateNewUser(req, res) {
   const { name, username: rawUsername, email: rawEmail, password: userPassword, confirmPassword } = req.body ?? {};
@@ -311,7 +311,7 @@ export async function httpUpdateUser(req, res) {
 
 export async function httpLoginUser(req, res) {
   const { loginIdentifier, password } = req.body ?? {};
-  // Only text is looked up. Anything else (an object, say) would be read by the database as a query (P0-10).
+  // Only text is looked up. Anything else (an object, say) would be read by the database as a query.
   if (typeof loginIdentifier !== "string" || loginIdentifier.trim() === "" || typeof password !== "string" || password === "") {
     return res.status(400).json({ error: "Please enter your email or username, and your password" });
   }
@@ -411,7 +411,7 @@ export async function httpLoginGoogleUser(req, res) {
   }
 }
 
-// Logging out ends the account's sessions on every device (P0-13): the token version moves on, so no refresh token
+// Logging out ends the account's sessions on every device: the token version moves on, so no refresh token
 // issued before now works. Access tokens already issued still work until they expire (3 hours at most).
 export async function httpLogoutUser(req, res) {
   clearSessionCookies(res);

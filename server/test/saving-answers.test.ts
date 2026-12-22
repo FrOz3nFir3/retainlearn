@@ -1,4 +1,4 @@
-// Saving a class's answers when the network misbehaves or two devices are in use (the P1-07 check-up): two saves at
+// Saving a class's answers when the network misbehaves or two devices are in use: two saves at
 // the same moment don't undo each other, a batch that arrives late still counts without moving the class back, one
 // sent twice counts once, and two classes finished at the same moment keep both subjects and count the streak once.
 import { after, before, test } from "node:test";

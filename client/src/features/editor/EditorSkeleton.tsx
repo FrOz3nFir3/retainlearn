@@ -1,4 +1,4 @@
-// The editor's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment the editor is opened,
+// The editor's skeleton: loaded with the app, so the route shows it the moment the editor is opened,
 // before the editor's own code arrives, and the editor shows it while the set, who you are and your suggestion load.
 // Built from the editor's real frame: the heading's placeholders (and Details, signed in), the note for a guest or a
 // reviewer (a contributor's is the same size), the tabs as they'll be (signed in, a reviewer's: most people editing a

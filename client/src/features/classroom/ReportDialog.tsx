@@ -1,4 +1,4 @@
-// "Report this set" (P0-14), from the classroom, and "Report this path" (P2-07, decision 13), from a path's page: why
+// "Report this set", from the classroom, and "Report this path" (decision 13), from a path's page: why
 // (one of core's reasons) and an optional note. One report per person; once enough people report one, it's taken out
 // of the lists until someone checks it. Sent, the dialog says thanks. Its author can't report their own (the server
 // says so, and that's shown). send: the report's request (the set's or the path's).

@@ -12,7 +12,7 @@
 // With nothing scoring, it carries on where you're furthest through (in another subject first), or starts something
 // new. Each period says why it's there, for the timetable bar and the coach.
 //
-// Your path's current step is the first period (paths), and a match the last (the stadium, PLAN 5.6: two classes and a
+// Your path's current step is the first period (paths), and a match the last (the stadium: two classes and a
 // match): a match in your stadium topic once you hold enough of your player cards there, else that topic's daily
 // penalties. Any match or the penalties ticks it off.
 import { fadingCount, studySetStats } from "./progress.ts";

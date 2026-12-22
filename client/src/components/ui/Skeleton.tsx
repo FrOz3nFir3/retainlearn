@@ -1,4 +1,4 @@
-// Loading placeholders shaped like what's coming, so nothing jumps when it arrives (PLAN 14.10). A page's skeleton is
+// Loading placeholders shaped like what's coming, so nothing jumps when it arrives. A page's skeleton is
 // built from its real frame (the same page header, sections, cards and headings that don't depend on the data) with
 // these parts where the data will go, and wrapped in Loading, which tells screen readers what's loading: a native
 // <progress> with no value, read as "busy" (guide: spinner). The shapes themselves are hidden from them (guide:

@@ -1,4 +1,4 @@
-// Database migrations (P1-01). Each runs once, in order, and is recorded; a dry run writes nothing; one that fails
+// Database migrations. Each runs once, in order, and is recorded; a dry run writes nothing; one that fails
 // isn't recorded and holds back the ones after it; one server at a time runs them. And the real ones: on an empty
 // database they make every index the models declare, they keep the indexes Mongoose made before them, and they
 // won't make a value unique while two accounts share it.

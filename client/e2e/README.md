@@ -10,6 +10,13 @@ people from the seed (`ada_author`, `lee_learner`):
 `lib.mjs` is what they share. Screenshots go to `e2e/shots/` (not in git). The setups and checks that write to the
 database directly only ever touch the local `retainlearn_e2e` (`lib.mjs` refuses any other).
 
+## In CI
+
+`node e2e/ci.mjs` (from `client/`) runs the checks that need no GPU, each with the fresh seed and setups it needs,
+starting the API and the dev server itself: CI's "browser" job runs it on every pull request. `node e2e/ci.mjs editor
+classroom` runs just those. It needs MongoDB on localhost and ports 3000 and 5173 free; the API it starts doesn't apply
+its limits to this machine's own address. The 3D checks and the looks aren't in it: run them by hand as below.
+
 ## Running them
 
 From the repository's root, with the server's usual local settings (the main README's Local development):

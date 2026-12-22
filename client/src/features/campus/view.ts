@@ -102,7 +102,7 @@ export function usePickView(): (in3d: boolean) => void {
   };
 }
 
-// The pages the 3D world stays behind (D-20), by their address: the campus itself, the subjects list over it, a
+// The pages the 3D world stays behind, by their address: the campus itself, the subjects list over it, a
 // subject's page as the inside of its building, a study set's page (its classroom, not its classes) over its room, and
 // skill paths, their list and a path's page, over the campus (their editor is a page of its own). And
 // an address the app doesn't know: its card over the campus (notFound: NoSuchPage, which useWorld knows by its route).

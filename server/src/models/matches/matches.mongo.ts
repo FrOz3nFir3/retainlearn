@@ -4,7 +4,7 @@ import type { Lean } from "#models/lean.ts";
 
 // A match in the stadium (Phase 4): dealt when it starts (POST /api/stadium/matches) and kept as dealt, so its finish
 // can be replayed and checked with the same cards and seed (core's replayMatch). Then what came of it. Kept after it
-// ends, for a recap, a rematch, and later ghosts and ratings (PLAN 6). Its indexes are made by migration 0007.
+// ends, for a recap, a rematch, and later ghosts and ratings. Its indexes are made by migration 0007.
 
 // A card as dealt (core's MatchCard): a set's question, its cost, level and power, its standard seconds, its number of
 // wrong answers, and why the bot holds it (theirs only).

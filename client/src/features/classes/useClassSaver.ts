@@ -82,7 +82,7 @@ export function useClassSaver(setId: string, mode: ClassMode, round: number | st
   // Leaving the class: what's waiting is saved, then your progress in the set is read again wherever it's shown next.
   // The saves' replies carry the items they changed, but not the class left halfway or the quizzes counted, and the
   // next class reads those: one carried on from a stale marker would number its batches as ones already saved, and the
-  // server would drop them (PLAN 14.11: when unsure, invalidate and fetch again). Your paths too: a path's steps, its Up
+  // server would drop them (when unsure, invalidate and fetch again). Your paths too: a path's steps, its Up
   // next and the list's progress follow the set's.
   useEffect(
     () => () => {

@@ -1,4 +1,4 @@
-// Editing a study set (PLAN 14.14, point 7): saves by its editors (its reviewers, its author among them), suggestions
+// Editing a study set: saves by its editors (its reviewers, its author among them), suggestions
 // from everyone else and their review change by change, history with undo, its reviewers and reports. The rules are
 // core's (studySetChanges.ts); here they meet the database:
 // - a set is written in one update, on condition that nothing else wrote it since it was read (updatedAt, which every
@@ -117,7 +117,7 @@ export const saveChanges = (setId: string, by: string, changes: readonly Change[
 export type Made = { status: "made"; _id: string } | { status: "cap"; perDay: number } | { status: "taken" };
 export const takenMessage = (name: SetName) => `${name.category} already has a set called ${name.topic}: ${name.subtopic}. Give this one another name.`;
 
-// A new, empty set (its editor opens next), with a "created" entry in its history. New accounts (P0-14) make fewer a
+// A new, empty set (its editor opens next), with a "created" entry in its history. New accounts make fewer a
 // day, and theirs start unlisted until the account is trusted. A name already taken in that subject is refused.
 export async function createStudySet(by: string, name: SetName): Promise<Made> {
   const author = oid(by);
@@ -341,7 +341,7 @@ export async function removeReviewer(setId: string, username: string, by: string
 
 // ---------- reports ----------
 
-// "Report this set" (P0-14): one report per person per set (sending again changes nothing); once enough different people
+// "Report this set": one report per person per set (sending again changes nothing); once enough different people
 // have reported it, the set is unlisted until someone looks. Not your own set.
 export async function reportSet(setId: string, by: string, body: { reason: StudySetReportBody["reason"]; note: string }): Promise<"done" | "missing" | "own"> {
   const set = await StudySet.findById(oid(setId), { author: 1 }).lean<{ author?: Types.ObjectId }>();

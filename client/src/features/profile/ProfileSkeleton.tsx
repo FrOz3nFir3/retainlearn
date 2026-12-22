@@ -1,4 +1,4 @@
-// Your profile's skeleton (PLAN 14.15), and the parts of a profile's frame both profiles use: the card with who you
+// Your profile's skeleton, and the parts of a profile's frame both profiles use: the card with who you
 // are, a section's box, and a study set someone made; and your Display section's rows. Loaded with the app, so /profile
 // shows it the moment it's opened; your details come with the session, so the page itself only waits for the sets you
 // made (their list's placeholder is here too) and your campus's settings (Display's campus and sky).

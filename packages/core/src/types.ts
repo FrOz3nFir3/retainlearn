@@ -1,6 +1,6 @@
-// The shapes the rules read: a study set, and your progress in it, as the server stores them (PLAN 14.3b) and the API
+// The shapes the rules read: a study set, and your progress in it, as the server stores them and the API
 // sends them. Written by hand, not inferred from Zod, because nothing checks them while the app runs: they come from
-// our own database (PLAN 14.15).
+// our own database.
 
 // A moment: a Date from the database, or an ISO string or a timestamp from JSON.
 export type DateLike = Date | string | number;

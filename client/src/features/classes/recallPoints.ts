@@ -1,4 +1,4 @@
-// Recall points: a flashcard's answer split into the parts you mark as remembered in a review (PLAN 5.x). It reads the
+// Recall points: a flashcard's answer split into the parts you mark as remembered in a review. It reads the
 // answer's structure (bold lead-ins, lists, titled parts, code), so it needs the browser's DOM, and lives here rather
 // than in packages/core. The answer is parsed into a document that's never shown, so nothing in it runs; a point's html
 // is shown later through RichText, which sanitizes it.

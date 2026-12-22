@@ -1,4 +1,4 @@
-// The editor's quiz questions on your changes (PLAN 14.14): a list to search and to narrow (in the address,
+// The editor's quiz questions on your changes: a list to search and to narrow (in the address,
 // ?flashcard=: one flashcard's questions, so a flashcard's count links here, the ones not linked, or the ones with no
 // "why"), each with its right answer, its options, its why (the flashcard that teaches it, or an explanation) and its
 // difficulty, marked while your changes to it aren't saved, with its Undo; and its buttons: edit, move up or down,

@@ -1,4 +1,4 @@
-// Pasting several flashcards or quiz questions at once (paste.ts reads them; PLAN 14.14, point 3): the text, what it
+// Pasting several flashcards or quiz questions at once (paste.ts reads them): the text, what it
 // found as you type, what can't be read and where, and for questions the flashcard to link them to. They're added to
 // your changes at the end of the list, as many as one save takes.
 import { useId, useMemo, useState } from "react";

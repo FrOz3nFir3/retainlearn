@@ -1,4 +1,4 @@
-// The campus's summaries (PLAN 14.3b, 14.10), worked out with the shared rules from your progress and the study sets'
+// The campus's summaries, worked out with the shared rules from your progress and the study sets'
 // counts: each subject's numbers, and today's timetable and fading cards (and, back after days away, those that started
 // fading meanwhile).
 import { dayKey, fadingByTopic, isFading, pathPeriod, pathProgress, planDay, studiesTopic, subjectStats, testedOutKey, topicsAfterClass, topicsOf } from "@retainlearn/core";
@@ -105,7 +105,7 @@ export async function planToday(
   return { timetable, fading: fadingByTopic(sets, progress, when), faded: since ? fadedSince(sets, progress, when, since) : 0 };
 }
 
-// The path you follow (P2-07), while you can still see it: where you are along it, for the campus (its trail and tile),
+// The path you follow, while you can still see it: where you are along it, for the campus (its trail and tile),
 // the coach and the report card, and its current step as today's first period (planToday). Three reads: the path, its
 // steps' sets, and your progress in them; your test outs come with your player.
 export async function followedPath(userId: string, paths: PlayerDoc["paths"] | undefined, when: When): Promise<{ summary: CampusPath; period: PathPeriod | null } | null> {

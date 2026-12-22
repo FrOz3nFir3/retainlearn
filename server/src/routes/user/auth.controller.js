@@ -18,7 +18,7 @@ export const ACCESS_TOKEN_MAX_AGE_MS =
 const REFRESH_TOKEN_MAX_AGE_MS =
   REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000;
 
-// Tokens carry the account's token version (`v`) from when they were issued (P0-13). Logging out moves the account's
+// Tokens carry the account's token version (`v`) from when they were issued. Logging out moves the account's
 // version on, and a refresh token with an older one is refused (httpRefreshToken), so every session ends. Accounts
 // and tokens from before versions existed have none, which counts as 0.
 export function createAccessToken(id, version = 0) {

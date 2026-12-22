@@ -1,5 +1,5 @@
 // What the new study endpoints accept and return, shared with the client so both sides agree on every field
-// (PLAN 14.15). What they accept is a Zod schema, which the server checks every request against; its type is inferred
+//. What they accept is a Zod schema, which the server checks every request against; its type is inferred
 // from it. What they return is a plain type: it comes from our own server, so nothing checks it while the app runs.
 import { ObjectIdHex, SubjectName, TimeZone, z } from "./schemas.ts";
 import { MAX_RECALL_POINTS } from "./answers.ts";
@@ -114,7 +114,7 @@ export type SaveAnswersBody = z.input<typeof SaveAnswers>;
 // GET /api/study-sets/:id: a study set's content, in the new names. answer is the right answer to a question, and
 // wrongAnswers the others offered with it; difficulty (null: Auto) and explanation ("" for none) are its editors';
 // a flashcard's recall: how its answer is reviewed, when someone changed what was worked out (null: as worked out).
-// version: the content's, changed by a save, an accepted suggestion or an undo (PLAN 14.14). author and updatedBy:
+// version: the content's, changed by a save, an accepted suggestion or an undo. author and updatedBy:
 // their public names (null when the account is gone); reviewers: how many review its changes (who they are is for them).
 export type PersonShown = { username: string; name: string };
 export type StudySetContent = {
@@ -183,7 +183,7 @@ export type ReportCardSet = {
   quiz: { started: number; finished: number };
   lastAt: string | null;
 };
-// skills: the paths' skills you've earned (P2-07), each with its path's title as it was, the earliest first.
+// skills: the paths' skills you've earned, each with its path's title as it was, the earliest first.
 // trophies: from timed matches against bots, in every topic of the stadium.
 export type ReportCard = { xp: number; level: number; streak: { count: number; freezes: number }; subjects: number; trophies: number; sets: ReportCardSet[]; skills: { pathId: string; title: string; at: string }[] };
 
@@ -233,7 +233,7 @@ export type StudySetMade = { _id: string };
 export const AUTHORED_PER_PAGE = 9;
 export const AuthoredSetsQuery = z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) });
 
-// POST /api/study-sets/:id/report: "Report this set" (P0-14), with a reason and an optional note. The reasons are the
+// POST /api/study-sets/:id/report: "Report this set", with a reason and an optional note. The reasons are the
 // ones the reports collection keeps (studySetReports.mongo.js).
 export const REPORT_REASONS = ["spam", "offensive", "wrong", "other"] as const;
 export const REPORT_NOTE_MAX = 500;
@@ -243,7 +243,7 @@ export const StudySetReport = z.object({
 });
 export type StudySetReportBody = z.input<typeof StudySetReport>;
 
-// ---------- Editing a study set (PLAN 14.14, point 7; the rules in studySetChanges.ts) ----------
+// ---------- Editing a study set (the rules in studySetChanges.ts) ----------
 // version: the content's version the editor started from (StudySetContent.version).
 
 // POST /api/study-sets/:id/changes: a save by one of the set's editors (its reviewers, its author among them), applied
@@ -419,7 +419,7 @@ export type Campus = {
     // and how many of your player cards started fading meanwhile (faded). null when your last class was today or
     // yesterday.
     away: { days: number; endedStreak: number; faded: number } | null;
-    // The path you follow (P2-07), while you can see it: how far along it you are, and its current step (null once
+    // The path you follow, while you can see it: how far along it you are, and its current step (null once
     // every step is done), for the campus's trail and tile, the coach and the report card.
     path: CampusPath | null;
   };
@@ -431,7 +431,7 @@ export type Campus = {
   today: { xp: number; answers: number };
 };
 
-// ---------- Paths (P2-07): /api/paths ----------
+// ---------- Paths: /api/paths ----------
 
 // Someone named on a path: its author, an editor, someone who suggested a change.
 export type PathPerson = { _id: string; username: string; name: string };
@@ -492,7 +492,7 @@ export type PathView = Omit<PathVersion, "steps"> & {
   } | null;
 };
 
-// POST /api/paths  PathContent: a new path, yours, answered with its id (201). As with study sets (P0-14), a new
+// POST /api/paths  PathContent: a new path, yours, answered with its id (201). As with study sets, a new
 // account makes fewer a day, and its public paths are unlisted (out of the lists, open by link) for its first days.
 export type NewPath = { _id: string };
 

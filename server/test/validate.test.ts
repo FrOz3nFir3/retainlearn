@@ -1,4 +1,4 @@
-// Checking what a request sends (PLAN 14.15): validate() runs a route's Zod schemas before it, replies 400 with the
+// Checking what a request sends: validate() runs a route's Zod schemas before it, replies 400 with the
 // reason when something doesn't fit, and hands the route only the fields its schemas list.
 import { test } from "node:test";
 import assert from "node:assert/strict";

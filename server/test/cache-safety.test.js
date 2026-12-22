@@ -1,6 +1,6 @@
 import "./cache-on.js"; // first: the cache is on for this file
-// With the server's Redis cache on: a response only ever goes to someone allowed to see it (P0-08), a set's suggestions
-// need a login (P0-09), and the cached lists of sets change as soon as a set does. Each check asks as one user, then
+// With the server's Redis cache on: a response only ever goes to someone allowed to see it, a set's suggestions
+// need a login, and the cached lists of sets change as soon as a set does. Each check asks as one user, then
 // again as another.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -96,7 +96,7 @@ test("a profile's subjects, cached, change as soon as a set is made in a new one
   assert.ok((await after.json()).subjects.includes("Geology"));
 });
 
-test("a cached response lives a minute at most (PLAN 14.11), not hours", async () => {
+test("a cached response lives a minute at most, not hours", async () => {
   await getAndCache("/api/users/lee_learner");
   const keys = await redis.keys("app:*");
   assert.ok(keys.length > 0, "something is cached");

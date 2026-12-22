@@ -1,4 +1,4 @@
-// The daily penalties (/stadium/penalties, PLAN 5.7), full screen: today's five questions in a topic, the same for
+// The daily penalties (/stadium/penalties), full screen: today's five questions in a topic, the same for
 // everyone, as a penalty shootout. Your striker waits behind the ball while you answer; a right answer in time scores, a
 // wrong one (or the clock running out) is saved, wide, over the bar or off the post. Each penalty has its own clock, and
 // a quicker goal scores more (60, and up to 40 for speed). The next comes by itself a few seconds after the call (longer

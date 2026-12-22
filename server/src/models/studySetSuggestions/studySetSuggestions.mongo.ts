@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import type { InferSchemaType, Types } from "mongoose";
 import type { Lean } from "#models/lean.ts";
 
-// Changes to a study set suggested by someone who can't edit it (PLAN 14.14, point 7): one open suggestion per person
+// Changes to a study set suggested by someone who can't edit it: one open suggestion per person
 // per set (sending again replaces its changes and sends it back to the start of review; withdrawing deletes it), each
 // change accepted or declined on its own by the set's reviewers ("clashed": accepted, but its item had changed since, so
 // not applied). changes: core's (studySetChanges.ts), each with its own

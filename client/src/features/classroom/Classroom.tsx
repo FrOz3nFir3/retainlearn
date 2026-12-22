@@ -81,7 +81,7 @@ export default function Classroom() {
   const waiting =
     session === "checking" || (signedIn && (progress.isLoading || (!campus.data && !campus.isError) || (!!inPath && !path.data && !path.isError) || (holdsCards && hub.isLoading))) || study.loading;
   if (!set.data || waiting) return <ClassroomSkeleton />;
-  // In 3D, a classroom whose subject is on your campus is a panel over its room, in its building (D-20).
+  // In 3D, a classroom whose subject is on your campus is a panel over its room, in its building.
   const overRoom = world.shown && world.view.kind === "room";
   return (
     <ClassroomView

@@ -1,6 +1,6 @@
 // What studying earns: XP for each answer, a bonus for finishing the day's timetable, levels from XP, and the daily
 // streak. The server works these out from the answers it saves, never from an XP figure the client sends.
-// Practice is marked in the browser (D-01), so what the server can't check, such as how many recall points
+// Practice is marked in the browser, so what the server can't check, such as how many recall points
 // a review asked, is capped.
 import { daysBetween } from "./days.ts";
 import type { Day } from "./types.ts";

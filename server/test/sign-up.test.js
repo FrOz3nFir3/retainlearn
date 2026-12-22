@@ -1,4 +1,4 @@
-// Sign-up takes only its own fields (P0-07), and emails are checked as plain addresses before anything else. The
+// Sign-up takes only its own fields, and emails are checked as plain addresses before anything else. The
 // domain and mailbox check (email-deep-validator, which looks up DNS and talks to mail servers) is stood in for, so
 // these tests stay offline.
 import { after, before, beforeEach, mock, test } from "node:test";

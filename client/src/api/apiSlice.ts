@@ -23,7 +23,7 @@ const baseQuery = fetchBaseQuery({
 });
 type Result = QueryReturnValue<unknown, FetchBaseQueryError, FetchBaseQueryMeta>;
 
-// Session and CSRF refreshes are shared (P0-15). When a session expires, every query that fails at that moment waits
+// Session and CSRF refreshes are shared. When a session expires, every query that fails at that moment waits
 // for one refresh, instead of each starting its own. Each refresh also replaces the CSRF cookie, so separate ones could
 // leave a retry holding a token that no longer matched. A shared refresh has its own abort signal, so one query being
 // cancelled doesn't cancel it for the others.

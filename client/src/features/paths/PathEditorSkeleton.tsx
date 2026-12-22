@@ -1,4 +1,4 @@
-// The path editor's skeleton (PLAN 14.15): loaded with the app, so /paths/new and /paths/:id/edit show it the moment
+// The path editor's skeleton: loaded with the app, so /paths/new and /paths/:id/edit show it the moment
 // they're opened, before the editor's code (and the path) arrive. Built from the editor's real frame (PathEditor.tsx):
 // its heading ("New path", or a placeholder for the path's title), the fields' box with each field's label and shape,
 // the steps' heading, and the footer with its buttons.

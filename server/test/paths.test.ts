@@ -1,7 +1,7 @@
-// Paths (P2-07, TRACKER step 4, the 14 decisions of 2026-11-27): made and opened, listed and searched, edited by their
+// Paths (the 14 decisions of 2026-11-27): made and opened, listed and searched, edited by their
 // editors against the version they opened, suggested to (one open each, accepted into the path as it is now, or
 // declined), followed (its subject put on your campus), tested out of step by step, their skill claimed, deleted,
-// copied and reported; and a new account's limits, as for study sets (P0-14).
+// copied and reported; and a new account's limits, as for study sets.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";

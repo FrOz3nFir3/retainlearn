@@ -1,9 +1,9 @@
 name: Tests
 
 # Runs on every pull request: the server's API tests, the client's type check, unit tests and build, the shared study
-# rules' type check and tests, and a build and start of the server's Docker image. A merge to main deploys production (deploy.yml) with no
-# tests of its own, so this is the gate: protect `main` and require all four checks ("api", "client", "core" and
-# "image") to pass before merging.
+# rules' type check and tests, a build and start of the server's Docker image, and the browser checks that need no GPU.
+# A merge to main deploys production (deploy.yml) with no tests of its own, so this is the gate: protect `main` and
+# require all five checks ("api", "client", "core", "image" and "browser") to pass before merging.
 on:
   pull_request:
 
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mongo:
-        image: mongo:8
+        image: mongo:9
         ports:
           - 27017:27017
         options: >-
@@ -91,11 +91,54 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The API keeps its limits in memory here (no Redis): client/e2e/ci.mjs starts it again for each fresh seed.
+    services:
+      mongo:
+        image: mongo:9
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The Node that production runs (the Dockerfile's).
+          node-version: 26.15.1
+          cache: npm
+          cache-dependency-path: |
+            client/package-lock.json
+            server/package-lock.json
+            packages/core/package-lock.json
+      # The shared rules' own packages (Zod) first: the client and the server link to them (file:../packages/core).
+      - run: npm ci --omit=dev --prefix ../packages/core
+      - run: npm ci --prefix ../server
+      - run: npm ci
+      # Each check with the seed and setups it needs, on the API and the client's dev server (e2e/README.md). The
+      # runner's machine has Chrome installed; it runs headless, without WebGL, so the 3D checks stay out.
+      - run: node e2e/ci.mjs
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - name: The checks' screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-check-shots
+          path: client/e2e/shots/
+          if-no-files-found: ignore
+
   image:
     runs-on: ubuntu-latest
     services:
       mongo:
-        image: mongo:8
+        image: mongo:9
         ports:
           - 27017:27017
         options: >-

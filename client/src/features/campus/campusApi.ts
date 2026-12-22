@@ -1,4 +1,4 @@
-// The campus's data (PLAN 14.10): one call for everything it shows, for the browser's time zone, so "today" is the
+// The campus's data: one call for everything it shows, for the browser's time zone, so "today" is the
 // player's day. Fetched again when the tab comes back into view (the day may have turned) and after a saved batch
 // of answers (the Campus tag, classesApi.ts).
 import { useMemo } from "react";

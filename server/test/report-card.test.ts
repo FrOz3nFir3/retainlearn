@@ -1,4 +1,4 @@
-// The report card (PLAN 14.10): your progress in every set you've started, and your player's totals, in one call, for
+// The report card: your progress in every set you've started, and your player's totals, in one call, for
 // signed-in players. Reading it never makes a player.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";

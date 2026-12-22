@@ -1,4 +1,4 @@
-// The report card's numbers (PLAN 14.10), worked out with the shared rules, so they agree with the campus and the
+// The report card's numbers, worked out with the shared rules, so they agree with the campus and the
 // classroom: each set you've started, as its row shows it, and the overview across them. A set here is counted (its
 // titles and counts are copied onto your progress), so no set's content is read.
 import { fadingCount, isPlayerCard, studySetStats, studySetStatus } from "@retainlearn/core";

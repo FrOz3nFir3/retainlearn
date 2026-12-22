@@ -1,4 +1,4 @@
-// Your changes, said plainly (PLAN 14.14): the bar across the editor while any aren't saved or sent ("5 changes not
+// Your changes, said plainly: the bar across the editor while any aren't saved or sent ("5 changes not
 // saved yet. Only you can see them.", with Review, Discard all, and Save changes or Suggest changes), the note on
 // coming back to changes kept on this device, the note while your suggestion waits for review, and the dialogs they
 // open: the list of your changes (each with its Undo), sending a suggestion with a note, and the questions asked first.
@@ -140,7 +140,7 @@ const savedText = (outcome: Extract<Outcome, { ok: true }>) => {
   return `${first}${clash}${stale}`;
 };
 
-// Deleting a big part of the set asks first (PLAN 14.14, point 2).
+// Deleting a big part of the set asks first.
 function BigDelete({ base, changes: list, onClose, onConfirm }: { base: EditableSet; changes: readonly Change[]; onClose: () => void; onConfirm: () => void }) {
   const counts = bigDelete(base, list) ?? { flashcards: 0, questions: 0 };
   const parts = [

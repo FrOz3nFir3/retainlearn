@@ -1,7 +1,7 @@
 // A path's page (/paths/:id): where you are along it, its steps, following it, Up next for its current step, testing
 // out of a step, its skill, its suggestions and history. Editors edit it and decide on suggestions; anyone else signed
-// in suggests changes or copies it. In 3D, the side panel over the campus (D-20).
-// Decisions of 2026-11-27 (TRACKER step 4): a declined suggestion's note and outcome shown to its suggester, and
+// in suggests changes or copies it. In 3D, the side panel over the campus.
+// Decisions of 2026-11-27: a declined suggestion's note and outcome shown to its suggester, and
 // "Report this path". A path with a final exam earns its skill by winning the exam's match in the stadium; one without,
 // by claiming it once every step is done.
 import { useMemo, useState } from "react";

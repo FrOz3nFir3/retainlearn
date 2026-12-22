@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import type { InferSchemaType, Types } from "mongoose";
 import type { Lean } from "#models/lean.ts";
 
-// A study set's history (PLAN 14.14, point 7): one document per save, accepted suggestion or undo, out of the set's own
+// A study set's history: one document per save, accepted suggestion or undo, out of the set's own
 // `logs[]` so the set stops growing with every edit. Read a page at a time, newest first.
 // - v 2, from the editing API: `changes` are core's (studySetChanges.ts) as the save applied them, each with its before,
 //   so an editor can undo it. suggestion: whose suggestion it was, when an editor accepted one. undoes: the entry an

@@ -1,4 +1,4 @@
-// The campus (PLAN 14.10): everything it shows, in one call. Two point reads on most loads (your player and today's
+// The campus: everything it shows, in one call. Two point reads on most loads (your player and today's
 // activity); at the day's first load the timetable and fading cards are drawn up from your progress, and kept.
 import type { Request, Response } from "express";
 import { AddSubject, CampusQuery, CoachPatch, SettingsPatch, SubjectParams, SubjectTopicsPatch, dayKey, daysSince, studiedTopics, studiesTopic, subjectStatus } from "@retainlearn/core";

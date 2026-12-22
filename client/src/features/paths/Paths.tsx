@@ -1,7 +1,7 @@
 // Skill paths (/paths): study sets in order that add up to a skill. Search, a subject's (?subject=, from a subject's
 // page), yours (?mine=1, signed in), 12 a page; each path's card says what it holds and, signed in, how far along it
 // you are. The search, the filter and the page are in the address, as the subjects list's are. In 3D, a panel over the
-// campus (D-20), as the subjects list.
+// campus, as the subjects list.
 import { Link, useSearchParams } from "react-router-dom";
 import type { PathListing } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";

@@ -1,4 +1,4 @@
-// The editing API (PLAN 14.14, point 7): what it reads that today's data doesn't have yet.
+// The editing API: what it reads that today's data doesn't have yet.
 // - Each study set's `contentAt`, the content's version, from `updatedAt` where it has none (updatedAt itself is left as
 //   it is).
 // - Its history: each set's `logs[]` copied into `study_set_history` as `v: 1` entries, as they were written (the same
@@ -9,7 +9,7 @@
 //   yours lately, for the daily cap. The `setId + at` index from 0003 goes.
 // Copies only add what isn't there yet (by _id), so running it again changes nothing, and the second copy as the old
 // editor goes (0009, with the new one) only adds what it wrote since. The old `logs` and `reviewQueue` stay in the sets
-// until you decide (D-15).
+// until you decide.
 import { ensureIndex } from "./ensureIndex.js";
 
 export const id = "0008-editing";

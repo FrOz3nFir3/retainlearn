@@ -1,4 +1,4 @@
-// /api/paths: paths (P2-07). The lists, a path's page and its history for everyone (a private path for its editors
+// /api/paths: paths. The lists, a path's page and its history for everyone (a private path for its editors
 // only); everything else for whoever's signed in.
 import { Router } from "express";
 import { requireAuthenticationWithCSRF } from "#middleware/auth.middleware.js";

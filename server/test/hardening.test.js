@@ -1,5 +1,5 @@
-// Smaller fixes: the HTTPS redirect stops the request (P0-11), request bodies are capped at 1 MB (P0-12), and the
-// history search takes text, not patterns (P0-16).
+// Smaller fixes: the HTTPS redirect stops the request, request bodies are capped at 1 MB, and the
+// history search takes text, not patterns.
 import { after, before, mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { startApi } from "./helpers.js";

@@ -1,4 +1,4 @@
-// The editor's calls (PLAN 14.14 point 7): the set comes from GET /api/study-sets/:id (the classroom's call); the rest
+// The editor's calls: the set comes from GET /api/study-sets/:id (the classroom's call); the rest
 // is under /api/study-sets/:id:
 // - changes: one of its editors' saves (its reviewers, the author among them), applied as one write;
 // - suggestions: everyone else's one open suggestion (suggestions/mine, sent or withdrawn), and a reviewer's decision

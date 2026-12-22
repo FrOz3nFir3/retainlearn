@@ -1,4 +1,4 @@
-// The rate limits (P0-10): they count each visitor by an address the visitor can't make up, a "strike" (one time over a
+// The rate limits: they count each visitor by an address the visitor can't make up, a "strike" (one time over a
 // limit) is remembered for 12 hours, sign-ins count only the tries that fail, and Redis failing never fails a request.
 // The tests share one address and run in order: the last one takes Redis away.
 import { after, before, test } from "node:test";

@@ -1,4 +1,4 @@
-// Editing a study set (PLAN 14.14, point 7): its editors' saves, applied in one write with one history entry, clashing
+// Editing a study set: its editors' saves, applied in one write with one history entry, clashing
 // change by change with what others changed meanwhile; everyone else's one open suggestion, replaced or withdrawn, and
 // its review change by change; undo; the limits; its reviewers and reports; and the content version, moved by edits
 // only. Runs on the fixtures (fixtures.js): a set with its history and the old queue's suggestion, as 0008 copied them

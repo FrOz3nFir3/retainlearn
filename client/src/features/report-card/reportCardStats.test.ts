@@ -1,4 +1,4 @@
-// The report card's numbers (PLAN 14.10): each set's row and the overview, from the report card's data.
+// The report card's numbers: each set's row and the overview, from the report card's data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReportCard, ReportCardSet } from "@retainlearn/core";

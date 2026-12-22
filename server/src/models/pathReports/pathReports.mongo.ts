@@ -1,7 +1,7 @@
 import { Schema, model } from "mongoose";
 import { REPORT_REASONS } from "@retainlearn/core";
 
-// "Report this path" (P2-07, decision 13), as a study set's report (studySetReports.mongo.js): one per person per path,
+// "Report this path" (decision 13), as a study set's report (studySetReports.mongo.js): one per person per path,
 // and enough of them from different people unlist the path until it's checked (config/trust.config.js). Its index is
 // made by migration 0006.
 const pathReportSchema = new Schema(

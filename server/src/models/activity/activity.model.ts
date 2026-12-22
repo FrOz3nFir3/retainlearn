@@ -1,4 +1,4 @@
-// Your activity, one document per day (PLAN 14.3b): the day's timetable and fading player cards, worked out at its first load
+// Your activity, one document per day: the day's timetable and fading player cards, worked out at its first load
 // so they don't reshuffle, then what you did.
 import { Types } from "mongoose";
 import Activity from "#models/activity/activity.mongo.ts";

@@ -1,4 +1,4 @@
-/* The new screens' design system (PLAN 14.13): colour roles, and the CSS the building blocks in components/ui need
+/* The new screens' design system: colour roles, and the CSS the building blocks in components/ui need
    that utility classes can't say. Built to the modern web guidance.
 
    Colour by role, each a light and a dark value in one place (light-dark()): color-scheme picks which, and every role

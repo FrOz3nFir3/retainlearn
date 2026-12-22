@@ -1,4 +1,4 @@
-// Your changes that clash with someone else's (PLAN 14.14, point 4): someone saved changes to the same things after you
+// Your changes that clash with someone else's: someone saved changes to the same things after you
 // made yours, so yours wait at the top of the editor until you settle each one: keep theirs (yours is dropped), or use
 // yours (made in your changes over theirs, live when you save). Each shows both sides: theirs, live now, and yours.
 import { useId } from "react";

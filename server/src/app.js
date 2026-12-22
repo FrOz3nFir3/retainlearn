@@ -72,7 +72,7 @@ app.use((req, res, next) => {
 app.use(compression({ threshold: 1024 }));
 
 // Essential middleware
-// Request bodies up to 1 MB (P0-12). The biggest study set's flashcards and questions together come to about 200 KB.
+// Request bodies up to 1 MB. The biggest study set's flashcards and questions together come to about 200 KB.
 app.use(express.json({ limit: "1mb" }));
 // Locally the API also serves a build of the site (server/public, where the client's build goes) for the build checks.
 // In production the site is Cloudflare Pages', so the API answers only its own routes.

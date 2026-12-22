@@ -1,4 +1,4 @@
-// The new endpoints' view of study sets (PLAN 14.3b), and the one place that reads and writes their stored fields: for
+// The new endpoints' view of study sets, and the one place that reads and writes their stored fields: for
 // studying, and for editing (editableOf, storedOf). They have the API's names since migration 0010.
 import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
@@ -7,7 +7,7 @@ import { escapeRegex } from "#utils/textNormalization.js";
 import { SEARCH_FOUND_MAX, SUBJECTS_PER_PAGE, plainText, sameTopic, topicsOf } from "@retainlearn/core";
 import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSearch, SubjectSet, TopicCount } from "@retainlearn/core";
 
-// The sets shown in the subjects, on a subject's page, in the sitemap and in paths (P0-14): every set except unlisted
+// The sets shown in the subjects, on a subject's page, in the sitemap and in paths: every set except unlisted
 // ones whose day to be listed (`listAt`) hasn't come. Sets from before `listed` existed have no such field, so they show.
 export const listedFilter = (now = new Date()) => ({ $or: [{ listed: { $ne: false } }, { listAt: { $lte: now } }] });
 // The same as a yes/no, for a set already read.
@@ -28,7 +28,7 @@ export const nameTaken = async (name: SetName, except?: Types.ObjectId): Promise
 export const isNameTakenError = isDuplicateKey;
 
 // A new set: empty, its author its first reviewer (the schema's default), its content version from now. `listing`: a
-// new account's set starts unlisted until the account is trusted (P0-14).
+// new account's set starts unlisted until the account is trusted.
 export async function insertStudySet(name: SetName, author: Types.ObjectId, at: Date, listing: { listed: false; listAt: Date } | null): Promise<Types.ObjectId> {
   const set = await StudySet.create({ category: name.category, topic: name.topic, subtopic: name.subtopic, author, contentAt: at, ...listing });
   return set._id;
@@ -65,7 +65,7 @@ export type StoredSet = {
   questions?: StoredQuestion[];
 };
 
-// The content's version: contentAt, moved only by edits (PLAN 14.14, point 7); updatedAt for a set from before it.
+// The content's version: contentAt, moved only by edits; updatedAt for a set from before it.
 const versionOf = (set: { contentAt?: Date; updatedAt?: Date }) => {
   const at = set.contentAt ?? set.updatedAt;
   return at ? new Date(at).getTime() : 0;
@@ -119,7 +119,7 @@ type Shown = { username?: string; name?: string } | null | undefined;
 const shown = (p: Shown) => (p?.username ? { username: p.username, name: p.name || p.username } : null);
 const iso = (d: Date | undefined) => (d ? new Date(d).toISOString() : null);
 // Who made a set and who changed it last, looked up in the same round trip, as their public name only. Only those two
-// fields leave the users collection (PLAN 14.11, MongoDB rule 5): the whole account was read, password hash included.
+// fields leave the users collection: the whole account was read, password hash included.
 const person = (field: string) => [
   { $lookup: { from: "users", localField: field, foreignField: "_id", pipeline: [{ $project: { _id: 0, username: 1, name: 1 } }], as: field } },
   { $set: { [field]: { $let: { vars: { p: { $arrayElemAt: [`$${field}`, 0] } }, in: { username: "$$p.username", name: "$$p.name" } } } } },
@@ -216,7 +216,7 @@ export async function countedSets(categories: readonly string[], setIds: readonl
 // order they were added: a building's size on the 3D campus counts the sets in the topics you study there.
 // One aggregation.
 // lean-ctx: it reads the subjects' sets on each campus load (8 sets in production); cache it per subject, or index the
-// category, once there are thousands (P1-12).
+// category, once there are thousands.
 export async function subjectTopics(categories: readonly string[]): Promise<Map<string, TopicCount[]>> {
   if (!categories.length) return new Map();
   const rows = await StudySet.aggregate<{ _id: string; topics: string[] }>([
@@ -237,7 +237,7 @@ export async function subjectSets(name: string): Promise<SubjectSet[]> {
 // aggregation. search: the subjects with a word in their name, or in one of their topics, that starts with it, in any
 // case; found: the first topic it matched in a subject with two or more, when the name didn't match.
 // lean-ctx: it reads every listed set (8 in production, 2026-11-25); index the category, or use a search index, when
-// there are thousands (P1-12 checks the hot queries).
+// there are thousands.
 export async function subjectsPage(search: string, page: number, perPage = SUBJECTS_PER_PAGE): Promise<{ subjects: SubjectListing[]; total: number }> {
   const words = search ? new RegExp(`(?:^|\\s)${escapeRegex(search)}`, "i") : null;
   type Row = { _id: string; sets: number; flashcards: number; questions: number; updatedAt?: Date | null; topics: string[] };
@@ -353,7 +353,7 @@ export async function authoredSetsPage(author: Types.ObjectId, skip: number, lim
 // not). Each with its subject, topic and subtitle, whether it's listed, and how many questions it has; grouped into
 // topics by the caller (core's arenaKey, which also evens out spacing). One read.
 // lean-ctx: every listed set's row on each stadium visit (8 sets in production, 2026-11-29); group in the database,
-// or keep topics' counts, once there are thousands (P1-12).
+// or keep topics' counts, once there are thousands.
 export type StadiumSetRow = { _id: string; category: string; topic: string; subtopic: string; listed: boolean; questions: number; questionIds: string[] };
 export async function stadiumSets(userId: string | null, studied: readonly string[]): Promise<StadiumSetRow[]> {
   const yours = userId ? [{ author: new Types.ObjectId(userId) }, { _id: { $in: studied.filter((id) => Types.ObjectId.isValid(id)).map((id) => new Types.ObjectId(id)) } }] : [];

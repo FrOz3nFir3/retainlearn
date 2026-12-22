@@ -1,4 +1,4 @@
-// The stadium (Phase 4, TRACKER step 5, the 14 decisions of 2026-11-29): its page for everyone, your player cards,
+// The stadium (decided 2026-11-29): its page for everyone, your player cards,
 // training, the daily penalties (one try, the same five for everyone, the table), and matches dealt here and checked
 // by replaying them (trophies, the ladder, leaving, relaxed, the final exam's refusals).
 import { after, before, test } from "node:test";

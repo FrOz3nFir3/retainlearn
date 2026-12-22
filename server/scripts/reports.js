@@ -1,4 +1,4 @@
-// Lists the study sets people have reported ("Report this set", P0-14), most reported first. Read-only.
+// Lists the study sets people have reported ("Report this set"), most reported first. Read-only.
 //
 //   npm run reports
 //

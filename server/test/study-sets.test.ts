@@ -1,4 +1,4 @@
-// Studying a set (P1-07, PLAN 14.10): its content in the new names, your progress in it, and saving a class's answers.
+// Studying a set: its content in the new names, your progress in it, and saving a class's answers.
 // They're saved in batches, safe to send twice, logged, and counted in today's activity. At a class's end come the
 // streak and the campus's summary.
 import { after, before, test } from "node:test";

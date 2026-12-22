@@ -1,4 +1,4 @@
-// The stadium's skeleton (PLAN 14.15): loaded with the app, so /stadium shows it the moment it's opened, before its own
+// The stadium's skeleton: loaded with the app, so /stadium shows it the moment it's opened, before its own
 // code arrives. Built from the page's real frame: its heading, the "Questions from" bar, the Play | Player cards tabs,
 // Up next, the daily penalties and training tiles, and the opponents' rows, in their shapes, the words that don't
 // change as they are. In 3D, a panel over the campus (as the paths list).

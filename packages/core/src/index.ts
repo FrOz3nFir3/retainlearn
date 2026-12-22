@@ -1,4 +1,4 @@
-// RetainLearn's study rules, shared by the server and the client so the two never disagree (PLAN 14.7, 14.15). Plain
+// RetainLearn's study rules, shared by the server and the client so the two never disagree. Plain
 // functions: no database, no network, no screen. Imported by name: import { planDay } from "@retainlearn/core".
 export * from "./types.ts";
 export * from "./days.ts";

@@ -4,8 +4,8 @@
 // previous page, or the home page when this is the first page opened here: Back never leaves the site), or false for a
 // page the main navigation leads to. onBack replaces it, to ask before throwing changes away.
 // The page's title is the browser tab's too (headTitle, when it should say more), with its description for search
-// engines and link previews; noindex keeps a page out of search results (an unlisted set's, P0-14).
-// panel: the page as a panel over the 3D world (D-20) rather than a page of its own: the same heading and content, the
+// engines and link previews; noindex keeps a page out of search results (an unlisted set's).
+// panel: the page as a panel over the 3D world rather than a page of its own: the same heading and content, the
 // world round it. "lobby": a subject inside its building, on the left (on top, on a phone); "list": a subject off your
 // campus, which has no building, its sets as cards in a wider panel on the left (from under the top bar to above the
 // tab bar, on a phone); "side": a classroom, or the subjects list, on the right (a sheet from the bottom, above the tab

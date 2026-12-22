@@ -1,4 +1,4 @@
-// The daily penalties (PLAN 5.7): five questions from a topic, the same for everyone that day, taken as a penalty
+// The daily penalties: five questions from a topic, the same for everyone that day, taken as a penalty
 // shootout. A right answer in time is a goal, and a quicker one scores more; one try a day, in your own day. Counted in
 // UTC, the day wouldn't match the local date the screen shows.
 import { seeded } from "./bots.ts";

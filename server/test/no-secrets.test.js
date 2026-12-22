@@ -1,4 +1,4 @@
-// Responses never carry what's private about people (P0-06): password hashes, study progress, or other people's
+// Responses never carry what's private about people: password hashes, study progress, or other people's
 // email addresses. Every read that shows who wrote, edited, suggested or reviews something is checked, logged in as
 // someone who may see it.
 import { after, before, test } from "node:test";

@@ -1,4 +1,4 @@
-// Profiles (PLAN 14.10): someone's public profile and the study sets they made, and changing your own details. These
+// Profiles: someone's public profile and the study sets they made, and changing your own details. These
 // are today's endpoints (/api/users/:username, /api/users/:username/cards, PATCH /api/user), renamed with the rest of
 // the account's at the end; their answers are read into the new names here, so the screens use only those.
 import { AUTHORED_PER_PAGE } from "@retainlearn/core";

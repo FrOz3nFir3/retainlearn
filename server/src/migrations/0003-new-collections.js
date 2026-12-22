@@ -1,4 +1,4 @@
-// The new collections for progress, the campus and history (PLAN 14.3b), with their indexes. They start empty and
+// The new collections for progress, the campus and history, with their indexes. They start empty and
 // nothing reads them yet: the copy of today's data and the endpoints come next. `players` needs no index beyond its
 // _id, so it appears with its first document. Paths get theirs when they're built.
 // Indexes only where a read needs one: every index is rewritten by the writes that change its fields, and progress is

@@ -1,4 +1,4 @@
-// Paths (P2-07): the indexes of their four collections, which start empty. Indexes only where a read needs one, as in
+// Paths: the indexes of their four collections, which start empty. Indexes only where a read needs one, as in
 // 0003: a subject's paths and the ones you write or edit; a path's suggestions (one open per person, each deleted by
 // MongoDB at expiresAt, 15 days after it was sent) and yours lately (a daily cap); a path's history; one report per
 // person per path.

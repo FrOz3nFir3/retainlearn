@@ -1,4 +1,4 @@
-// A path page's skeleton (PLAN 14.15): loaded with the app, so /paths/:id shows it the moment it's opened, before the
+// A path page's skeleton: loaded with the app, so /paths/:id shows it the moment it's opened, before the
 // page's own code and the path arrive. Built from the page's real frame (Path.tsx): the heading with its placeholders,
 // the description's line, the progress block (follow, for a signed-in player or one being checked; for the path you
 // follow, as your campus says, "Following" and then Up next) and step rows in a row's shape. In 3D, the side panel over

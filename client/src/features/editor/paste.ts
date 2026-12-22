@@ -1,4 +1,4 @@
-// Pasting several flashcards or quiz questions at once (PLAN 14.14, point 3): from a spreadsheet's columns, an export
+// Pasting several flashcards or quiz questions at once: from a spreadsheet's columns, an export
 // (Quizlet's and Anki's are tab-separated), or a document typed as blocks with a blank line between them. Read into
 // items, with what can't be read named by where it is. What's pasted is text, escaped into HTML here: any markup in
 // it shows as typed.

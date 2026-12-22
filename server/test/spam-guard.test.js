@@ -1,4 +1,4 @@
-// The spam guard for study sets (P0-14). A new account's sets start unlisted (not in the subjects, the subject
+// The spam guard for study sets. A new account's sets start unlisted (not in the subjects, the subject
 // pages or the sitemap, and marked for search engines not to index) until the account is trusted. New accounts create
 // fewer sets a day. Links in content are marked nofollow. "Report this set" unlists a set once enough people report
 // it. Ada and Lee (fixtures) count as established accounts: their fixed ids date from 1970.

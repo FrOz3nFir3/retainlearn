@@ -1,4 +1,4 @@
-// A public profile's skeleton (PLAN 14.15), loaded with the app, so /profile/:username shows it the moment it's
+// A public profile's skeleton, loaded with the app, so /profile/:username shows it the moment it's
 // opened, and the page shows it while the profile loads: the heading's placeholders, the card with who they are, and
 // the study sets' heading over cards in a set's shape.
 import { PageSkeleton } from "#components/ui/Page.tsx";

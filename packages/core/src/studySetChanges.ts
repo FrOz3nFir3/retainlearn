@@ -1,4 +1,4 @@
-// Editing a study set (PLAN 14.14, point 7): what a save, a suggestion, an accepted suggestion or an undo changes, as a
+// Editing a study set: what a save, a suggestion, an accepted suggestion or an undo changes, as a
 // list of changes, and the rules for applying them. The server applies them to the set (saves, accepts, undos); the
 // editor applies them to show its unsaved changes over the set, and turns its draft into them when it saves
 // (diffSets). Each edit and delete carries the values it was made from (`before`): a change to an item someone else
@@ -34,7 +34,7 @@ export const EDITING = {
 
 const Html = z.string().max(EDITING.html, `Keep each part to ${EDITING.html.toLocaleString("en")} characters.`);
 
-// How a flashcard's answer is reviewed, when a person changes what the app worked out (PLAN 0.1, 3.4): as recall points
+// How a flashcard's answer is reviewed, when a person changes what the app worked out: as recall points
 // ("auto", each point as it was worked out unless named here) or as one card ("whole"). Per point, by its key: a prompt
 // of its own, hidden, split into its bullets, or a part that wasn't asked made a point.
 export const RecallPoint = z.object({

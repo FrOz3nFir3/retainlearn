@@ -1,4 +1,4 @@
-// Each account's player (PLAN 14.3b): settings, XP, the streak, and the campus's subjects. Made at the first campus
+// Each account's player: settings, XP, the streak, and the campus's subjects. Made at the first campus
 // visit or the first saved class, with its subjects worked out from the progress already there.
 import { Types } from "mongoose";
 import Player, { SETTINGS_DEFAULTS } from "#models/players/players.mongo.ts";
@@ -264,7 +264,7 @@ export async function finishStadium(
   throw new Error("This player is being changed from elsewhere at the same moment");
 }
 
-// Paths (P2-07): the one you follow (or none), the steps you tested out of ("pathId.stepId"), and the skills you've
+// Paths: the one you follow (or none), the steps you tested out of ("pathId.stepId"), and the skills you've
 // earned, each for good with its path's title as it was. Each write needs your player made first (playerOf).
 export type PlayerPaths = { active: string | null; testedOut: string[]; skills: { pathId: string; title: string; at: Date }[] };
 export async function pathsOf(userId: string): Promise<PlayerPaths> {

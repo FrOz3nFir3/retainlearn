@@ -1,4 +1,4 @@
-// Skill paths' skeleton (PLAN 14.15): loaded with the app, so /paths shows it the moment it's opened, before the list's
+// Skill paths' skeleton: loaded with the app, so /paths shows it the moment it's opened, before the list's
 // own code arrives; and its list part, which the page shows while a page of paths loads. Built from the page's real
 // frame: its heading, the directory's tabs, the intro, the search box and "New path" as they look, the filter for a
 // signed-in player, the list's heading (from the address) and cards in a path card's shape.

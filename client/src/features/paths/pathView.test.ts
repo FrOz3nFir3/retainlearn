@@ -1,4 +1,4 @@
-// A path's page (P2-07): where you are along it from its view, each step's name and counts, what its editors should
+// A path's page: where you are along it from its view, each step's name and counts, what its editors should
 // fix, a picked step's own class, and the step a class carries.
 import { test } from "node:test";
 import assert from "node:assert/strict";

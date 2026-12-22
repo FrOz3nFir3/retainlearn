@@ -1,4 +1,4 @@
-// The report card's skeleton (PLAN 14.15): loaded with the app, so the route shows it the moment the report card is
+// The report card's skeleton: loaded with the app, so the route shows it the moment the report card is
 // opened, before its own code arrives, and the report card shows it while its data loads. Built from the report card's
 // real frame: the overview's tiles with their labels (each value, and the notes most report cards have, to come), the
 // study sets' heading, and rows in a set row's shape. The frame's pieces the report card shares with it are here (the

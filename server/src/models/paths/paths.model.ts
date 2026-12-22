@@ -1,4 +1,4 @@
-// Paths (P2-07) in the database: the paths, their suggestions, history and reports, everything the endpoints read and
+// Paths in the database: the paths, their suggestions, history and reports, everything the endpoints read and
 // write, in one place. The rules are core's (paths.ts); who may do what is the endpoints' (routes/paths).
 import { Types } from "mongoose";
 import { DAY_MS, PATHS_PER_PAGE, PATH_HISTORY_PER_PAGE, PATH_SUGGESTION_DAYS } from "@retainlearn/core";

@@ -1,4 +1,4 @@
-// Saving a class's answers as you go (PLAN 14.10): a few at a time, so leaving halfway loses almost nothing, and the
+// Saving a class's answers as you go: a few at a time, so leaving halfway loses almost nothing, and the
 // class carries on from another device. Plain TypeScript with the sending passed in, so its rules are tested without
 // a browser or a server (classSaver.test.ts). useClassSaver.ts connects it to the API and to the page being hidden.
 // - Answers go in batches of BATCH, each numbered (seq) within the class's sitting (classKey), one request at a time,

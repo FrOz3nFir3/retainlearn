@@ -1,4 +1,4 @@
-// A player card (PLAN 5.2), laid out like a playing card: the band says what it plays as on the pitch, in its cost's
+// A player card, laid out like a playing card: the band says what it plays as on the pitch, in its cost's
 // colour, with its energy cost on the coin (and a clock while it's fading: only the band greys, so the question stays
 // readable); then the topic it's from and as much of the question as fits, its last line fading out; at its foot what
 // a goal from it is worth and how well you know it (level pips, and a gold star from level 4). The same card

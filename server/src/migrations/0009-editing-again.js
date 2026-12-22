@@ -1,10 +1,10 @@
-// The old editor goes (PLAN 14.14, point 7: the new one replaces it), so what it wrote since 0008 is copied out too, the
+// The old editor goes (the new one replaces it), so what it wrote since 0008 is copied out too, the
 // second copy 0008 planned:
 // - each set's history entries and review-queue items written since, with 0008's copyOut, unchanged (only what isn't
 //   copied yet, by _id), and a content version for any set still without one;
 // - the legacy suggestions the old editor accepted or rejected since (their item is no longer in its set's queue, or
 //   the set is gone), removed: they were decided there. Only copies still waiting (status "legacy") go; the old queue
-//   itself stays in the sets until you decide (D-15);
+//   itself stays in the sets until you decide;
 // - the index for a person's study sets, the last changed first: their profile's list, and how many they made in the
 //   last day (the cap on making them).
 // Running it again changes nothing.
