@@ -1,7 +1,7 @@
 // What the coach says, in which order, and when it's news. Each test is a rule written as an example.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Campus } from "@retainlearn/core";
+import type { Campus, CoachPick } from "@retainlearn/core";
 import { coachChoices, coachFor, coachLines, daysSaid, isNews, planSaid } from "./coach.ts";
 
 const DAY = "2026-11-27";
@@ -33,7 +33,7 @@ test("your coach is the same every day for you, and someone else's for someone e
 });
 
 test("the coach you picked is your coach, the tour's too; with none, the one from your username", () => {
-  const priya = { name: "Priya", look: 4, top: "#14B8A6" };
+  const priya: CoachPick = { name: "Priya", look: 4, top: "#14B8A6" };
   assert.deepEqual(coachFor("lee", priya), { name: "Priya", variant: 4, top: "#14B8A6" });
   assert.deepEqual(coachFor("lee", null), coachFor("lee"));
   const [hello] = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false, days: null, awayUntil: null, pick: priya } } }), "lee");
@@ -50,7 +50,7 @@ test("nothing to do once you've started: good work, not just a quiet day", () =>
 });
 
 test("a first visit is the tour, then the news; the report card is always an option", () => {
-  const lines = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false } }, timetable: [period(false)] }), "lee");
+  const lines = coachLines(campus({ player: { coach: { heard: null, quiet: null, toured: false, days: null, awayUntil: null, pick: null } }, timetable: [period(false)] }), "lee");
   assert.deepEqual(
     lines.map((l) => l.key),
     ["tour:1", "tour:2", "tour:3", `period:0:${SET}:review`, "report"],
