@@ -31,7 +31,7 @@ export function AnswerOption({ html, index, answered, correct, picked, xp, onPic
               : "border-ink/10 bg-surface hover:border-brand/50",
       )}
     >
-      <span className={cx("relative grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold", isRight ? "bg-mint text-white" : isWrong ? "bg-danger text-white" : "bg-ink/[0.06] text-ink/60")}>
+      <span className={cx("relative grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold", isRight ? "bg-mint text-night" : isWrong ? "bg-danger text-white" : "bg-ink/[0.06] text-ink/65")}>
         {isRight || isWrong ? <Icon name={isRight ? "check" : "x"} className="size-4 motion-safe:animate-[kit-land_0.5s_both]" strokeWidth={2.6} /> : ("ABCD"[index] ?? index + 1)}
         {won &&
           SPARKS.map(([dx, dy], k) => (

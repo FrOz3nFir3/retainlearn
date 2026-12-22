@@ -44,7 +44,7 @@ export function TopBar() {
                 <NavLink
                   to={place.to}
                   end={place.to === "/"}
-                  className="block rounded-lg px-3 py-1.5 text-sm font-semibold text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-brand/8 aria-[current=page]:text-brand aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[7px]"
+                  className="block rounded-lg px-3 py-1.5 text-sm font-semibold text-ink/65 transition-colors hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-brand/8 aria-[current=page]:text-brand-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-[7px]"
                 >
                   {place.label}
                 </NavLink>
@@ -128,7 +128,7 @@ function PlayerStatus() {
       <div className="hidden min-w-28 flex-col gap-1 lg:flex">
         <p className="flex items-baseline justify-between gap-2 text-xs">
           <span className="font-semibold">Level {level}</span>
-          <span className="text-ink/50 tabular-nums">
+          <span className="text-ink/65 tabular-nums">
             {into}/{XP_PER_LEVEL} XP
           </span>
         </p>
@@ -167,13 +167,13 @@ function SkyMenu() {
       triggerClassName="flex h-8 items-center gap-1.5 rounded-xl bg-ink/5 px-2.5 text-sm font-semibold text-ink/75 transition-colors hover:bg-ink/8 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand aria-expanded:bg-ink/10"
       trigger={
         <>
-          <Icon name={PHASES[shown].icon} className={cx("size-4", shown === "night" ? "text-brand" : "text-bell")} />
+          <Icon name={PHASES[shown].icon} className={cx("size-4", shown === "night" ? "text-brand-ink" : "text-bell")} />
           <span className="hidden tabular-nums sm:inline">{time}</span>
           <Icon name="chevronDown" className="-mx-0.5 size-3.5 text-ink/40" />
         </>
       }
     >
-      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/55">
+      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/65">
         Your time: {time} ({browserTimeZone()})
       </p>
       <MenuGroup label="Sky">
@@ -266,7 +266,7 @@ function AccountMenu() {
         </>
       }
     >
-      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/55">
+      <p className="px-3 pt-1.5 pb-1 text-xs text-ink/65">
         Signed in as <span className="font-semibold text-ink">{name}</span>
       </p>
       <MenuLink to="/profile" icon="user">

@@ -14,9 +14,9 @@ export function FollowedHere({ path, along }: { path: PathView; along: PathProgr
     <Link to={pathPath(path._id)} className={cx(FOLLOWED_CARD, "transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-brand")}>
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-semibold text-balance">{path.title}</span>
-        <span className="text-xs text-ink/50">your path</span>
+        <span className="text-xs text-ink/65">your path</span>
       </p>
-      <p className="text-xs text-ink/55">{current ? `Step ${along.steps.indexOf(current) + 1} of ${n}: ${current.set.title}` : `All ${n} steps done`}</p>
+      <p className="text-xs text-ink/65">{current ? `Step ${along.steps.indexOf(current) + 1} of ${n}: ${current.set.title}` : `All ${n} steps done`}</p>
       <div aria-hidden="true" className="mt-2 flex gap-1">
         {along.steps.map((s) => (
           <span key={s.step.id} className={cx("h-1.5 flex-1 rounded-full", s.state === "done" ? "bg-mint" : s.state === "current" ? "bg-brand" : "bg-ink/10")} />
@@ -32,10 +32,10 @@ export function PathsHereLinks({ subject, followedId }: { subject: string; follo
   const others = (list.data?.paths ?? []).filter((p) => p._id !== followedId);
   if (!others.length) return null;
   return (
-    <p className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-ink/55">
+    <p className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-ink/65">
       {followedId ? "Other paths here:" : "Paths here:"}
       {others.map((p) => (
-        <Link key={p._id} to={pathPath(p._id)} className="rounded-full bg-brand/8 px-2 py-0.5 font-semibold text-brand hover:bg-brand/12">
+        <Link key={p._id} to={pathPath(p._id)} className="rounded-full bg-brand/8 px-2 py-0.5 font-semibold text-brand-ink hover:bg-brand/12">
           {p.title}
         </Link>
       ))}

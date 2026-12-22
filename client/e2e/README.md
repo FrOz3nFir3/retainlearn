@@ -78,6 +78,8 @@ After a seed (fresh for those marked \*); the API and the dev server:
 - `coach.mjs`\*: the coach on the 2D campus, and the theme as a setting.
 - `landing.mjs`: the home page for a visitor, and Try.
 - `theme-loop-check.mjs`: the theme sync with its save failing doesn't save again and again.
+- `contrast.mjs`\*: every text's contrast (axe's color-contrast, WCAG AA) on the main screens, signed out and in, light
+  and dark, desktop and phone; it adds a flashcard of points and a question to the biology set.
 - `class-progress.mjs`\*: a quiz finished with its last answer, the toasts going back, a review left partway carried on.
 - `account.mjs` (WebGL): signing in says so, the profile's Display saved to the account (only the theme without
   WebGL), signing out goes home.

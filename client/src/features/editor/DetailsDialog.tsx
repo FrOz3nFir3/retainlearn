@@ -68,7 +68,7 @@ export function DetailsDialog({ details, eyebrow, onClose, onDone }: Props) {
     </>
   ) : (
     <>
-      {!changed && <span className="mr-auto self-center text-xs text-ink/50">No changes yet</span>}
+      {!changed && <span className="mr-auto self-center text-xs text-ink/65">No changes yet</span>}
       <Button onClick={onClose}>Cancel</Button>
       <Button type="submit" form={FORM} tone="primary" disabled={!changed}>
         Update details

@@ -39,14 +39,14 @@ export function PathEditors({ view }: { view: PathView }) {
       <h2 id="path-editors" className="font-display text-lg font-semibold">
         Editors
       </h2>
-      <p className="text-xs text-pretty text-ink/55">They change the path directly, and accept or decline what others suggest. Only its author can delete it or change who sees it.</p>
+      <p className="text-xs text-pretty text-ink/65">They change the path directly, and accept or decline what others suggest. Only its author can delete it or change who sees it.</p>
       <ul className="divide-y divide-ink/6 rounded-2xl border border-ink/[0.07] bg-surface">
         {view.author && (
           <li className="flex items-center gap-3 px-3 py-2.5">
             <Avatar name={view.author.name} className="size-8" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{view.author.name}</p>
-              <p className="truncate text-xs text-ink/50">{`@${view.author.username}`}</p>
+              <p className="truncate text-xs text-ink/65">{`@${view.author.username}`}</p>
             </div>
             <Chip tone="mint">Author</Chip>
           </li>
@@ -56,7 +56,7 @@ export function PathEditors({ view }: { view: PathView }) {
             <Avatar name={e.name} className="size-8" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{e.name}</p>
-              <p className="truncate text-xs text-ink/50">{`@${e.username}`}</p>
+              <p className="truncate text-xs text-ink/65">{`@${e.username}`}</p>
             </div>
             <Button size="sm" disabled={taking.isLoading} onClick={() => void takeOff(e)}>
               Take off

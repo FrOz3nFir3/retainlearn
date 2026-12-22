@@ -38,7 +38,7 @@ export function RoundStrip({ setId, rounds, states, current, kind, returnTo }: P
                 r.n === current ? "border-brand bg-brand/[0.07] ring-2 ring-brand/30" : clean ? "border-mint/40 bg-mint-wash" : !review && st.stars === 3 ? "border-bell/50 bg-bell-wash" : "border-ink/10 bg-surface",
               )}
             >
-              <span className="text-[10px] font-bold text-ink/55">{r.n}</span>
+              <span className="text-[10px] font-bold text-ink/65">{r.n}</span>
               {review ? (
                 clean ? (
                   <Icon name="check" className="size-3.5 text-mint-ink" strokeWidth={2.6} />

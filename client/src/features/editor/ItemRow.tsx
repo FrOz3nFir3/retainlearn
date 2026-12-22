@@ -54,12 +54,12 @@ export function ItemRow({ id, number, tone, mark, name, select, onUndo, children
           <span
             className={cx(
               "grid size-8 shrink-0 place-items-center rounded-lg text-sm font-bold tabular-nums",
-              deleted ? "bg-rose-wash text-rose-ink" : tone === "brand" ? "bg-brand/10 text-brand" : "bg-bell-wash text-bell-ink",
+              deleted ? "bg-rose-wash text-rose-ink" : tone === "brand" ? "bg-brand/10 text-brand-ink" : "bg-bell-wash text-bell-ink",
             )}
           >
             {number === null ? <Icon name="trash" className="size-4" /> : number}
           </span>
-          <div className={cx("min-w-0 flex-1", deleted && "text-ink/50 [&_p]:line-through")}>
+          <div className={cx("min-w-0 flex-1", deleted && "text-ink/65 [&_p]:line-through")}>
             {mark && (
               <Chip tone={MARK[mark].tone} className="mb-1.5">
                 {MARK[mark].label}

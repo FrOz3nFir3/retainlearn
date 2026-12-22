@@ -153,7 +153,7 @@ export function RichEditor({ value, onChange, label, labelledBy, describedBy, in
                   onFocus={() => setStop(n)}
                   onMouseDown={(e) => e.preventDefault()} // keeps the selection in the text
                   onClick={() => t.run(editor)}
-                  className="grid min-h-7 min-w-7 place-items-center rounded-md border border-transparent px-1.5 text-ink/70 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand/30 aria-pressed:bg-brand/10 aria-pressed:text-brand pointer-coarse:min-h-9 pointer-coarse:min-w-9"
+                  className="grid min-h-7 min-w-7 place-items-center rounded-md border border-transparent px-1.5 text-ink/70 hover:bg-ink/[0.06] hover:text-ink focus-visible:outline-2 focus-visible:outline-brand aria-pressed:border-brand/30 aria-pressed:bg-brand/10 aria-pressed:text-brand-ink pointer-coarse:min-h-9 pointer-coarse:min-w-9"
                 >
                   {t.glyph}
                 </button>
@@ -163,7 +163,7 @@ export function RichEditor({ value, onChange, label, labelledBy, describedBy, in
           ))}
         </div>
         {language && (
-          <label className="flex items-center gap-1.5 text-xs text-ink/55">
+          <label className="flex items-center gap-1.5 text-xs text-ink/65">
             Language
             <select
               value={language}
@@ -184,7 +184,7 @@ export function RichEditor({ value, onChange, label, labelledBy, describedBy, in
       </div>
       <div className="relative">
         {state.empty && placeholder && (
-          <p aria-hidden="true" className="pointer-events-none absolute top-2 left-3 text-sm text-ink/40">
+          <p aria-hidden="true" className="pointer-events-none absolute top-2 left-3 text-sm text-ink/65">
             {placeholder}
           </p>
         )}
@@ -208,7 +208,7 @@ export function RichField({ label, hint, error, ...rest }: FieldProps) {
         {label}
       </p>
       <RichEditor label={label} labelledBy={`${id}-label`} describedBy={note ? `${id}-note` : undefined} invalid={!!error} {...rest} />
-      <p id={`${id}-note`} aria-live="polite" className={cx("text-xs empty:hidden", error ? "font-medium text-rose-ink" : "text-ink/50")}>
+      <p id={`${id}-note`} aria-live="polite" className={cx("text-xs empty:hidden", error ? "font-medium text-rose-ink" : "text-ink/65")}>
         {note}
       </p>
     </div>

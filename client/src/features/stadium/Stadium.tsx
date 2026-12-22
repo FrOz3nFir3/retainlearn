@@ -153,14 +153,14 @@ function QuestionsFrom({ scope, onChange }: { scope: Scope; onChange: () => void
         {initials(arena.topic)}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[11px] font-semibold text-ink/50">Questions from</span>
+        <span className="block text-[11px] font-semibold text-ink/65">Questions from</span>
         <span className="flex min-w-0 items-center gap-1.5 font-semibold">
-          {scope.path && <Icon name="path" className="size-3.5 shrink-0 text-brand" />}
+          {scope.path && <Icon name="path" className="size-3.5 shrink-0 text-brand-ink" />}
           <span className="truncate">{what}</span>
         </span>
-        <span className="block truncate text-xs text-ink/55">{`${arena.subject}, ${line}`}</span>
+        <span className="block truncate text-xs text-ink/65">{`${arena.subject}, ${line}`}</span>
       </span>
-      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand">
+      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-ink">
         Change <Icon name="chevronDown" className="size-4" />
       </span>
     </button>
@@ -212,9 +212,9 @@ function Play({ scope, bots, seed, signedIn, onCards }: { scope: Scope; bots: Re
           <Icon name={next.icon} className="size-5" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-semibold text-white/70">Up next</span>
+          <span className="block text-[11px] font-semibold text-white">Up next</span>
           <span className="block text-[15px] leading-tight">{next.label}</span>
-          <span className="block text-xs font-medium text-white/75">{next.note}</span>
+          <span className="block text-xs font-medium text-white">{next.note}</span>
         </span>
         <Icon name="chevronRight" className="size-5 shrink-0" />
       </Link>
@@ -241,7 +241,7 @@ function Play({ scope, bots, seed, signedIn, onCards }: { scope: Scope; bots: Re
 
       {arena.questions >= READY.arena && (
         <section aria-labelledby="stadium-opponents">
-          <h2 id="stadium-opponents" className="mb-1.5 text-xs font-semibold text-ink/50">
+          <h2 id="stadium-opponents" className="mb-1.5 text-xs font-semibold text-ink/65">
             Opponents in {arena.topic}
           </h2>
           <ul className={ROWS}>
@@ -258,11 +258,11 @@ function Play({ scope, bots, seed, signedIn, onCards }: { scope: Scope; bots: Re
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-1.5">
                       <span className="text-sm font-semibold">{bot.name}</span>
-                      <span className="text-xs text-ink/50">{BOTS[level].name} bot</span>
-                      {isNext && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand">Up next</span>}
+                      <span className="text-xs text-ink/65">{BOTS[level].name} bot</span>
+                      {isNext && <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand-ink">Up next</span>}
                       {beaten(level) && <Chip tone="mint">Beaten</Chip>}
                     </div>
-                    <p className="text-xs text-pretty text-ink/55">{open ? `${BOTS[level].blurb} ${TEMPERAMENTS[bot.temperament].blurb}` : `Beat the ${before ? BOTS[before].name : ""} bot to unlock`}</p>
+                    <p className="text-xs text-pretty text-ink/65">{open ? `${BOTS[level].blurb} ${TEMPERAMENTS[bot.temperament].blurb}` : `Beat the ${before ? BOTS[before].name : ""} bot to unlock`}</p>
                   </div>
                   {open ? (
                     canPlay ? (
@@ -284,7 +284,7 @@ function Play({ scope, bots, seed, signedIn, onCards }: { scope: Scope; bots: Re
               );
             })}
           </ul>
-          <p className="mt-2 text-[11px] leading-relaxed text-pretty text-ink/45">
+          <p className="mt-2 text-[11px] leading-relaxed text-pretty text-ink/65">
             Opponents ask what you missed and what's fading first, then what you've faced least, so nothing repeats until you've faced the rest. Bots are always labelled as bots; live players arrive once enough people are
             online.
           </p>
@@ -300,7 +300,7 @@ function Tile({ icon, label, note, to, onClick }: { icon: IconName; label: strin
     <>
       <Icon name={icon} className="size-4.5" />
       <span className="text-[13px] leading-tight">{label}</span>
-      <span className="text-[11px] font-medium text-ink/50">{note}</span>
+      <span className="text-[11px] font-medium text-ink/65">{note}</span>
     </>
   );
   if (onClick) {

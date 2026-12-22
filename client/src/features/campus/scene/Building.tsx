@@ -54,8 +54,8 @@ export const pointer = {
 const STATUS: Record<string, { label: string; tag: string }> = {
   cooling: { label: SUBJECT_STATUS.cooling.label, tag: "bg-orange-wash text-orange-ink" },
   cold: { label: SUBJECT_STATUS.cold.label, tag: "bg-cold-wash text-cold-ink" },
-  new: { label: SUBJECT_STATUS.new.label, tag: "bg-brand/10 text-brand" },
-  empty: { label: SUBJECT_STATUS.empty.label, tag: "bg-ink/5 text-ink/60" },
+  new: { label: SUBJECT_STATUS.new.label, tag: "bg-brand/10 text-brand-ink" },
+  empty: { label: SUBJECT_STATUS.empty.label, tag: "bg-ink/5 text-ink/65" },
 };
 
 // onEnter: straight in (its label, a link, and a double click); onTap: a tap on the building itself (on your campus, you

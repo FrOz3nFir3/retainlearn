@@ -23,7 +23,7 @@ export const TABLIST_CLASS = "kit-tabs flex border-b border-ink/10";
 export const tabClass = (selected: boolean): string =>
   cx(
     "relative flex flex-none items-center gap-1.5 px-3 py-2.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand",
-    selected ? "text-brand after:absolute after:inset-x-2 after:bottom-0 after:border-b-[3px] after:border-brand after:content-['']" : "text-ink/55 hover:text-ink",
+    selected ? "text-brand-ink after:absolute after:inset-x-2 after:bottom-0 after:border-b-[3px] after:border-brand after:content-['']" : "text-ink/65 hover:text-ink",
   );
 export const countClass = (selected: boolean): string => cx("rounded-full px-1.5 text-xs tabular-nums", selected ? "bg-brand/10" : "bg-ink/[0.06]");
 

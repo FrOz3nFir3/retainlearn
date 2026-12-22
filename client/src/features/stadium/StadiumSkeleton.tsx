@@ -15,7 +15,7 @@ export const STADIUM_DESCRIPTION = "The stadium on RetainLearn: play matches aga
 
 // The shapes the page and its skeleton share.
 export const SCOPE_BAR = "flex w-full items-center gap-3 rounded-2xl border border-ink/8 bg-surface px-3 py-2.5 text-left";
-export const SCOPE_MARK = "grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 font-display font-semibold text-brand";
+export const SCOPE_MARK = "grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 font-display font-semibold text-brand-ink";
 export const UP_NEXT = cx(buttonClass("primary"), "w-full justify-start! gap-3 px-4! py-3! text-left");
 export const TILES = "grid grid-cols-2 gap-2";
 export const TILE = cx(buttonClass("quiet"), "flex-col! items-start! gap-1! px-3! py-2.5! text-left");
@@ -32,11 +32,11 @@ export function StadiumSkeleton() {
         <div className={SCOPE_BAR}>
           <span className={SCOPE_MARK} />
           <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-semibold text-ink/50">Questions from</span>
+            <span className="block text-[11px] font-semibold text-ink/65">Questions from</span>
             <SkeletonText className="block w-40 font-semibold" />
             <SkeletonText className="block w-52 text-xs" />
           </span>
-          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand">
+          <span className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-ink">
             Change <Icon name="chevronDown" className="size-4" />
           </span>
         </div>

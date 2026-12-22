@@ -148,13 +148,13 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
         {create}
       </div>
       {live.length > 0 && (
-        <p className="text-xs text-ink/55">
+        <p className="text-xs text-ink/65">
           {plural(live.length, "flashcard")}, {plural(points, "recall point")}.{unasked > 0 && ` ${unasked} without quiz questions, so they can't become player cards.`}
           {needle && ` ${shown.length} match "${query.trim()}".`}
         </p>
       )}
       {canEdit && marks.order.flashcards && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-ink/60">
+        <p className="flex flex-wrap items-center gap-2 text-xs text-ink/65">
           You've changed their order.
           <Button size="sm" icon="rotateLeft" onClick={undoMoves}>
             Undo the new order
@@ -225,7 +225,7 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
               }
             >
               <p className="line-clamp-2 text-sm font-semibold">{r.question || "No question yet"}</p>
-              <p className="mt-0.5 line-clamp-2 text-[13px] text-ink/55">{r.answer || "No answer yet"}</p>
+              <p className="mt-0.5 line-clamp-2 text-[13px] text-ink/65">{r.answer || "No answer yet"}</p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {r.index === null ? (
                   goes > 0 && (

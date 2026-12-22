@@ -12,9 +12,9 @@ import { wholeResult } from "./reviewPlan.ts";
 import type { FlashcardResult, ReviewFlashcard } from "./reviewPlan.ts";
 
 const RATINGS = [
-  ["Perfect", "bg-mint hover:bg-mint/90"],
-  ["Close", "bg-bell hover:bg-bell/90 text-night"],
-  ["Difficult", "bg-danger hover:bg-danger-deep"],
+  ["Perfect", "mint"],
+  ["Close", "bell"],
+  ["Difficult", "danger"],
 ] as const;
 
 // Long answers get the reading layout instead of the flashcard.
@@ -74,7 +74,7 @@ export function WholeFlashcard({ shell, flashcard, onDone, notice, questionRef }
       bar={
         revealed ? (
           RATINGS.map(([label, tone], i) => (
-            <Button key={label} tone="primary" className={`flex-1 sm:flex-none ${tone}`} onClick={() => rate(i)}>
+            <Button key={label} tone={tone} className="flex-1 sm:flex-none" onClick={() => rate(i)}>
               {label} <Kbd>{i + 1}</Kbd>
             </Button>
           ))
@@ -89,7 +89,7 @@ export function WholeFlashcard({ shell, flashcard, onDone, notice, questionRef }
       {long ? (
         <>
           <div ref={questionRef} tabIndex={-1} className="panel bg-surface p-5">
-            <p className="text-xs font-semibold text-brand">Question</p>
+            <p className="text-xs font-semibold text-brand-ink">Question</p>
             <RichText html={flashcard.question} className="mt-1 text-[17px] font-medium text-ink" />
           </div>
           {revealed ? (
@@ -97,7 +97,7 @@ export function WholeFlashcard({ shell, flashcard, onDone, notice, questionRef }
               <Note html={flashcard.answer} className="panel mt-4 bg-surface p-5" />
             </div>
           ) : (
-            <p className="mt-4 text-center text-sm text-ink/55">Answer it in your head, then show the answer.</p>
+            <p className="mt-4 text-center text-sm text-ink/65">Answer it in your head, then show the answer.</p>
           )}
         </>
       ) : (
@@ -106,14 +106,14 @@ export function WholeFlashcard({ shell, flashcard, onDone, notice, questionRef }
         <button ref={card} type="button" className="kit-flip block h-72 w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setRevealed((r) => !r)}>
           <span className={`kit-flip-inner block ${revealed ? "is-flipped" : ""}`}>
             <span className="kit-flip-face flex flex-col rounded-3xl bg-brand p-6 text-white shadow-[0_18px_40px_-18px_rgb(79_70_229/0.8)]" aria-hidden={revealed}>
-              <span className="text-xs font-semibold text-white/70">Question</span>
+              <span className="text-xs font-semibold text-white">Question</span>
               <RichText html={flashcard.question} className="m-auto text-center text-2xl font-semibold text-white" />
-              <span className="text-center text-xs text-white/60">Tap or press Space to see the answer</span>
+              <span className="text-center text-xs text-white">Tap or press Space to see the answer</span>
             </span>
             <span className="kit-flip-face kit-flip-back flex flex-col rounded-3xl border-2 border-bell/60 bg-bell-wash p-6" aria-hidden={!revealed}>
               <span className="text-xs font-semibold text-bell-ink">Answer</span>
               <RichText html={flashcard.answer} className="m-auto text-center text-lg" />
-              <span className="text-center text-xs text-ink/45">How well did you know it?</span>
+              <span className="text-center text-xs text-ink/65">How well did you know it?</span>
             </span>
           </span>
         </button>

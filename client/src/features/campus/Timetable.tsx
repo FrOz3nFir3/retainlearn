@@ -92,12 +92,12 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
     ...periods.map((p, i) => ({
       label: `${ordinal(i)}: ${titleOf(p, campus)}, ${p.kind === "class" ? CLASS_KINDS[p.mode].label : `in ${p.topic}`}${p.done ? ", done" : i === next ? ", up next" : ""}`,
       icon: (p.done ? "check" : iconOf(p)) as IconName,
-      tone: p.done ? "bg-brand text-white" : i === next ? "bg-surface text-brand ring-2 ring-brand ring-inset" : "bg-ink/6 text-ink/50",
+      tone: p.done ? "bg-brand text-white" : i === next ? "bg-surface text-brand-ink ring-2 ring-brand ring-inset" : "bg-ink/6 text-ink/65",
     })),
     {
       label: allDone ? "Last bell: rung" : "Last bell: your streak, and the bonus for finishing",
       icon: (allDone ? "gift" : "bell") as IconName,
-      tone: allDone ? "bg-bell text-night" : "bg-ink/6 text-ink/50",
+      tone: allDone ? "bg-bell text-night" : "bg-ink/6 text-ink/65",
     },
   ];
   const stop = Math.min(tabStop ?? shown, dots.length - 1); // the timetable may have changed since (a new day)
@@ -155,11 +155,11 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
           <>
             <div className={shape.text}>
               <p className="text-[11px] font-semibold">
-                <span className={p.done ? "text-mint-ink" : shown === next ? "text-brand" : "text-ink/55"}>{state}</span>
-                <span className="text-ink/45"> · {ordinal(shown)}</span>
+                <span className={p.done ? "text-mint-ink" : shown === next ? "text-brand-ink" : "text-ink/65"}>{state}</span>
+                <span className="text-ink/65"> · {ordinal(shown)}</span>
               </p>
               <p className={cx("text-sm leading-snug font-semibold", shape.line)}>{titleOf(p, campus)}</p>
-              <p className="flex items-center gap-1 text-xs text-ink/55">
+              <p className="flex items-center gap-1 text-xs text-ink/65">
                 <Icon name="clock" className="size-3.5 shrink-0" />
                 <span className={shape.line}>{kindOf(p)}</span>
               </p>
@@ -192,7 +192,7 @@ export function Timetable({ campus, look = "page", onStart, busy = false, ringin
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold text-bell-ink">Last bell</p>
             <p className="text-sm leading-snug font-semibold">{allDone ? "All done, and the bell's rung" : keptToday ? `Streak kept: ${plural(streak, "day")}` : "Any period keeps your streak"}</p>
-            <p className="text-xs text-pretty text-ink/55">
+            <p className="text-xs text-pretty text-ink/65">
               {allDone
                 ? `That earned you ${XP.timetableDone} bonus XP. See you tomorrow: anything more today is extra.`
                 : `${keptToday ? "" : streak ? `That makes ${plural(streak + 1, "day")} in a row. ` : "One today starts a streak. "}${periods.length === 1 ? "Finish today's timetable" : `Finish all ${periods.length}`} and the bell rings: ${XP.timetableDone} bonus XP.`}

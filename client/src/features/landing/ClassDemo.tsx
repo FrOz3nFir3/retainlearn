@@ -122,11 +122,11 @@ const SLIDES: ReactNode[] = [
     <p className="mt-3 text-center text-xs text-ink/65">You tick what you knew. What you missed comes back tomorrow.</p>
   </div>,
   <div key="quiz" className={cx(CARD, "bg-surface p-5 text-ink shadow-[0_18px_40px_-24px_rgb(30_27_75/0.45)] ring-1 ring-ink/8")}>
-    <p className="text-xs font-semibold text-brand">Quiz</p>
+    <p className="text-xs font-semibold text-brand-ink">Quiz</p>
     <p className="mt-1 text-[15px] font-medium text-balance">Which runs first after the current script?</p>
     <ul className="mt-3 grid gap-2 text-sm">
       <li className="flex items-center gap-3 rounded-2xl border border-mint bg-mint-wash px-3 py-2">
-        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-mint text-white">
+        <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-mint text-night">
           <Icon name="check" className="size-3.5" strokeWidth={2.6} />
         </span>
         <span>

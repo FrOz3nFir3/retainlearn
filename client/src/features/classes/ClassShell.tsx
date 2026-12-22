@@ -116,10 +116,10 @@ export function ClassFrame({ leave, eyebrow, title, progressText, below, notice,
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-2.5">
           {leave}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-ink/50">{eyebrow}</p>
+            <p className="truncate text-xs text-ink/65">{eyebrow}</p>
             {typeof title === "string" ? <h1 className={titleClass}>{title}</h1> : <div className={titleClass}>{title}</div>}
           </div>
-          {progressText && <p className="text-right text-xs text-ink/55 tabular-nums">{progressText}</p>}
+          {progressText && <p className="text-right text-xs text-ink/65 tabular-nums">{progressText}</p>}
         </div>
         {below}
       </header>
@@ -138,14 +138,14 @@ export function ClassFrame({ leave, eyebrow, title, progressText, below, notice,
 // The key that does the same as the button it's on (Enter, Space, 1), or that a hint names: for a keyboard, so not on
 // a touch screen (guide: form-factor-adaptation).
 export function Kbd({ children }: { children: ReactNode }) {
-  return <kbd className="rounded border border-current/25 px-1 font-sans text-[10px] font-semibold opacity-70 pointer-coarse:hidden">{children}</kbd>;
+  return <kbd className="rounded border border-current/25 px-1 font-sans text-[10px] font-semibold pointer-coarse:hidden">{children}</kbd>;
 }
 
 // A class left halfway, picked up again: how far you'd got, and the way to start it afresh instead.
 export function Resumed({ text, onRestart }: { text: string; onRestart: () => void }) {
   return (
     <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-brand/[0.07] px-3.5 py-2.5 text-sm">
-      <Icon name="review" className="size-4 shrink-0 text-brand" />
+      <Icon name="review" className="size-4 shrink-0 text-brand-ink" />
       <span className="flex-1">{text}</span>
       <Button tone="link" onClick={onRestart}>
         Start over

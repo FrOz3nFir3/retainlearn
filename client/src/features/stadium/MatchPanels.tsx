@@ -220,7 +220,7 @@ export function Question({
                 onPick={() => onAnswer(o.pick)}
               >
                 {picked && <span className="shrink-0 self-center rounded-full bg-night px-2 py-0.5 text-[10px] font-bold text-white">{byMe ? `${botName} picked` : "You picked"}</span>}
-                {looked && <span className="shrink-0 self-center text-[10px] font-semibold text-brand">{botName}?</span>}
+                {looked && <span className="shrink-0 self-center text-[10px] font-semibold text-brand-ink">{botName}?</span>}
                 {keyed && <span className="shrink-0 self-center text-[10px] font-semibold text-mint-ink">Answer</span>}
                 {right && !picked && <span className="sr-only">The right answer</span>}
               </AnswerButton>
@@ -443,7 +443,7 @@ export function Result({
   return (
     <div className="rounded-3xl bg-surface p-4 text-ink motion-safe:animate-[kit-rise_0.3s_ease-out_both]">
       <div className="text-center" role="status">
-        <p className="text-sm text-ink/50">
+        <p className="text-sm text-ink/65">
           {winner === "draw" ? "It's a draw" : winner === "me" ? "You won" : `${bot.name} won`}
           {goldenGoal && (winner === "draw" ? " after extra time" : " on a golden goal")}
         </p>
@@ -455,19 +455,19 @@ export function Result({
             <span className="rounded-full bg-bell-wash px-2.5 py-1 font-semibold text-bell-ink">
               {result.trophies ? `${result.trophies.change > 0 ? "+" : ""}${result.trophies.change} trophies` : exam ? "No trophies in an exam" : "Relaxed: no trophies"}
             </span>
-            <span className="rounded-full bg-brand/10 px-2.5 py-1 font-semibold text-brand">+{result.xp} XP</span>
+            <span className="rounded-full bg-brand/10 px-2.5 py-1 font-semibold text-brand-ink">+{result.xp} XP</span>
             {result.unlocked && <span className="rounded-full bg-mint-wash px-2.5 py-1 font-semibold text-mint-ink">{BOTS[result.unlocked].name} bot unlocked</span>}
           </div>
         ) : error ? (
           <p className="mt-2 rounded-xl bg-rose-wash px-3 py-2 text-sm text-rose-ink">{error}</p>
         ) : (
-          <p className="mt-2 text-sm text-ink/50">Counting it…</p>
+          <p className="mt-2 text-sm text-ink/65">Counting it…</p>
         )}
         {result?.skill && <p className="mt-2 rounded-xl bg-mint-wash px-3 py-2 text-sm font-semibold text-mint-ink">Skill earned: {result.skill.title}</p>}
       </div>
 
       <section className="mt-4">
-        <h3 className="text-xs font-semibold text-ink/50">
+        <h3 className="text-xs font-semibold text-ink/65">
           {bot.name} asked you {faced.length}: {right} right
         </h3>
         <ul className="mt-1.5 divide-y divide-ink/6 overflow-hidden rounded-2xl border border-ink/8">
@@ -475,7 +475,7 @@ export function Result({
             <Recap key={`${l.card?.id}-${i}`} entry={l} />
           ))}
         </ul>
-        <p className="mt-1.5 text-xs text-ink/55">
+        <p className="mt-1.5 text-xs text-ink/65">
           {faced.length > right ? "What you missed is on your list to go over, so your timetable brings it back. " : ""}
           {result?.earned ? `${plural(result.earned, "new player card")}.` : ""}
         </p>
@@ -483,11 +483,11 @@ export function Result({
 
       {played.length > 0 && (
         <section className="mt-4">
-          <h3 className="text-xs font-semibold text-ink/50">You played {played.length}</h3>
+          <h3 className="text-xs font-semibold text-ink/65">You played {played.length}</h3>
           <ul className="mt-1.5 space-y-1 text-sm">
             {played.map((l, i) => (
               <li key={`${l.card?.id}-${i}`} className="flex items-center gap-2">
-                <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", l.result === "goal" ? "bg-mint-wash text-mint-ink" : "bg-ink/5 text-ink/60")}>
+                <span className={cx("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", l.result === "goal" ? "bg-mint-wash text-mint-ink" : "bg-ink/5 text-ink/65")}>
                   {l.result === "goal" ? `Goal +${l.points}` : "Stopped"}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-ink/75">{l.card && excerpt(l.card.question, 90)}</span>

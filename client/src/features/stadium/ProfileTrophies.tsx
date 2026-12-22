@@ -36,9 +36,9 @@ export function ProfileTrophies() {
           })}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-pretty text-ink/55">
+        <p className="mt-1 text-sm text-pretty text-ink/65">
           None yet.{" "}
-          <Link to="/stadium" className="font-semibold text-brand hover:underline">
+          <Link to="/stadium" className="font-semibold text-brand-ink hover:underline">
             Win a timed match
           </Link>{" "}
           in the stadium to earn your first.

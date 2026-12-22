@@ -118,7 +118,7 @@ export function Interior({ b, rot, shell, lobby, sign, inside, pennant }: Props)
             {/* Beside the building, so not on phones, where it fills the width (the lobby panel names the floors). */}
             <Label position={[-w / 2 - 1.2, y + STOREY / 2, front]}>
               <div className="hidden sm:block" aria-hidden="true">
-                <div className="scene-chip px-2! py-1! text-[10px]! text-ink/60">{f ? (page.floors[f - 1] ?? `Floor ${firstFloor + f}`) : "Lobby"}</div>
+                <div className="scene-chip px-2! py-1! text-[10px]! text-ink/65">{f ? (page.floors[f - 1] ?? `Floor ${firstFloor + f}`) : "Lobby"}</div>
               </div>
             </Label>
           </group>

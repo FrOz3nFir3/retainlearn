@@ -38,7 +38,7 @@ export function Answers({ children }: { children: ReactNode }) {
 export function AnswerButton({ index, html, look, disabled, onPick, className, children }: { index: number; html: string; look: AnswerLook; disabled: boolean; onPick: () => void; className?: string | undefined; children?: ReactNode }) {
   return (
     <button type="button" disabled={disabled} onClick={onPick} className={cx("flex items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-sm transition-colors", LOOKS[look], className)}>
-      <span className={cx("mt-px grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold", look === "right" ? "bg-mint text-white" : look === "wrong" ? "bg-rose-500 text-white" : "bg-ink/6 text-ink/55")} aria-hidden="true">
+      <span className={cx("mt-px grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-bold", look === "right" ? "bg-mint text-white" : look === "wrong" ? "bg-rose-500 text-white" : "bg-ink/6 text-ink/65")} aria-hidden="true">
         {LETTERS[index]}
       </span>
       <RichText html={html} className="min-w-0 flex-1 text-sm" />

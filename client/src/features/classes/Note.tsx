@@ -36,7 +36,7 @@ export function Note({ html, className }: { html: string; className?: string }) 
               key={p.id}
               type="button"
               onClick={() => document.getElementById(p.id)?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" })}
-              className="cursor-pointer rounded-full bg-ink/[0.05] px-2.5 py-1 text-xs font-semibold text-ink/70 hover:bg-brand/10 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
+              className="cursor-pointer rounded-full bg-ink/[0.05] px-2.5 py-1 text-xs font-semibold text-ink/70 hover:bg-brand/10 hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-brand"
             >
               {shortTitle(p.title)}
             </button>

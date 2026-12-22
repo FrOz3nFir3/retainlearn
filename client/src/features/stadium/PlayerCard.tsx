@@ -19,10 +19,13 @@ import { useGetStudySetQuery } from "#features/classroom/classroomApi.ts";
 import { cx } from "#utils/cx.ts";
 import { COST_COLOR, LETTERS } from "./stadiumView.ts";
 
-// Each cost's deeper colour, for the band and the topic line.
+// Each cost's deeper colour, for the band and the topic line; and its topic line's colour on the dark theme's cards
+// (the deep ones are too dark there): each 4.5:1 or more on its card.
 const COST_DEEP = ["", "#475569", "#0F766E", "#3730A3", "#6D3FB8"] as const;
+const COST_LIGHT = ["", "#CBD5E1", "#5EEAD4", "#A5B4FC", "#C4B5FD"] as const;
 const colorOf = (cost: number) => COST_COLOR[cost] ?? COST_COLOR[2];
 const deepOf = (cost: number) => COST_DEEP[cost] ?? COST_DEEP[2];
+const topicColorOf = (cost: number) => `light-dark(${deepOf(cost)}, ${COST_LIGHT[cost] ?? COST_LIGHT[2]})`;
 
 // Cut at a whole word, so a card never ends mid-word ("what is the fina…"). The text is short (n characters at most).
 export const clip = (text: string, n: number): string => (text.length > n ? `${text.slice(0, n).replace(/\s+\S*$/, "")}…` : text);
@@ -61,7 +64,7 @@ export function PlayerCard({ card, size = "card", selected = false, dim = false,
     label ?? `${role} card: ${clip(text, 80)}. Costs ${card.cost} energy, a goal is worth ${card.power}, level ${card.level} of 5${star ? ", gold star" : ""}${card.fading ? ", fading" : ""}`;
   const face: ReactNode = (
     <>
-      <span className={cx("flex items-center gap-1.5 px-1.5 py-1 text-white", card.fading && "saturate-[0.3]")} style={{ background: `linear-gradient(135deg, ${color}, ${deep})` }}>
+      <span className={cx("flex items-center gap-1.5 px-1.5 py-1 text-white", card.fading && "saturate-[0.3]")} style={{ background: `linear-gradient(135deg, ${deep} 50%, ${color})` }}>
         <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-white text-[10px] font-extrabold shadow-sm" style={{ color: deep }} aria-hidden="true">
           {card.cost}
         </span>
@@ -70,7 +73,7 @@ export function PlayerCard({ card, size = "card", selected = false, dim = false,
       </span>
       <span className="flex min-h-0 flex-1 flex-col px-2 pt-1 pb-1.5">
         {card.topic && (
-          <span className="truncate text-[10px] font-semibold" style={{ color: deep }}>
+          <span className="truncate text-[10px] font-semibold" style={{ color: topicColorOf(card.cost) }}>
             {card.topic}
           </span>
         )}
@@ -92,7 +95,7 @@ export function PlayerCard({ card, size = "card", selected = false, dim = false,
               <Star className="size-3 text-bell" />
             ) : (
               // The word goes on the narrowest cards (a quiz's "New card!"); the pips still show the level.
-              <span className="text-[9px] font-bold whitespace-nowrap text-ink/45 @max-[6.75rem]:hidden">Lv {card.level}</span>
+              <span className="text-[9px] font-bold whitespace-nowrap text-ink/65 @max-[6.75rem]:hidden">Lv {card.level}</span>
             )}
           </span>
         </span>
@@ -141,7 +144,7 @@ function Source({ card, set }: { card: PlayerCardView; set: StudySetContent | un
   const index = set && card.flashcardId ? set.flashcards.findIndex((f) => f._id === card.flashcardId) : -1;
   const siblings = index >= 0 && set ? set.questions.filter((q) => q.flashcardId === card.flashcardId).length : 0;
   return (
-    <p className="mt-2 text-xs text-ink/50">
+    <p className="mt-2 text-xs text-ink/65">
       {set ? `${set.topic} › ${set.subtopic}` : card.subtopic}
       {set &&
         (index >= 0 ? (
@@ -188,7 +191,7 @@ export function CardDetails({ card, set, reveal = false }: { card: PlayerCardVie
           const right = reveal && a.pick === "answer";
           return (
             <li key={String(a.pick)} className={cx("flex items-start gap-2.5 rounded-xl border px-3 py-2", right ? "border-mint/50 bg-mint-wash" : "border-ink/10")}>
-              <span className={cx("mt-px grid size-5 shrink-0 place-items-center rounded-md text-[10px] font-bold", right ? "bg-mint text-white" : "bg-ink/6 text-ink/55")} aria-hidden="true">
+              <span className={cx("mt-px grid size-5 shrink-0 place-items-center rounded-md text-[10px] font-bold", right ? "bg-mint text-white" : "bg-ink/6 text-ink/65")} aria-hidden="true">
                 {LETTERS[i]}
               </span>
               <RichText html={a.text} className="min-w-0 flex-1 text-sm" />

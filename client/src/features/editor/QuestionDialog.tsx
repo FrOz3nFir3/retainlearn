@@ -148,7 +148,7 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
           </>
         ) : (
           <>
-            <span className="mr-auto self-center text-xs text-ink/50">
+            <span className="mr-auto self-center text-xs text-ink/65">
               {question && !changed ? "No changes yet" : `Learners see the answer and up to ${Math.min(3, options.length)} wrong ${options.length === 1 ? "option" : "options"}, shuffled`}
             </span>
             <Button onClick={onClose}>Cancel</Button>
@@ -181,7 +181,7 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
           {options.map((o, i) => (
             <div key={o.key}>
               <div className="flex items-start gap-2">
-                <span aria-hidden="true" className="mt-11 grid size-6 shrink-0 place-items-center rounded-md bg-ink/[0.06] text-xs font-bold text-ink/55">
+                <span aria-hidden="true" className="mt-11 grid size-6 shrink-0 place-items-center rounded-md bg-ink/[0.06] text-xs font-bold text-ink/65">
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -212,7 +212,7 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
           {/* Why the last one can't be removed, for everyone: a disabled button's hover hint reaches neither the
               keyboard nor every screen reader (guide: tooltip). */}
           {options.length <= 1 && (
-            <p id={`${radioName}-last-option`} className="ml-8 text-xs text-ink/55">
+            <p id={`${radioName}-last-option`} className="ml-8 text-xs text-ink/65">
               {LAST_OPTION}
             </p>
           )}
@@ -246,7 +246,7 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
               <strong className="font-semibold text-ink">{timing.seconds} s to answer in matches</strong>: {timeText(timing)}. It plays as a {cost}-cost player card.
             </span>
           </p>
-          <p className="mt-1.5 text-xs text-ink/55">Auto guesses from the length, the code and whether it asks what the code logs. Pick a level when the guess is off, like a short question with tricky output.</p>
+          <p className="mt-1.5 text-xs text-ink/65">Auto guesses from the length, the code and whether it asks what the code logs. Pick a level when the guess is off, like a short question with tricky output.</p>
         </fieldset>
 
         <section ref={refs.why} aria-labelledby={`${radioName}-why`} className="space-y-3 rounded-2xl border border-ink/[0.08] p-3 sm:p-4">
@@ -254,7 +254,7 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
             <h2 id={`${radioName}-why`} className="text-sm font-semibold">
               Why it's right
             </h2>
-            <p className="mt-0.5 text-xs text-ink/55">
+            <p className="mt-0.5 text-xs text-ink/65">
               Shown after someone answers, most of all when they miss it. Link the flashcard that teaches it, write an explanation, or both.{!question && " A new question needs at least one."}
             </p>
           </div>
@@ -269,22 +269,22 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
             {({ id, describedBy }) => <PickList id={id} aria-describedby={describedBy} value={link} onChange={setLink} options={flashcardOptions(flashcards, [{ value: "", label: "Not linked" }])} />}
           </Field>
           {!question && linkTarget >= 0 && link === linkTo && (
-            <p className="flex items-start gap-2 text-xs text-brand">
+            <p className="flex items-start gap-2 text-xs text-brand-ink">
               <Icon name="review" className="mt-px size-4 shrink-0" /> Linked to flashcard {linkTarget + 1} because you're adding this question from it. Pick another above if it belongs elsewhere.
             </p>
           )}
           {suggest && (
             <div>
-              <h3 className="mb-1.5 text-xs font-semibold text-ink/55">Suggested from this set</h3>
+              <h3 className="mb-1.5 text-xs font-semibold text-ink/65">Suggested from this set</h3>
               {!enough ? (
-                <p className="text-xs text-ink/50">Suggestions appear once the question and answer have a few words.</p>
+                <p className="text-xs text-ink/65">Suggestions appear once the question and answer have a few words.</p>
               ) : picks.length ? (
                 <>
                   <LinkPicks picks={picks} flashcards={flashcards} value={link || null} onPick={setLink} />
-                  <p className="mt-1.5 text-[11px] text-ink/50">Matched by the words they share, so check it's the one that teaches this.</p>
+                  <p className="mt-1.5 text-[11px] text-ink/65">Matched by the words they share, so check it's the one that teaches this.</p>
                 </>
               ) : (
-                <p className="text-xs text-ink/50">No close matches in this set. Pick one from the list, or write an explanation.</p>
+                <p className="text-xs text-ink/65">No close matches in this set. Pick one from the list, or write an explanation.</p>
               )}
             </div>
           )}
@@ -342,7 +342,7 @@ function QuestionView({ eyebrow, question, index, flashcards, onClose }: Props &
         </div>
         {why.explained && (
           <section>
-            <h2 className="mb-1 text-xs font-semibold text-ink/50">Explanation</h2>
+            <h2 className="mb-1 text-xs font-semibold text-ink/65">Explanation</h2>
             <RichText html={question.explanation} />
           </section>
         )}

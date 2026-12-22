@@ -131,7 +131,7 @@ export default function Paths() {
         <section aria-labelledby="paths-list" className="mt-6">
           <h2 id="paths-list" ref={heading} tabIndex={-1} className={LIST_HEADING}>
             {title}
-            {!list.isFetching && <span className="text-sm font-normal text-ink/50 tabular-nums">{data.total.toLocaleString("en")}</span>}
+            {!list.isFetching && <span className="text-sm font-normal text-ink/65 tabular-nums">{data.total.toLocaleString("en")}</span>}
           </h2>
           <p role="status" className="sr-only">
             {asked.search && !list.isFetching ? `${plural(data.total, "path")} found` : ""}
@@ -168,7 +168,7 @@ function PathCard({ path, mine }: { path: PathListing; mine: boolean }) {
   return (
     <article className={cardClass}>
       <header className="flex items-start gap-2">
-        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-ink">
           <Icon name="path" className="size-4" />
         </span>
         <h3 className="min-w-0 flex-1 font-display text-lg leading-snug font-semibold text-balance">
@@ -191,11 +191,11 @@ function PathCard({ path, mine }: { path: PathListing; mine: boolean }) {
         </div>
       )}
       {path.description && <p className="mt-1.5 line-clamp-2 text-sm text-pretty text-ink/65">{path.description}</p>}
-      <p className="mt-1 text-xs text-ink/55">{`${plural(path.steps, "step")}, ${plural(path.flashcards, "flashcard")}, in ${path.category}${path.author ? `, by @${path.author.username}` : ""}`}</p>
+      <p className="mt-1 text-xs text-ink/65">{`${plural(path.steps, "step")}, ${plural(path.flashcards, "flashcard")}, in ${path.category}${path.author ? `, by @${path.author.username}` : ""}`}</p>
       {you && path.steps > 0 && (
         <div className="mt-auto flex items-center gap-2 pt-3">
           <Bar value={you.done / path.steps} label={`Steps done in ${path.title}`} tone={you.done === path.steps ? "mint" : "brand"} className="h-1.5 flex-1" />
-          <span className="text-xs text-ink/55 tabular-nums">{`${you.done}/${path.steps}`}</span>
+          <span className="text-xs text-ink/65 tabular-nums">{`${you.done}/${path.steps}`}</span>
         </div>
       )}
     </article>

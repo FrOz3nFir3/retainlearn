@@ -168,7 +168,7 @@ export function ScopePicker({ arenas, scope, onPick, onClose }: { arenas: Stadiu
         <Nothing query={query} />
       );
     } else if (!found[type].length) {
-      list = needle ? <Nothing query={query} /> : <p className="py-6 text-center text-sm text-ink/50">No {TYPES[type].toLowerCase()} yet.</p>;
+      list = needle ? <Nothing query={query} /> : <p className="py-6 text-center text-sm text-ink/65">No {TYPES[type].toLowerCase()} yet.</p>;
     } else if (type === "topics") {
       // Grouped by subject, yours first.
       const subjects = [...new Set(found.topics.map((a) => a.subject))].sort((x, y) => Number(y === here.subject) - Number(x === here.subject) || x.localeCompare(y));
@@ -244,14 +244,14 @@ function Opened({
   return (
     <>
       <div className="mb-3 flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 font-display font-semibold text-brand" aria-hidden="true">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 font-display font-semibold text-brand-ink" aria-hidden="true">
           {mark ?? (icon && <Icon name={icon} className="size-5" />)}
         </span>
         <div className="min-w-0 flex-1">
           <h3 ref={headingRef} tabIndex={-1} className="truncate font-semibold outline-none">
             {title}
           </h3>
-          <p className="text-xs text-ink/55">{note}</p>
+          <p className="text-xs text-ink/65">{note}</p>
         </div>
         {(trophies ?? 0) > 0 && (
           <Chip tone="bell">
@@ -268,7 +268,7 @@ function Opened({
 function Group({ title, count, rows, more, onMore, children }: { title: string; count: number; rows?: Row[]; more?: string | null; onMore?: () => void; children?: React.ReactNode }) {
   return (
     <section className="mt-4">
-      <h4 className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-ink/50">
+      <h4 className="mb-1.5 flex items-center justify-between gap-2 text-xs font-semibold text-ink/65">
         <span>{`${title}, ${count}`}</span>
         {more && (
           <Button tone="link" onClick={onMore}>
@@ -296,19 +296,19 @@ function Rows({ rows, className }: { rows: Row[]; className?: string }) {
               r.on ? "border-brand bg-brand/5" : "border-ink/10 enabled:hover:border-brand/40",
             )}
           >
-            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-xs font-bold text-brand" aria-hidden="true">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand/10 text-xs font-bold text-brand-ink" aria-hidden="true">
               {r.mark ?? (r.icon && <Icon name={r.icon} className="size-4" />)}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{r.label}</span>
-              <span className="block text-xs text-ink/55">{r.note}</span>
+              <span className="block text-xs text-ink/65">{r.note}</span>
             </span>
             {(r.trophies ?? 0) > 0 && (
               <Chip tone="bell">
                 <Icon name="trophy" className="size-3" /> {r.trophies}
               </Chip>
             )}
-            {r.on && <Icon name="check" className="size-4 shrink-0 text-brand" />}
+            {r.on && <Icon name="check" className="size-4 shrink-0 text-brand-ink" />}
             {r.drill && <Icon name="chevronRight" className="size-4 shrink-0 text-ink/35" />}
           </button>
         </li>
@@ -317,7 +317,7 @@ function Rows({ rows, className }: { rows: Row[]; className?: string }) {
   );
 }
 
-const Nothing = ({ query }: { query: string }) => <p className="py-6 text-center text-sm text-ink/50">{`Nothing matches “${query}”.`}</p>;
+const Nothing = ({ query }: { query: string }) => <p className="py-6 text-center text-sm text-ink/65">{`Nothing matches “${query}”.`}</p>;
 
 function TopicGrid({ topics, here, onOpen }: { topics: StadiumArena[]; here: StadiumArena; onOpen: (a: StadiumArena) => void }) {
   return (
@@ -330,11 +330,11 @@ function TopicGrid({ topics, here, onOpen }: { topics: StadiumArena[]; here: Sta
             className={cx("flex h-full w-full flex-col gap-2 rounded-2xl border p-3 text-left transition-colors hover:border-brand/40", a.key === here.key ? "border-brand bg-brand/5" : "border-ink/10 bg-surface")}
           >
             <span className="flex items-center justify-between gap-2">
-              <span className="grid size-9 place-items-center rounded-xl bg-brand/10 font-display font-semibold text-brand" aria-hidden="true">
+              <span className="grid size-9 place-items-center rounded-xl bg-brand/10 font-display font-semibold text-brand-ink" aria-hidden="true">
                 {initials(a.topic)}
               </span>
               {a.key === here.key ? (
-                <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand">Now</span>
+                <span className="rounded-full bg-brand/10 px-1.5 py-0.5 text-[10px] font-bold text-brand-ink">Now</span>
               ) : (
                 a.trophies > 0 && (
                   <Chip tone="bell">
@@ -345,9 +345,9 @@ function TopicGrid({ topics, here, onOpen }: { topics: StadiumArena[]; here: Sta
             </span>
             <span className="min-w-0">
               <span className="block truncate font-semibold">{a.topic}</span>
-              <span className="block text-xs text-ink/55">{a.subject}</span>
+              <span className="block text-xs text-ink/65">{a.subject}</span>
             </span>
-            <span className="mt-auto flex items-center justify-between gap-1 text-xs text-ink/55">
+            <span className="mt-auto flex items-center justify-between gap-1 text-xs text-ink/65">
               <span className="min-w-0 truncate">{status(a)}</span>
               <Icon name="chevronRight" className="size-4 shrink-0 text-ink/35" />
             </span>

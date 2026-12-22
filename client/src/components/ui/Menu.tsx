@@ -180,7 +180,7 @@ export function MenuRadio({ checked, onSelect, children }: { checked: boolean; o
 // A setting on or off (guide: menu): Enter or a tap turns it over and closes the menu, after a moment so the changed
 // check mark shows; Space turns it over and keeps the menu open. The check mark is drawn from aria-checked, with no text
 // of its own (aria-checked says it).
-const CHECK = "before:w-4 before:flex-none before:text-center before:text-brand before:content-[''] aria-checked:before:content-['✓'_/_'']";
+const CHECK = "before:w-4 before:flex-none before:text-center before:text-brand-ink before:content-[''] aria-checked:before:content-['✓'_/_'']";
 export function MenuCheckbox({ checked, onToggle, children }: { checked: boolean; onToggle: () => void; children: ReactNode }) {
   const close = useContext(Close);
   return (
@@ -212,7 +212,7 @@ export function MenuGroup({ label, children }: { label: string; children: ReactN
   const id = useId();
   return (
     <div role="group" aria-labelledby={id}>
-      <p id={id} className="px-3 pt-2 pb-1 text-[11px] font-semibold text-ink/50">
+      <p id={id} className="px-3 pt-2 pb-1 text-[11px] font-semibold text-ink/65">
         {label}
       </p>
       {children}

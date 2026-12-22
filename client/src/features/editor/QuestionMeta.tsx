@@ -81,17 +81,17 @@ export function LinkPicks({ picks, flashcards, value, onPick }: Props) {
                 chosen ? "border-brand bg-brand/[0.06]" : "border-ink/10 bg-surface hover:border-brand/50 hover:bg-brand/[0.03]",
               )}
             >
-              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/10 text-xs font-bold text-brand tabular-nums">
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/10 text-xs font-bold text-brand-ink tabular-nums">
                 {p.index + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink/50">
+                <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink/65">
                   {i === 0 && <Chip tone={weak ? "orange" : "brand"}>{weak ? "Closest" : "Best match"}</Chip>}
                   Flashcard {p.index + 1}
                 </span>
                 <span className="mt-0.5 line-clamp-2 font-medium">{textOf(flashcard.question) || "No question yet"}</span>
               </span>
-              <span aria-hidden="true" className="flex shrink-0 items-center gap-1 self-center text-xs font-semibold text-brand">
+              <span aria-hidden="true" className="flex shrink-0 items-center gap-1 self-center text-xs font-semibold text-brand-ink">
                 {chosen ? (
                   <>
                     <Icon name="check" className="size-4" /> Linked

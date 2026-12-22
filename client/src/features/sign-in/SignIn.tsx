@@ -76,14 +76,14 @@ export default function SignIn({ mode }: { mode: SignInMode }) {
   return (
     <SignInFrame mode={mode}>
       <div role="status" className="empty:hidden">
-        {keeping && <p className="mt-5 rounded-2xl bg-brand/[0.07] px-3.5 py-2.5 text-sm font-semibold text-brand">Saving your class to your account…</p>}
+        {keeping && <p className="mt-5 rounded-2xl bg-brand/[0.07] px-3.5 py-2.5 text-sm font-semibold text-brand-ink">Saving your class to your account…</p>}
       </div>
       <div className="mt-5" inert={keeping}>
         <GoogleSignIn onCredential={(credential) => void google(credential)} onFailure={refused} />
         <div role="alert" className="empty:hidden">
           {googleProblem && <p className="mt-3 rounded-2xl bg-rose-wash px-3.5 py-2.5 text-sm text-rose-ink">{googleProblem}</p>}
         </div>
-        <div className="my-4 flex items-center gap-3 text-xs text-ink/40">
+        <div className="my-4 flex items-center gap-3 text-xs text-ink/65">
           <span className="h-px flex-1 bg-ink/10" />
           or with email
           <span className="h-px flex-1 bg-ink/10" />
@@ -94,14 +94,14 @@ export default function SignIn({ mode }: { mode: SignInMode }) {
             Having trouble? Email us at <strong className="font-semibold">hello@retainlearn.com</strong> and we'll help you in.
           </p>
         )}
-        {goTo !== "/" && <p className="mt-4 text-center text-xs text-ink/50">You'll go straight back to where you were.</p>}
-        <p className="mt-4 text-center text-xs leading-relaxed text-ink/50">
+        {goTo !== "/" && <p className="mt-4 text-center text-xs text-ink/65">You'll go straight back to where you were.</p>}
+        <p className="mt-4 text-center text-xs leading-relaxed text-ink/65">
           By continuing, you agree to our{" "}
-          <Link to="/terms" className="font-medium text-brand hover:underline">
+          <Link to="/terms" className="font-medium text-brand-ink hover:underline">
             Terms of Service
           </Link>{" "}
           and{" "}
-          <Link to="/privacy" className="font-medium text-brand hover:underline">
+          <Link to="/privacy" className="font-medium text-brand-ink hover:underline">
             Privacy Policy
           </Link>
           .
@@ -168,7 +168,7 @@ function SignInForm({ onEnter, onRefused }: FormProps) {
         <Button tone="link" aria-expanded={forgot} onClick={() => setForgot((f) => !f)}>
           Forgot your password?
         </Button>
-        {forgot && <p className="mt-1 text-ink/60">Email hello@retainlearn.com from your account's address and we'll set you up again. Or continue with Google, if it's the same email.</p>}
+        {forgot && <p className="mt-1 text-ink/65">Email hello@retainlearn.com from your account's address and we'll set you up again. Or continue with Google, if it's the same email.</p>}
       </div>
       <Refusal text={problem} />
       <SubmitButton busy={isLoading}>{isLoading ? "Signing in…" : "Sign in"}</SubmitButton>

@@ -79,22 +79,22 @@ export function ChangeView({ change, set, labels }: { change: Change; set: Edita
 // A new order as the items it moved: "Moved to 1st: What is a closure?".
 function OrderView({ moved, items, word }: { moved: { id: string; to: number }[]; items: readonly (Flashcard | Question)[]; word: string }) {
   const SHOWN = 8;
-  if (!moved.length) return <p className="text-sm text-ink/60">The {word}s that moved are no longer in the set.</p>;
+  if (!moved.length) return <p className="text-sm text-ink/65">The {word}s that moved are no longer in the set.</p>;
   return (
     <div>
-      <p className="text-xs font-semibold text-ink/50">{plural(moved.length, `${word} moved`, `${word}s moved`)}</p>
+      <p className="text-xs font-semibold text-ink/65">{plural(moved.length, `${word} moved`, `${word}s moved`)}</p>
       <ul className="mt-1 space-y-1 text-sm">
         {moved.slice(0, SHOWN).map(({ id, to }) => {
           const item = items.find((x) => x._id === id);
           return (
             <li key={id} className="flex gap-2">
-              <span className="shrink-0 font-semibold text-ink/60">To {ordinal(to)}:</span>
+              <span className="shrink-0 font-semibold text-ink/65">To {ordinal(to)}:</span>
               <span className="min-w-0 truncate">{item ? clip(textOf(item.question), 100) || "No question yet" : `A ${word} no longer in the set`}</span>
             </li>
           );
         })}
       </ul>
-      {moved.length > SHOWN && <p className="mt-1 text-xs text-ink/50">And {moved.length - SHOWN} more.</p>}
+      {moved.length > SHOWN && <p className="mt-1 text-xs text-ink/65">And {moved.length - SHOWN} more.</p>}
     </div>
   );
 }
@@ -103,7 +103,7 @@ function RecallChanges({ before, after, answer }: { before: RecallOverrides | nu
   const lines = useMemo(() => describeRecall(before, after, knownKeys(analyzeAnswer(answer))), [before, after, answer]);
   return (
     <section>
-      <h3 className="mb-1 text-xs font-semibold text-ink/50">How it's reviewed</h3>
+      <h3 className="mb-1 text-xs font-semibold text-ink/65">How it's reviewed</h3>
       <ul className="list-disc space-y-0.5 pl-5 text-sm">{lines.length ? lines.map((line) => <li key={line}>{line}</li>) : <li>Back to the points worked out from the answer</li>}</ul>
     </section>
   );
@@ -135,14 +135,14 @@ function BeforeAfter({ label, before, after, plain = false, labels = ["Before", 
   const diff = useMemo(() => (plain ? null : changedBlocks(before, after)), [plain, before, after]);
   const partial = !!diff && diff.same > 0 && !full;
   const side = (html: string, empty: string) =>
-    plain ? <p className="text-sm">{html || "Nothing"}</p> : textOf(html) ? <RichText html={html} className="!text-sm" /> : <p className="text-sm text-ink/45">{empty}</p>;
+    plain ? <p className="text-sm">{html || "Nothing"}</p> : textOf(html) ? <RichText html={html} className="!text-sm" /> : <p className="text-sm text-ink/65">{empty}</p>;
   return (
     <section>
       <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-        <h3 className="text-xs font-semibold text-ink/50">{label}</h3>
+        <h3 className="text-xs font-semibold text-ink/65">{label}</h3>
         {!!diff && diff.same > 0 && (
           <>
-            <span className="text-[11px] text-ink/50">{full ? "The full text" : `Only the changed part: ${plural(diff.same, "unchanged paragraph")} left out`}</span>
+            <span className="text-[11px] text-ink/65">{full ? "The full text" : `Only the changed part: ${plural(diff.same, "unchanged paragraph")} left out`}</span>
             <Button tone="link" className="text-[11px]" onClick={() => setFull((f) => !f)}>
               {full ? "Show only the changes" : "Show the full text"}
             </Button>
@@ -202,7 +202,7 @@ export function QuestionPreview({ question, set, tone = "plain" }: { question: Q
       </div>
       {why.explained && (
         <div>
-          <p className="text-[11px] font-semibold text-ink/50">Explanation</p>
+          <p className="text-[11px] font-semibold text-ink/65">Explanation</p>
           <RichText html={question.explanation} className="!text-sm" />
         </div>
       )}

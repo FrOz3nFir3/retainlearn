@@ -24,7 +24,7 @@ export function Pager({ page, pages, href, label, className }: Props) {
           <Icon name="chevronLeft" className="size-4" /> Previous
         </span>
       )}
-      <span className="text-sm text-ink/60 tabular-nums">{`Page ${page} of ${pages}`}</span>
+      <span className="text-sm text-ink/65 tabular-nums">{`Page ${page} of ${pages}`}</span>
       {page < pages ? (
         <Link to={href(page + 1)} rel="next" className={buttonClass("quiet", "sm")}>
           Next <Icon name="chevronRight" className="size-4" />

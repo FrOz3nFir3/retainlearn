@@ -5,8 +5,8 @@ import { cx } from "#utils/cx.ts";
 export type ChipTone = "neutral" | "brand" | "bell" | "mint" | "rose" | "cold" | "orange";
 
 const TONES: Record<ChipTone, string> = {
-  neutral: "bg-ink/[0.05] text-ink/60",
-  brand: "bg-brand/10 text-brand",
+  neutral: "bg-ink/[0.05] text-ink/65",
+  brand: "bg-brand/10 text-brand-ink",
   bell: "bg-bell-wash text-bell-ink",
   mint: "bg-mint-wash text-mint-ink",
   rose: "bg-rose-wash text-rose-ink",

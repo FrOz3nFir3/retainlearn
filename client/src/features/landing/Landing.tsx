@@ -163,7 +163,7 @@ function StartWithAPath() {
           <li key={path._id}>
             <Link to={pathPath(path._id)} className="block h-full rounded-2xl border border-ink/8 bg-surface p-4 transition-colors hover:border-brand/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
               <span className="flex items-center gap-2 font-semibold text-balance">
-                <Icon name="path" className="size-4 shrink-0 text-brand" />
+                <Icon name="path" className="size-4 shrink-0 text-brand-ink" />
                 {path.title}
               </span>
               {path.description && <span className="mt-1 line-clamp-2 block text-sm text-pretty text-ink/65">{path.description}</span>}
@@ -172,7 +172,7 @@ function StartWithAPath() {
           </li>
         ))}
       </ul>
-      <Link to="/paths" className="mt-4 inline-block text-sm font-semibold text-brand underline-offset-2 hover:underline">
+      <Link to="/paths" className="mt-4 inline-block text-sm font-semibold text-brand-ink underline-offset-2 hover:underline">
         All paths
       </Link>
     </section>

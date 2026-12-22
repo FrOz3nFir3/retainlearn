@@ -101,7 +101,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
             <Button key="missed" ref={takeFocus} data-bar icon="x" className="flex-1 sm:flex-none" onClick={() => act(() => mark(false))}>
               Didn't know <Kbd>2</Kbd>
             </Button>
-            <Button key="knew" data-bar tone="primary" icon="check" className="flex-1 bg-mint hover:bg-mint/90 sm:flex-none" onClick={() => act(() => mark(true))}>
+            <Button key="knew" data-bar tone="mint" icon="check" className="flex-1 sm:flex-none" onClick={() => act(() => mark(true))}>
               Knew it <Kbd>1</Kbd>
             </Button>
           </>
@@ -110,9 +110,9 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
     >
       {notice}
       <div ref={questionRef} tabIndex={-1} className="panel bg-surface p-5">
-        <p className="text-xs font-semibold text-brand">Question</p>
+        <p className="text-xs font-semibold text-brand-ink">Question</p>
         <RichText html={flashcard.question} className="mt-1 text-[17px] font-medium text-ink" />
-        <p className="mt-3 text-sm text-ink/55">
+        <p className="mt-3 text-sm text-ink/65">
           {flashcard.focused
             ? `The ${flashcard.points.length === 1 ? "point" : `${flashcard.points.length} points`} you missed last time. Recall, then reveal.`
             : `Try to recall each point before you reveal it. ${flashcard.points.length} points, about ${Math.max(1, Math.round(flashcard.points.length / 4))} min.`}
@@ -137,10 +137,10 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
                 )}
               >
                 <div className="flex items-center gap-2">
-                  <span className={cx("text-sm font-semibold", state === "later" && "text-ink/40")}>{p.label}</span>
+                  <span className={cx("text-sm font-semibold", state === "later" && "text-ink/65")}>{p.label}</span>
                   {state === "knew" && <Icon name="check" className="size-4 text-mint-ink" strokeWidth={2.4} />}
                   {state === "missed" && <Icon name="x" className="size-4 text-rose-ink" strokeWidth={2.4} />}
-                  {state === "active" && !revealed && <span className="ml-auto text-xs text-ink/45">Recall it, then reveal</span>}
+                  {state === "active" && !revealed && <span className="ml-auto text-xs text-ink/65">Recall it, then reveal</span>}
                 </div>
                 {open && <RichText html={p.html} className="mt-1.5 text-[14px]" />}
               </div>
@@ -155,7 +155,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
           </Ring>
           <div className="min-w-0">
             <p className="font-display text-lg font-semibold">{share >= 0.8 ? "Strong recall" : share >= 0.5 ? "Getting there" : "Worth another look"}</p>
-            <p className="text-sm text-ink/60">
+            <p className="text-sm text-ink/65">
               {flashcard.points.length - known
                 ? `${flashcard.points.length - known === 1 ? "The point you missed waits" : `The ${flashcard.points.length - known} points you missed wait`} in "Go over what you missed": just those, not the whole flashcard.`
                 : "Every point recalled."}
@@ -164,7 +164,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
         </div>
       )}
       <details className="mt-5">
-        <summary className="cursor-pointer text-sm font-semibold text-brand">Read the full answer</summary>
+        <summary className="cursor-pointer text-sm font-semibold text-brand-ink">Read the full answer</summary>
         <Note html={flashcard.answer} className="panel mt-2 bg-surface p-4" />
       </details>
     </ClassShell>

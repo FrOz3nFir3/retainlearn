@@ -38,13 +38,13 @@ export const PATH_ORDERS = [
 ] as const;
 // Sets grouped by topic: each topic's heading over its sets, with how many it has.
 export const GROUP_HEADING = "mb-2 flex items-baseline gap-1.5 text-sm font-semibold";
-export const GROUP_COUNT = "text-xs font-normal text-ink/50 tabular-nums";
+export const GROUP_COUNT = "text-xs font-normal text-ink/65 tabular-nums";
 // "Add to my campus" on a phone: the whole width, under the title (beside it on wider screens).
 export const ADD_ON_PHONE = "w-full sm:hidden";
 // In 3D, the note on a subject off your campus: it has no building, so its page is the list.
 // The page and its skeleton both show it.
 export function OffCampusNote() {
-  return <p className="text-xs text-pretty text-ink/50">This subject isn't on your campus yet, so it shows as a list. Add it to see its building.</p>;
+  return <p className="text-xs text-pretty text-ink/65">This subject isn't on your campus yet, so it shows as a list. Add it to see its building.</p>;
 }
 
 // A subject's topics, when it has two or more (Subject.tsx): what you study there, said under its title with Change
@@ -52,7 +52,7 @@ export function OffCampusNote() {
 const inWords = new Intl.ListFormat("en", { type: "conjunction" });
 export const studiedInWords = (studied: readonly string[] | null, total: number): string =>
   !studied ? "You study all its topics here" : studied.length <= 3 ? `You study ${inWords.format(studied)} here` : `You study ${studied.length} of its ${total} topics here`;
-export const TOPICS_LINE = "flex flex-wrap items-baseline gap-x-2 text-sm text-ink/60";
+export const TOPICS_LINE = "flex flex-wrap items-baseline gap-x-2 text-sm text-ink/65";
 
 // The store as the subjects' endpoints see it: the app's store types the API without the endpoints injected later.
 type SubjectsState = Parameters<ReturnType<typeof subjectsApi.endpoints.getSubjects.select>>[0];
@@ -194,7 +194,7 @@ export function SubjectSkeleton() {
             <div className="mb-3 flex flex-wrap items-center gap-3">
               {searchable && (
                 <div className="min-w-0 flex-1 basis-56">
-                  <div className={cx(inputClass, "relative flex h-10 items-center pl-9", search ? "text-ink" : "text-ink/40")}>
+                  <div className={cx(inputClass, "relative flex h-10 items-center pl-9", search ? "text-ink" : "text-ink/65")}>
                     <Icon name="search" className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink/40" />
                     {search || (topics ? "Find a topic, set or card" : "Find a set or card")}
                   </div>

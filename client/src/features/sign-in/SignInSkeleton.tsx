@@ -40,11 +40,11 @@ export function SignInFrame({ mode, children }: { mode: SignInMode; children: Re
         </Link>
         <div className="mx-auto my-auto w-full max-w-sm py-10">
           <h1 className="font-display text-3xl font-semibold tracking-tight text-balance">{title}</h1>
-          <p className="mt-1.5 text-sm text-ink/60">{subtitle}</p>
+          <p className="mt-1.5 text-sm text-ink/65">{subtitle}</p>
           <ModeSwitch mode={mode} />
           {children}
         </div>
-        <Link to="/" className="mx-auto flex w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-ink/55 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
+        <Link to="/" className="mx-auto flex w-fit items-center gap-1.5 rounded-lg text-sm font-semibold text-ink/65 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
           <Icon name="arrowLeft" className="size-4" /> Back to the home page
         </Link>
       </div>
@@ -79,7 +79,7 @@ function ModeSwitch({ mode }: { mode: SignInMode }) {
       aria-current={mode === to ? "page" : undefined}
       className={cx(
         "flex-1 rounded-[10px] px-2 py-1.5 text-center text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand",
-        mode === to ? "bg-surface text-ink shadow-sm" : "text-ink/55 hover:text-ink",
+        mode === to ? "bg-surface text-ink shadow-sm" : "text-ink/65 hover:text-ink",
       )}
     >
       {label}
@@ -100,7 +100,7 @@ export function SignInSkeleton({ mode }: { mode: SignInMode }) {
     <SignInFrame mode={mode}>
       <Loading label="Loading" className="mt-5">
         <SkeletonBlock className="mx-auto h-10 w-[320px] max-w-full rounded-full" />
-        <div className="my-4 flex items-center gap-3 text-xs text-ink/40">
+        <div className="my-4 flex items-center gap-3 text-xs text-ink/65">
           <span className="h-px flex-1 bg-ink/10" />
           or with email
           <span className="h-px flex-1 bg-ink/10" />

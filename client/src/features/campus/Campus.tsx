@@ -90,7 +90,7 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
         <h2 id="subjects-title" className={SUBJECTS_HEADING}>
           Your subjects
         </h2>
-        {subjects.length === 0 && <p className="mb-3 text-sm text-pretty text-ink/60">Your campus is empty: every subject you study becomes a building here, warming up as you learn.</p>}
+        {subjects.length === 0 && <p className="mb-3 text-sm text-pretty text-ink/65">Your campus is empty: every subject you study becomes a building here, warming up as you learn.</p>}
         <ul className={SUBJECTS_GRID}>
           {subjects.map((subject) => (
             <li key={subject.category}>
@@ -104,12 +104,12 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
             {/* Skill paths (the 3D campus's noticeboard, as a tile): and the path you follow, how far along it you are. */}
             <article className={cardClass}>
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                <Icon name="path" className="size-5 shrink-0 text-brand" />
+                <Icon name="path" className="size-5 shrink-0 text-brand-ink" />
                 <Link to="/paths" data-card-link className={cardLinkClass}>
                   Paths
                 </Link>
               </h3>
-              <p className="mt-1 text-xs text-ink/50">Step-by-step routes through a subject.</p>
+              <p className="mt-1 text-xs text-ink/65">Step-by-step routes through a subject.</p>
               {campus.player.path && (
                 <div className="mt-auto pt-3">
                   <Chip tone="brand">{campus.player.path.current ? `Your path: step ${campus.player.path.current.n} of ${campus.player.path.total}` : "Your path: all done"}</Chip>
@@ -120,18 +120,18 @@ function CampusView({ campus, onPick, broken }: { campus: CampusData; onPick: (i
           <li>
             <article className={cardClass}>
               <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-                <Icon name="report" className="size-5 shrink-0 text-brand" />
+                <Icon name="report" className="size-5 shrink-0 text-brand-ink" />
                 <Link to="/report-card" data-card-link className={cardLinkClass}>
                   Report card
                 </Link>
               </h3>
-              <p className="mt-1 text-xs text-ink/50">How you're doing overall, set by set.</p>
+              <p className="mt-1 text-xs text-ink/65">How you're doing overall, set by set.</p>
             </article>
           </li>
           <li>
             <Link
               to={ADD_SUBJECT_HREF}
-              className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="flex h-full min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-ink/15 p-4 text-sm font-semibold text-brand-ink transition-colors hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               <Icon name="plus" className="size-4" /> Add a subject
             </Link>
@@ -149,12 +149,12 @@ function StadiumTile({ match }: { match: MatchPeriod | null }) {
   return (
     <article className={cardClass}>
       <h3 className="flex items-center gap-2 font-display text-lg font-semibold">
-        <Icon name="swords" className="size-5 shrink-0 text-brand" />
+        <Icon name="swords" className="size-5 shrink-0 text-brand-ink" />
         <Link to="/stadium" data-card-link className={cardLinkClass}>
           Stadium
         </Link>
       </h3>
-      <p className="mt-1 text-xs text-ink/50">Matches and the daily penalties.</p>
+      <p className="mt-1 text-xs text-ink/65">Matches and the daily penalties.</p>
       {match && today && (
         <div className="mt-auto pt-3">
           <Chip tone={match.done ? "mint" : "bell"}>{match.done ? `${today}: done` : today}</Chip>
@@ -178,7 +178,7 @@ function SubjectCard({ subject, fading }: { subject: CampusSubject; fading: numb
         </h3>
         {subject.missed > 0 && <Chip tone="bell">{`${subject.missed} missed`}</Chip>}
       </header>
-      <p className="mt-1 text-xs text-ink/50">{`${plural(subject.started, "study set")} started`}</p>
+      <p className="mt-1 text-xs text-ink/65">{`${plural(subject.started, "study set")} started`}</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Chip tone={status.tone}>{status.label}</Chip>
         {fading > 0 && <Chip tone="orange">{`${plural(fading, "player card")} fading`}</Chip>}

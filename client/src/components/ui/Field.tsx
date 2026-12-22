@@ -9,7 +9,7 @@ import { cx } from "#utils/cx.ts";
 // A field you've left with something wrong in it is outlined in the danger colour (:user-invalid, so never before
 // you've touched it), as well as getting its error in words.
 export const inputClass =
-  "w-full rounded-xl border border-ink/12 bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink/40 focus:border-brand focus:ring-4 focus:ring-brand/10 focus:outline-none user-invalid:border-danger aria-[invalid=true]:border-danger";
+  "w-full rounded-xl border border-ink/12 bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink/65 focus:border-brand focus:ring-4 focus:ring-brand/10 focus:outline-none user-invalid:border-danger aria-[invalid=true]:border-danger";
 
 type Props = { label: string; hint?: string; error?: string | undefined; children: (ids: { id: string; describedBy: string | undefined }) => ReactNode };
 
@@ -23,7 +23,7 @@ export function Field({ label, hint, error, children }: Props) {
         {label}
       </label>
       {children({ id, describedBy: note ? noteId : undefined })}
-      <p id={noteId} aria-live="polite" className={cx("text-xs empty:hidden", error ? "font-medium text-rose-ink" : "text-ink/50")}>
+      <p id={noteId} aria-live="polite" className={cx("text-xs empty:hidden", error ? "font-medium text-rose-ink" : "text-ink/65")}>
         {note}
       </p>
     </div>

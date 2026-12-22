@@ -5,7 +5,11 @@
    follows, with the browser's own scrollbars and form controls. ink: text and lines (faint fills at low opacity).
    surface: panels, cards, inputs. mist: a panel within a panel. chalk: the page. night: dark fills in both themes,
    with white text. The tones (mint, bell, rose, cold, orange) each have a wash (a tinted background) and an ink (text
-   on it), so a badge reads in both themes. */
+   on it), so a badge reads in both themes. brand: the accent's fills (white text on them), lines and focus rings;
+   brand-ink: its text, lighter in the dark theme, where no one shade does both at 4.5:1.
+
+   Text keeps WCAG's 4.5:1 (3:1 at 24px, or 18.66px bold) in both themes: ink at 65% or more on surface, mist and
+   chalk; dark text (night) on mint and bell fills. e2e/contrast.mjs checks the main screens. */
 
 /* The colour scheme is the device's, unless you pick light or dark in the account menu (app/colorScheme.ts). The pick
    is the <meta name="color-scheme">'s content, set before the page paints by the script beside it in index.html, and
@@ -29,8 +33,9 @@
   --color-mist: light-dark(#f4f5fb, #282b4f);
   --color-chalk: light-dark(#e6e9f6, #12142d);
   --color-night: #1e1b4b;
-  --color-brand: light-dark(#4f46e5, #6d66f7);
+  --color-brand: light-dark(#4f46e5, #675ff5);
   --color-brand-deep: light-dark(#3b33c4, #5b53ef);
+  --color-brand-ink: light-dark(#4f46e5, #a39eff);
   --color-bell: #f59e0b;
   --color-mint: #34b27d;
   --color-cold: #8e92b6;
@@ -45,8 +50,8 @@
   --color-cold-ink: light-dark(#475569, #cbd5e1);
   --color-orange-wash: light-dark(#fff7ed, rgb(249 115 22 / 0.14));
   --color-orange-ink: light-dark(#c2410c, #fdba74);
-  --color-danger: light-dark(#e11d48, #f43f5e);
-  --color-danger-deep: light-dark(#be123c, #e11d48);
+  --color-danger: #e11d48;
+  --color-danger-deep: #be123c;
 
   --font-display: "Fraunces Variable", "Fraunces Fallback", ui-serif, Georgia, serif;
 }
@@ -80,7 +85,7 @@
     color: var(--color-ink);
   }
   & a {
-    color: var(--color-brand);
+    color: var(--color-brand-ink);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
@@ -628,7 +633,7 @@ html {
   flex: none;
   inline-size: 1rem;
   text-align: center;
-  color: var(--color-brand);
+  color: var(--color-brand-ink);
 }
 .kit-menu [role="menuitemradio"][aria-checked="true"]::before {
   content: "✓" / "";
@@ -704,7 +709,7 @@ html {
   border-color: var(--color-brand);
   background-color: color-mix(in oklab, var(--color-brand) 7%, transparent);
   font-weight: 500;
-  color: var(--color-brand);
+  color: var(--color-brand-ink);
 }
 
 /* The 3D campus's labels (features/campus/scene/Label.tsx): a name chip over each place, with a status tag when it
@@ -751,7 +756,7 @@ html {
 .scene-chip-ghost {
   background: color-mix(in srgb, var(--color-surface) 75%, transparent);
   border: 1px dashed #a9ade6;
-  color: var(--color-brand);
+  color: var(--color-brand-ink);
   box-shadow: none;
 }
 .scene-chip-you {

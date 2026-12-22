@@ -22,7 +22,7 @@ export function Why({ question, flashcards, className }: Props) {
   const explained = textOf(question.explanation) !== "";
   if (!explained && !source) {
     return (
-      <p className={cx("text-sm text-ink/60", className)}>
+      <p className={cx("text-sm text-ink/65", className)}>
         Nothing explains this question yet: it has no explanation and isn't linked to a flashcard. Anyone can suggest one in the set's editor.
       </p>
     );
@@ -30,12 +30,12 @@ export function Why({ question, flashcards, className }: Props) {
   if (!explained && source) return <FlashcardPart source={source} className={className} />;
   return (
     <div className={className}>
-      <p className="text-xs font-semibold text-ink/50">Explanation</p>
+      <p className="text-xs font-semibold text-ink/65">Explanation</p>
       <RichText html={question.explanation} className="mt-1 !text-sm" />
       {/* A native disclosure: the browser's find-in-page opens it, and it needs no state of its own. */}
       {source && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-sm font-semibold text-brand hover:underline">Read flashcard {source.index + 1}</summary>
+          <summary className="cursor-pointer text-sm font-semibold text-brand-ink hover:underline">Read flashcard {source.index + 1}</summary>
           <FlashcardPart source={source} className="mt-3 border-t border-ink/[0.06] pt-3" />
         </details>
       )}
@@ -48,7 +48,7 @@ function FlashcardPart({ source, className }: { source: WhySource; className?: s
   const [whole, setWhole] = useState(false);
   return (
     <div className={className}>
-      <p className="text-xs text-ink/50">
+      <p className="text-xs text-ink/65">
         {source.guess ? `The closest flashcard (${source.index + 1}): it isn't linked to this question yet` : `From flashcard ${source.index + 1}`}
         {!whole && source.passage.title && (
           <>

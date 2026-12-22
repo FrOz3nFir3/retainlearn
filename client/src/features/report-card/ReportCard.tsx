@@ -234,7 +234,7 @@ function SetRow({ studied, onQuizReport, linkRef }: { studied: StudiedSet; onQui
                 {set.subtopic}
               </Link>
             </h3>
-            <p className="text-xs text-ink/50">
+            <p className="text-xs text-ink/65">
               {set.category}, {set.topic}
             </p>
           </hgroup>
@@ -274,7 +274,7 @@ function Measure({ title, detail, value, tone }: { title: string; detail: string
     <div>
       <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
         <span className="font-semibold text-ink/70">{title}</span>
-        <span className="text-ink/50 tabular-nums">{detail}</span>
+        <span className="text-ink/65 tabular-nums">{detail}</span>
       </p>
       <Bar value={value} label={`${title}: ${detail}`} {...(tone ? { tone } : {})} />
     </div>

@@ -64,7 +64,7 @@ function RewardCard({ reward, card, guest }: { reward: Reward; card: PlayerCardF
       </div>
       <div role="status" className="min-w-0">
         <p className="font-display text-lg font-semibold text-mint-ink">{title}</p>
-        <p className="mt-0.5 text-sm text-mint-ink/80">{body}</p>
+        <p className="mt-0.5 text-sm text-mint-ink">{body}</p>
       </div>
     </div>
   );
@@ -91,7 +91,7 @@ function Stake({ held, cost, reward }: { held: QuestionProgress | undefined; cos
             : "Not won yet";
   const faceUp = reward ? reward.kind !== "none" : holds;
   return (
-    <span className={cx("ml-auto flex items-center gap-1.5 text-xs font-semibold", !reward ? "text-ink/55" : reward.kind === "none" || reward.kind === "slip" ? "text-rose-ink" : "text-mint-ink")}>
+    <span className={cx("ml-auto flex items-center gap-1.5 text-xs font-semibold", !reward ? "text-ink/65" : reward.kind === "none" || reward.kind === "slip" ? "text-rose-ink" : "text-mint-ink")}>
       <span
         key={reward?.kind ?? "before"}
         aria-hidden="true"
@@ -293,7 +293,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
             {marks.length < questions.length ? "Next question" : "See results"} <Kbd>Enter</Kbd>
           </Button>
         ) : (
-          <span className="mr-auto text-sm text-ink/50">
+          <span className="mr-auto text-sm text-ink/65">
             Pick an answer
             <span className="pointer-coarse:hidden">
               , or press <Kbd>1</Kbd>–<Kbd>4</Kbd>
@@ -307,7 +307,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
       )}
       <div key={index} ref={focus.takeFocus} tabIndex={-1} className="panel bg-surface p-5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-xs font-semibold text-brand">Question {index + 1}</p>
+          <p className="text-xs font-semibold text-brand-ink">Question {index + 1}</p>
           {/* A long quiz has a bar, not balls, in its header: its run of right answers is said here instead. */}
           {!pips && combo >= 2 && (
             <span key={combo} className="rounded-full bg-bell-wash px-2 py-0.5 text-xs font-bold text-bell-ink motion-safe:animate-[kit-land_0.5s_both]">
@@ -342,7 +342,7 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
             <RewardCard reward={reward} card={questionCard(set, question, cardNow, when)} guest={!signedIn} />
           )}
           <details open={reward.kind === "none" || reward.kind === "slip"} className="panel bg-surface p-4">
-            <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-brand">
+            <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-brand-ink">
               <Icon name="review" className="size-4" /> Why?
             </summary>
             <Why question={question} flashcards={set.flashcards} className="mt-2" />

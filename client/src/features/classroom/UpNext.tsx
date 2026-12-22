@@ -16,7 +16,7 @@ export type UpNextView = { to: string; icon: IconName; label: string; note: stri
 
 const FRAME = cx(buttonClass("primary"), "w-full justify-start! gap-3 px-4! py-3! text-left");
 const ICON = "grid size-9 shrink-0 place-items-center rounded-xl bg-white/15";
-const EYEBROW = "block truncate text-[11px] font-semibold text-white/70";
+const EYEBROW = "block truncate text-[11px] font-semibold text-white";
 const LABEL = "block text-[15px] leading-tight";
 
 // returnTo: the page the class comes back to.
@@ -39,7 +39,7 @@ export function UpNext({ next, eyebrow = "Up next", returnTo }: { next: UpNextVi
           <span className="mt-1 flex flex-wrap items-center gap-1 text-[11px] font-semibold">
             {steps.map((s, i) => (
               <span key={s.text} className="flex items-center gap-1">
-                <span className={cx("flex items-center gap-1 rounded-full px-2 py-0.5", s.state === "now" ? "bg-white text-brand" : s.state === "done" ? "bg-white/15 text-white/85" : "bg-white/10 text-white/60")}>
+                <span className={cx("flex items-center gap-1 rounded-full px-2 py-0.5", s.state === "now" ? "bg-white text-brand" : s.state === "done" ? "bg-night/20 text-white" : "text-white ring-1 ring-white/40 ring-inset")}>
                   {s.state === "done" && <Icon name="check" className="size-3" />}
                   {s.text}
                 </span>
@@ -49,7 +49,7 @@ export function UpNext({ next, eyebrow = "Up next", returnTo }: { next: UpNextVi
             ))}
           </span>
         ) : (
-          <span className="block text-xs font-medium text-white/75">{next.note}</span>
+          <span className="block text-xs font-medium text-white">{next.note}</span>
         )}
       </span>
       <Icon name="chevronRight" className="size-5 shrink-0" />

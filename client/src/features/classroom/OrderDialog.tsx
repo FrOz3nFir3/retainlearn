@@ -145,7 +145,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
           </>
         ) : (
           <>
-            <span className="mr-auto self-center text-xs">{changed ? <span className="font-semibold text-bell-ink">Order changed</span> : <span className="text-ink/50">No changes yet</span>}</span>
+            <span className="mr-auto self-center text-xs">{changed ? <span className="font-semibold text-bell-ink">Order changed</span> : <span className="text-ink/65">No changes yet</span>}</span>
             {!isAuthors && (
               <Button tone="link" className="px-2.5 text-xs" onClick={() => setIds(authors)}>
                 Back to the author's order
@@ -160,7 +160,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
       }
     >
       <p className="text-sm text-ink/65">Rounds follow this order, for review and quiz alike: each topic's quiz questions move with it. Drag a topic by its handle, or use its menu.</p>
-      <p className="mt-1 text-xs text-ink/50">
+      <p className="mt-1 text-xs text-ink/65">
         The author's order stays as {set.author ? `@${set.author.username} set it` : "it is"}. Yours is only for you: flashcards added later go at the end, and your progress stays with each flashcard.
       </p>
       {problem && (
@@ -168,7 +168,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
           {problem}
         </p>
       )}
-      <p className="mt-3 text-xs font-semibold text-ink/50">{isAuthors ? "The author's order" : "Your order"}</p>
+      <p className="mt-3 text-xs font-semibold text-ink/65">{isAuthors ? "The author's order" : "Your order"}</p>
       <p role="status" className="sr-only">
         {said}
       </p>
@@ -190,7 +190,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
                 lineAfter === id && "after:absolute after:inset-x-0 after:-bottom-1 after:h-0.5 after:rounded-full after:bg-brand",
               )}
             >
-              {n && <p className="mb-1 text-[11px] font-semibold text-brand">Round {n}</p>}
+              {n && <p className="mb-1 text-[11px] font-semibold text-brand-ink">Round {n}</p>}
               <div className={cx("flex items-center gap-2 rounded-xl border bg-surface px-2 py-1.5", lifted ? "scale-[1.02] border-brand opacity-95 shadow-lg" : "border-ink/[0.08]")}>
                 <button
                   type="button"
@@ -205,7 +205,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
                 >
                   <Icon name="grip" className="size-4" />
                 </button>
-                <span className="w-6 shrink-0 text-right text-xs font-semibold text-ink/45 tabular-nums">{i + 1}</span>
+                <span className="w-6 shrink-0 text-right text-xs font-semibold text-ink/65 tabular-nums">{i + 1}</span>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-2 text-sm font-medium">{textOf(byId.get(id)?.question ?? "")}</p>
                   {its.length > 0 ? (
@@ -213,18 +213,18 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
                       type="button"
                       aria-expanded={showing}
                       onClick={() => setOpen((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set([...s, id])))}
-                      className="flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-ink/50 hover:text-brand"
+                      className="flex cursor-pointer items-center gap-0.5 text-[11px] font-semibold text-ink/65 hover:text-brand-ink"
                     >
                       {its.length === 1 ? "1 quiz question" : `${its.length} quiz questions`}
                       <Icon name={showing ? "chevronUp" : "chevronDown"} className="size-3" />
                     </button>
                   ) : (
-                    <p className="text-[11px] text-ink/40">No quiz questions</p>
+                    <p className="text-[11px] text-ink/65">No quiz questions</p>
                   )}
                   {showing && (
                     <ul aria-label={`The quiz questions that move with ${topic(id)}`} className="mt-1 space-y-1 border-l-2 border-ink/10 pl-2.5">
                       {its.map((q) => (
-                        <li key={q._id} className="line-clamp-2 text-xs text-ink/60">
+                        <li key={q._id} className="line-clamp-2 text-xs text-ink/65">
                           {textOf(q.question)}
                         </li>
                       ))}
@@ -242,7 +242,7 @@ export function OrderDialog({ set, order, onClose, onSaved }: Props) {
                         }
                       }}
                     >
-                      <label htmlFor={`position-${id}`} className="text-xs text-ink/60">
+                      <label htmlFor={`position-${id}`} className="text-xs text-ink/65">
                         Move to
                       </label>
                       <input id={`position-${id}`} name="position" type="number" min={1} max={ids.length} required autoFocus placeholder={`1 to ${ids.length}`} className={cx(inputClass, "h-8 w-24 !py-1 text-sm")} />

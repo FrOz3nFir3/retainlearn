@@ -112,7 +112,7 @@ export function QuizEnd({ set, mode, progress, when, plan, mine, answers, marks,
                   <p className="font-semibold">
                     Round {plan.round} of {rounds.length}: {here.right} of {here.total} held as player cards
                   </p>
-                  <p className="text-sm text-ink/55">{here.stars === 3 ? "Three stars. This round is done." : "Answer the rest right for three stars. What you missed comes back in “Retry what you missed”."}</p>
+                  <p className="text-sm text-ink/65">{here.stars === 3 ? "Three stars. This round is done." : "Answer the rest right for three stars. What you missed comes back in “Retry what you missed”."}</p>
                   <RoundStrip setId={set._id} rounds={rounds} states={states} current={plan.round} kind="quiz" returnTo={returnTo} />
                 </div>
               )}
@@ -137,7 +137,7 @@ export function QuizEnd({ set, mode, progress, when, plan, mine, answers, marks,
                     })}
                   </ul>
                   {stadium && (
-                    <Link to={stadiumHref({ subject: set.category, topic: stadium.topic })} className="mt-3 inline-block text-sm font-semibold text-brand hover:underline">
+                    <Link to={stadiumHref({ subject: set.category, topic: stadium.topic })} className="mt-3 inline-block text-sm font-semibold text-brand-ink hover:underline">
                       Play them in the stadium
                     </Link>
                   )}
@@ -200,7 +200,7 @@ export function QuizEnd({ set, mode, progress, when, plan, mine, answers, marks,
           }
         />
       ) : (
-        <p className="text-center text-sm text-ink/60" role="status">
+        <p className="text-center text-sm text-ink/65" role="status">
           Saving your answers…
         </p>
       )}

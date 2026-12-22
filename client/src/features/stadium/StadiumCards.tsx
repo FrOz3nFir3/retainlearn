@@ -122,7 +122,7 @@ export function StadiumCards({ scope }: { scope: Scope }) {
               ))}
             </ul>
           ) : (
-            <p className="py-6 text-center text-sm text-ink/50">{show === "fading" && !search ? "Nothing is fading. Nice." : "No cards match."}</p>
+            <p className="py-6 text-center text-sm text-ink/65">{show === "fading" && !search ? "Nothing is fading. Nice." : "No cards match."}</p>
           )}
           <Pager page={page} pages={data.pages} href={pageHref} label="Pages of your cards" className="mt-3" />
         </>

@@ -258,7 +258,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
       <div className="space-y-5">
         {suggesting && view && (
           <div className="flex items-start gap-3 rounded-2xl bg-brand/6 px-4 py-3 text-sm">
-            <Icon name="users" className="mt-0.5 size-5 shrink-0 text-brand" />
+            <Icon name="users" className="mt-0.5 size-5 shrink-0 text-brand-ink" />
             <p className="min-w-0 flex-1 text-ink/75">
               <span className="font-semibold text-ink">You're suggesting changes.</span>
               {` @${view.author?.username ?? "Its author"} and this path's editors review them, and nothing changes until they accept. `}
@@ -331,7 +331,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
                     <input type="radio" name="visibility" className="mt-0.5 accent-brand" checked={draft.visibility === value} onChange={() => update({ visibility: value })} />
                     <span>
                       <span className="font-semibold">{label}</span>
-                      <span className="block text-xs text-ink/55">{hint}</span>
+                      <span className="block text-xs text-ink/65">{hint}</span>
                     </span>
                   </label>
                 ))}
@@ -342,7 +342,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
             <input type="checkbox" className="mt-0.5 accent-brand" checked={draft.exam} onChange={(e) => update({ exam: e.target.checked })} />
             <span>
               <span className="font-semibold">End with a final exam</span>
-              <span className="block text-xs text-ink/55">A match against Professor Quill on this path's questions. Without it, finishing every step earns the skill.</span>
+              <span className="block text-xs text-ink/65">A match against Professor Quill on this path's questions. Without it, finishing every step earns the skill.</span>
             </span>
           </label>
         </section>
@@ -350,7 +350,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
         <section aria-labelledby="editor-steps" className="space-y-3">
           <div className="flex items-center gap-3">
             <h2 id="editor-steps" className="flex-1 font-display text-lg font-semibold">
-              Steps <span className="text-sm font-normal text-ink/45">{draft.steps.length}</span>
+              Steps <span className="text-sm font-normal text-ink/65">{draft.steps.length}</span>
             </h2>
             {draft.steps.length > 0 && (
               <Button tone="primary" icon="plus" onClick={() => setPicker({ index: null })}>
@@ -406,7 +406,7 @@ function Form({ view, mode }: { view: PathView | null; mode: "edit" | "suggest" 
         {!suggesting && view && <PathEditors view={view} />}
 
         <div className={pageFooterClass}>
-          <p role={failure ? "alert" : "status"} className={cx("basis-full text-xs sm:order-2 sm:mr-auto sm:basis-auto", failure ? "font-medium text-rose-ink" : "text-ink/50")}>
+          <p role={failure ? "alert" : "status"} className={cx("basis-full text-xs sm:order-2 sm:mr-auto sm:basis-auto", failure ? "font-medium text-rose-ink" : "text-ink/65")}>
             {failure ?? status}
           </p>
           {!suggesting && view?.you?.isAuthor && (
@@ -491,7 +491,7 @@ function EditorStep({ step, set, index, count, problem, onRename, onMove, onPick
   return (
     <li className={cx("rounded-2xl border bg-surface p-3 sm:p-4", problem ? "border-rose-ink/40" : "border-ink/[0.07]")}>
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand tabular-nums">
+        <span aria-hidden="true" className="mt-1 grid size-8 shrink-0 place-items-center rounded-full bg-brand/10 text-sm font-bold text-brand-ink tabular-nums">
           {index + 1}
         </span>
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -506,7 +506,7 @@ function EditorStep({ step, set, index, count, problem, onRename, onMove, onPick
             placeholder={set ? `${set.title} (rename if you like)` : "Removed study set"}
             onChange={(e) => onRename(e.target.value)}
           />
-          <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink/55">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink/65">
             {set && items ? (
               <>
                 <Chip tone={whole ? "brand" : "bell"}>{whole ? "Whole set" : `${items.flashcards.length} of ${plural(set.flashcards.length, "flashcard")}`}</Chip>

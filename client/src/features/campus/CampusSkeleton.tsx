@@ -62,7 +62,7 @@ export function TimetableSection({ look = "page", count, dots, ringing = false, 
         </h2>
         {dots}
         {/* On a phone the slim bar's buttons say it: the words would push the heading onto two lines. */}
-        {count && <span className={cx("ml-auto text-xs text-ink/50 tabular-nums", slim && "whitespace-nowrap max-sm:sr-only")}>{count}</span>}
+        {count && <span className={cx("ml-auto text-xs text-ink/65 tabular-nums", slim && "whitespace-nowrap max-sm:sr-only")}>{count}</span>}
       </div>
       {children}
     </section>

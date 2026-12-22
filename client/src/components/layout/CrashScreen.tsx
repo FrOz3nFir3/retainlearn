@@ -34,7 +34,7 @@ export class CrashScreen extends Component<{ children: ReactNode }, State> {
           {import.meta.env.DEV && (
             <details className="mt-4 rounded-xl bg-ink/[0.04] p-3 text-left text-xs">
               <summary className="cursor-pointer font-semibold">{error.message}</summary>
-              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-ink/60">{stack}</pre>
+              <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap text-ink/65">{stack}</pre>
             </details>
           )}
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">

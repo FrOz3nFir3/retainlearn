@@ -38,13 +38,13 @@ export function ReadItem({ set, item, progress, returnTo, onClose, eyebrow = set
           </Link>
         }
       >
-        <p className="text-xs font-semibold text-brand">Question</p>
+        <p className="text-xs font-semibold text-brand-ink">Question</p>
         <RichText html={item.flashcard.question} className="mt-1 text-[16px] font-medium text-ink" />
         {shown ? (
           <Note html={item.flashcard.answer} className="panel mt-3 bg-surface p-4" />
         ) : (
           <div className="mt-3 rounded-2xl border border-dashed border-ink/15 px-4 py-5 text-center">
-            <p className="text-sm text-ink/60">Try to recall it first: trying before you look is what makes it stick.</p>
+            <p className="text-sm text-ink/65">Try to recall it first: trying before you look is what makes it stick.</p>
             <Button icon="eye" className="mt-3" onClick={() => setShown(true)}>
               Show the answer
             </Button>
@@ -80,7 +80,7 @@ export function ReadItem({ set, item, progress, returnTo, onClose, eyebrow = set
         )
       }
     >
-      <p className="text-xs font-semibold text-brand">Question</p>
+      <p className="text-xs font-semibold text-brand-ink">Question</p>
       <RichText html={q.question} className="mt-1 text-[15px] font-medium text-ink" />
       {missed || held ? (
         <>
@@ -97,7 +97,7 @@ export function ReadItem({ set, item, progress, returnTo, onClose, eyebrow = set
           </section>
         </>
       ) : (
-        <p className="mt-3 rounded-2xl border border-dashed border-ink/15 px-4 py-4 text-center text-sm text-ink/60">
+        <p className="mt-3 rounded-2xl border border-dashed border-ink/15 px-4 py-4 text-center text-sm text-ink/65">
           Its choices and answer come in the quiz, so you recall the answer rather than spot it. Get it right and it's a new player card.
         </p>
       )}
