@@ -7,7 +7,8 @@
 // A subject with two or more topics (JavaScript and Python in Programming) has a bar to pick one (?topic=, in the
 // address too), on one row that scrolls sideways however many there are, its sets grouped by topic under All while
 // they're a few, and, on your campus, the topics you study there: what your building, Up next and your timetable hold,
-// changed in a dialog. The search finds topics by name, and cards too (SubjectSearch.tsx).
+// changed in a dialog. The search finds topics by name, and cards too (SubjectSearch.tsx). With many topics, a button
+// after the row lists them all, with a box to find one (TopicList).
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -47,7 +48,7 @@ import type { Order, Room } from "./subjectProgress.ts";
 import { problemOf } from "#api/problem.ts";
 import { useAddSubjectMutation, useGetSubjectQuery, useRemoveSubjectMutation, useStudyTopicsMutation } from "./subjectsApi.ts";
 import { FoundCards } from "./SubjectSearch.tsx";
-import { TopicsDialog } from "./SubjectTopics.tsx";
+import { MANY_TOPICS, TopicList, TopicsDialog } from "./SubjectTopics.tsx";
 import { TopicChip } from "./TopicChip.tsx";
 import { ADD_ON_PHONE, GROUP_COUNT, GROUP_HEADING, ORDERS, OffCampusNote, PATH_ORDERS, SETS_GRID, SETS_HEADING, SubjectSkeleton, TOPICS_LINE, studiedInWords } from "./SubjectSkeleton.tsx";
 import { skipToken } from "@reduxjs/toolkit/query";
@@ -185,6 +186,8 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   // The topic bar: in your building's lobby the topics you study (the others are named under it, as a list each), else
   // every topic; with All first.
   const barTopics = lobby ? topics.filter((t) => studiesTopic(studied, t.name)) : topics;
+  const barTopic = topic !== null && barTopics.some((t) => t.name === topic) ? topic : null; // the row's pick, null for All
+  const [listing, setListing] = useState(false); // the list of every topic, open
   const others = lobby ? topics.filter((t) => !studiesTopic(studied, t.name)) : [];
   const startedTopics = (card?.sets ?? []).filter((s) => s.category === subject.name).map((s) => s.topic);
   // The topic as the address keeps it: left out when it's the one shown anyway, empty for All when it isn't.
@@ -315,14 +318,19 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
               </p>
             )}
             {barTopics.length >= 2 && (
-              <Segmented
-                variant="row"
-                label={`Topics in ${subject.name}`}
-                items={[{ value: "", label: `All ${barTopics.reduce((n, t) => n + t.sets, 0)}` }, ...largestFirst(barTopics).map((t) => ({ value: t.name, label: `${t.name} ${t.sets}` }))]}
-                value={topic !== null && barTopics.some((t) => t.name === topic) ? topic : ""}
-                onChange={(value) => setParams(paramsWith({ topic: value || null, page: 1 }), { replace: true })}
-              />
+              <div className="flex items-center gap-1.5">
+                <Segmented
+                  variant="row"
+                  label={`Topics in ${subject.name}`}
+                  items={[{ value: "", label: `All ${barTopics.reduce((n, t) => n + t.sets, 0)}` }, ...largestFirst(barTopics).map((t) => ({ value: t.name, label: `${t.name} ${t.sets}` }))]}
+                  value={barTopic ?? ""}
+                  onChange={(value) => setParams(paramsWith({ topic: value || null, page: 1 }), { replace: true })}
+                  className="flex-1"
+                />
+                {barTopics.length >= MANY_TOPICS && <IconButton icon="more" size="sm" label={`List all ${barTopics.length} topics`} onClick={() => setListing(true)} className="ring-1 ring-ink/10" />}
+              </div>
             )}
+            {listing && <TopicList subject={subject.name} topics={barTopics} picked={barTopic} hrefOf={(t) => `${home}?${paramsWith({ topic: t, page: 1 }).toString()}`} onClose={() => setListing(false)} />}
             {others.length > 0 && (
               <p className="text-xs text-ink/65">
                 {"Also here: "}

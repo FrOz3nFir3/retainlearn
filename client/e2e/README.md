@@ -76,7 +76,8 @@ After a seed (fresh for those marked \*); the API and the dev server:
 - `next-class-and-why.mjs`: the next class one tap away, "Why?", dialogs with more below, a save that failed.
 - `up-next.mjs`\*: the classroom's Up next and carrying on a class (also writes to the database).
 - `editor.mjs`\*: the editor end to end, as a guest, the author and a contributor.
-- `suggestions-and-profiles.mjs`\*: the review queue, the reviewers, profiles, searching subjects.
+- `suggestions-and-profiles.mjs`\*: the review queue, the reviewers, profiles, searching subjects and study sets from the
+  top bar.
 - `guest-keep.mjs`: a class tried as a guest, kept by signing in.
 - `coach.mjs`\*: the coach on the 2D campus, what you tell them in "Change plans" (their days, a break, another
   coach) and the same in Settings, a change that doesn't go through, and the theme as a setting.
@@ -128,7 +129,8 @@ After `setup-stadium.mjs`:
 After `setup-stadium.mjs` and `setup-campus.mjs Programming`:
 
 - `subject-page.mjs` (WebGL for the lobby): fading cards to Training from a subject's page, 2D and 3D; a subject not
-  started taken off the campus.
+  started taken off the campus; a subject with ten topics: every one on its row, and the list of them all with a box to
+  find one (2D, 3D, and the 3D lobby).
 - `campus-3d-moves.mjs` (WebGL): the match period's walk, a tap behind a page, a double-click in, a missing page.
 
 With a build:

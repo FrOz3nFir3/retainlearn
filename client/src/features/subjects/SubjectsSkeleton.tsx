@@ -48,7 +48,7 @@ export function SubjectsSkeleton() {
         <div className={SEARCH_BOX}>
           <div className={cx(inputClass, "relative flex h-10 items-center pl-9 text-ink/65")}>
             <Icon name="search" className="absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-            Search subjects
+            Subjects and study sets
           </div>
         </div>
         <span className={buttonClass("primary")}>

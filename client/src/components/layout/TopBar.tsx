@@ -83,7 +83,7 @@ export function TopBar() {
   );
 }
 
-// Searching the subjects from anywhere, on wide screens: it opens the subjects page with the search.
+// Searching the subjects, and study sets by name, from anywhere, on wide screens: it opens the subjects page with the search.
 // A real form to /subjects?search=, so it also works before the app's code has loaded.
 function SubjectSearch() {
   const navigate = useNavigate();
@@ -100,7 +100,7 @@ function SubjectSearch() {
           setQuery("");
         }}
       >
-        <SearchInput name="search" label="Search subjects" placeholder="Search subjects" value={query} onChange={setQuery} className="[&_input]:h-9" />
+        <SearchInput name="search" label="Search subjects and study sets" placeholder="Subjects and study sets" value={query} onChange={setQuery} className="[&_input]:h-9" />
       </form>
     </search>
   );
