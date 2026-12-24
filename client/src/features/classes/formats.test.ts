@@ -110,6 +110,15 @@ test("match the pairs: each prompt to its first sentence, with the prompt's own 
   assert.deepEqual(new Set(match.texts.map((t) => t.text)), new Set(["A … keeps the scope it was made in.", "Declarations move to the top.", "The time before a let is declared."]));
 });
 
+test("match the pairs masks each word of a longer prompt too, so a word in common doesn't give the pair away", () => {
+  const match = matchOf(
+    [pt("a", "Bubbling phase", "The event climbs back up, running bubbling listeners."), pt("b", "Target phase", "It reaches its target, the element clicked."), pt("c", "Stopping it", "Calling stopPropagation() ends it for good.")],
+    always(0),
+  );
+  assert.ok(match);
+  assert.deepEqual(new Set(match.texts.map((t) => t.text)), new Set(["The event climbs back up, running … listeners.", "It reaches its …, the element clicked.", "Calling stopPropagation() ends it for good."]));
+});
+
 test("match the pairs needs three prompts, and takes four at most", () => {
   assert.equal(matchOf([pt("a", "A1", "One."), pt("b", "B1", "Two.")], always(0)), null);
   const six = ["a", "b", "c", "d", "e", "f"].map((k) => pt(k, `Label ${k}`, `Text ${k}.`));

@@ -9,12 +9,16 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MAX_RECALL_POINTS, reviewFlashcard, studySetStats } from "@retainlearn/core";
-import type { FlashcardProgress, ProgressView, SavedAnswers, StudySetContent, When } from "@retainlearn/core";
+import type { FlashcardProgress, PointFormat, ProgressView, SavedAnswers, StudySetContent, When } from "@retainlearn/core";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { ClassShell, Resumed, useFocusHandOff, useReturnTo } from "./ClassShell.tsx";
+import { formatOdds } from "./formatOdds.ts";
+import { reviewFormats, segmentsOf, sentencesOf, termsOf } from "./formats.ts";
+import type { CardFormats } from "./formats.ts";
 import { classPath } from "./modes.ts";
 import { PointsFlashcard } from "./PointsFlashcard.tsx";
+import type { Mark } from "./PointsFlashcard.tsx";
 import { PointTrack } from "./PointTrack.tsx";
 import type { PointState } from "./PointTrack.tsx";
 import { recallPoints } from "./recallPoints.ts";
@@ -51,6 +55,19 @@ type Props = {
 // refused, and the class's finish with it.
 const latest = <T,>(marks: T[]): T[] => marks.slice(-MAX_RECALL_POINTS);
 
+// How the class asks the points you've marked before, when not the usual way (formats.ts): a review's, not going over
+// what you missed (those are asked plainly), and only points your progress has (a guest's class is the usual one).
+function formatsOf(set: StudySetContent, progress: ProgressView | null, mode: Props["mode"], flashcards: readonly ReviewFlashcard[]): Record<string, CardFormats> {
+  if (mode !== "review" || !progress) return {};
+  const pool = termsOf(set.flashcards.flatMap((f) => sentencesOf(segmentsOf(f.answer))));
+  const cards = flashcards.filter(byPoints).map((c) => ({
+    id: c._id,
+    points: c.points.map((p) => ({ key: p.key, label: p.label, cue: p.cue, sentences: sentencesOf(segmentsOf(p.html)) })),
+    seen: new Set(progress.flashcards[c._id]?.points?.map((p) => p.key)),
+  }));
+  return reviewFormats(cards, pool, formatOdds(), Math.random);
+}
+
 export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, marks: markedBefore, resume, onRestart }: Props) {
   const wasCold = useWasCold(set.category);
   const flashcards = plan.flashcards;
@@ -69,6 +86,8 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
   const shownAt = useRef(performance.now());
   const returnTo = useReturnTo(set._id);
   const focus = useFocusHandOff(); // from one flashcard to the next (each is new), at the end to the summary
+  const [formats] = useState(() => formatsOf(set, progress, mode, flashcards));
+  const asked = useRef<Record<string, PointFormat>>({}); // how the flashcard on screen asked its points, saved with them
 
   useEffect(() => {
     saver.onSaved = (reply) => {
@@ -81,7 +100,11 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
     if (results[index]) return;
     setMine((m) => ({ ...m, [flashcard._id]: reviewFlashcard(m[flashcard._id], result.knew, { at: new Date(), timeZone: when.timeZone, points: result.points }) }));
     const ms = Math.min(MAX_MS, Math.round(performance.now() - shownAt.current));
-    saver.record({ kind: "flashcard", itemId: flashcard._id, knew: result.knew, points: latest(result.points), ms }, { ids: flashcards.map((c) => c._id), index: index + 1 });
+    const points = latest(result.points).map((p) => {
+      const format = asked.current[p.key];
+      return format ? { ...p, format } : p;
+    });
+    saver.record({ kind: "flashcard", itemId: flashcard._id, knew: result.knew, points, ms }, { ids: flashcards.map((c) => c._id), index: index + 1 });
     setResults((r) => [...r.slice(0, index), result]);
     if (index + 1 < flashcards.length) return;
     void saver
@@ -90,10 +113,14 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
       .then((reply) => setSaved({ xp: xp.current, finished: reply?.finished }));
   };
 
-  // A point marked. The flashcard's last one does it; one before says where the class stands, so a class left now
-  // carries on with it marked.
-  const mark = (flashcard: ReviewFlashcard, key: string, knew: boolean) => {
-    const now = { ...marks, [key]: knew };
+  // Points marked (one, or a match's all at once). The flashcard's last one does it; one before says where the class
+  // stands, so a class left now carries on with it marked.
+  const mark = (flashcard: ReviewFlashcard, marked: Mark[]) => {
+    const now = { ...marks };
+    for (const m of marked) {
+      now[m.key] = m.knew;
+      if (m.format) asked.current[m.key] = m.format;
+    }
     setMarks(now);
     if (flashcard.points.every((p) => now[p.key] !== undefined)) answer(flashcard, pointsResult(flashcard, now));
     else saver.standAt({ ids: flashcards.map((c) => c._id), index, marks: latest(Object.entries(now).map(([k, v]) => ({ key: k, knew: v }))) });
@@ -108,6 +135,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
     }
     setIndex(index + 1);
     setMarks({});
+    asked.current = {};
     shownAt.current = performance.now();
   };
 
@@ -235,7 +263,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
   const notice = resumed ? <Resumed text={`Picking up where you left off: flashcard ${index + 1} of ${flashcards.length}, ${donePoints} of ${totalPoints} points done.`} onRestart={onRestart} /> : undefined;
 
   return byPoints(flashcard) ? (
-    <PointsFlashcard key={flashcard._id} questionRef={focus.takeFocus} shell={shell} flashcard={flashcard} last={index + 1 >= flashcards.length} marks={marks} onMark={(key, knew) => mark(flashcard, key, knew)} onNext={goOn} notice={notice} />
+    <PointsFlashcard key={flashcard._id} questionRef={focus.takeFocus} shell={shell} flashcard={flashcard} last={index + 1 >= flashcards.length} marks={marks} formats={formats[flashcard._id]} onMarks={(marked) => mark(flashcard, marked)} onNext={goOn} notice={notice} />
   ) : (
     <WholeFlashcard
       key={flashcard._id}

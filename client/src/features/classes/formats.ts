@@ -166,10 +166,14 @@ export function gapOf(sentences: readonly Segment[][], pool: readonly Term[], ra
 export type Match = { keys: string[]; labels: { key: string; label: string }[]; texts: { key: string; text: string }[] };
 const MATCH_MAX = 4;
 const TEXT_MAX = 110;
+// A longer prompt's own words: four letters or more, but for the commonest.
+const COMMON = new Set(["about", "does", "from", "have", "into", "that", "them", "they", "this", "what", "when", "with", "your"]);
+const wordsOf = (label: string) => label.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4 && !COMMON.has(w.toLowerCase()));
 function firstSentence(text: string, label: string): string {
   const sentence = text.trim().split(/(?<=[.!?])\s/)[0] ?? "";
-  const word = termText(label);
-  const masked = word.length >= 2 ? sentence.replace(new RegExp(escape(word), "gi"), "…") : sentence;
+  const whole = termText(label);
+  let masked = whole.length >= 2 ? sentence.replace(new RegExp(escape(whole), "gi"), "…") : sentence;
+  for (const word of wordsOf(whole)) masked = masked.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`, "giu"), "…");
   if (masked.length <= TEXT_MAX) return masked;
   return `${masked.slice(0, TEXT_MAX).replace(/\s+\S*$/, "")}…`;
 }

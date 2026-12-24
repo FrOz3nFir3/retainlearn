@@ -1,59 +1,92 @@
 // A flashcard reviewed point by point: each recall point's prompt is shown, you recall it, reveal it, and mark whether
-// you knew it (Space to reveal, 1 knew it, 2 didn't, Enter for the next flashcard). The point you're on scrolls into view;
+// you knew it (Space to reveal, 1 knew it, 2 didn't, Enter for the next flashcard), or say you don't know before you
+// reveal it (2). A point you've marked before can be checked another way instead (formats.ts): fill its gap (Space
+// shows the choices, 1 to 4) or match it with others of the flashcard's points. The point you're on scrolls into view;
 // a point you knew glows, one you didn't shakes. At the end, how much of the flashcard you recalled, on a ring, and the
 // full answer to read. The marks are the review's (ReviewRun saves each one, and the flashcard with the last), so a
-// flashcard carried on opens with the points marked before you left.
+// flashcard carried on opens with the points marked before you left. practice: one more go at points missed in this
+// class, kept only on the screen.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import type { PointFormat } from "@retainlearn/core";
 import { cx } from "#utils/cx.ts";
 import { prefersReducedMotion } from "#utils/motion.ts";
 import { Button } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { ClassShell, Kbd } from "./ClassShell.tsx";
+import type { CardFormats } from "./formats.ts";
 import { Note } from "./Note.tsx";
 import type { ReviewFlashcard } from "./reviewPlan.ts";
+import { GapCard, MatchCard } from "./ReviewFormats.tsx";
 import { Ring } from "./Ring.tsx";
+
+// A point marked, and how it was asked when not the usual way.
+export type Mark = { key: string; knew: boolean; format?: PointFormat };
 
 type Props = {
   shell: { set: { _id: string; category: string; topic: string; subtopic: string }; mode: "review" | "reviewMissed"; progressText: string; track: ReactNode };
   flashcard: ReviewFlashcard;
   last: boolean;
   marks: Record<string, boolean>;
-  onMark: (key: string, knew: boolean) => void;
+  onMarks: (marks: Mark[]) => void; // a point marked, or a match's points all at once
   onNext: () => void; // every point marked: on to the next flashcard, or the class's end
+  formats?: CardFormats;
+  practice?: boolean;
+  nextLabel?: string; // the button once every point is marked, when not "Next flashcard" or "Finish class"
   notice?: ReactNode;
   questionRef?: (el: HTMLElement | null) => void; // takes the focus handed on from the flashcard before (ReviewRun)
 };
 
 const toneOf = (share: number) => (share >= 0.8 ? "text-mint" : share >= 0.5 ? "text-bell" : "text-danger");
 
-export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext, notice, questionRef }: Props) {
-  const [revealed, setRevealed] = useState(false);
+export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext, formats, practice = false, nextLabel, notice, questionRef }: Props) {
+  const [revealed, setRevealed] = useState(false); // the point's text shown, or a gap's choices
   const [justMarked, setJustMarked] = useState<string | null>(null);
   const active = flashcard.points.findIndex((p) => marks[p.key] === undefined);
   const finished = active === -1;
   const known = flashcard.points.filter((p) => marks[p.key]).length;
   const share = known / flashcard.points.length;
+  const point = flashcard.points[active];
+  // The point you're on, asked another way: a gap; or a match it starts, while none of the match's points is marked
+  // (a flashcard carried on can have some marked before you left: then the usual way).
+  const gap = point ? formats?.gaps[point.key] : undefined;
+  const match = point && formats?.match?.keys.includes(point.key) && formats.match.keys.every((k) => marks[k] === undefined) ? formats.match : null;
 
-  const mark = (knew: boolean) => {
-    const point = flashcard.points[active];
-    if (finished || !revealed || !point) return;
-    setJustMarked(point.key);
-    onMark(point.key, knew);
+  const send = (marked: Mark[]) => {
+    const first = marked[0];
+    if (!first) return;
+    setJustMarked(first.key);
+    onMarks(marked);
     setRevealed(false);
+  };
+  const mark = (knew: boolean) => {
+    if (finished || !revealed || !point || gap || match) return;
+    send([{ key: point.key, knew }]);
+  };
+  // Don't know: said before the reveal, so seeing the answer can't make it look known.
+  const giveUp = () => {
+    if (finished || revealed || !point || match) return;
+    send([{ key: point.key, knew: false, format: "dontknow" }]);
+  };
+  const fill = (i: number) => {
+    const option = gap?.options[i];
+    if (!gap || !option || !revealed || !point) return;
+    send([{ key: point.key, knew: option.text === gap.answer.text, format: "gap" }]);
   };
 
   // The bar's buttons change with each step, each with its own key, so a button never turns into another under the
   // focus (Reveal into Didn't know, which the next Space would press). One pressed with its focus showing (from the
   // keyboard) hands the focus to the first of those replacing it; a clicked one doesn't, as a focus no one can see
-  // would turn the next Space into a press.
+  // would turn the next Space into a press. A gap's choices and a match's pairs (inside a data-bar too) hand it on the
+  // same way once they're answered.
   const handOff = useRef(false);
   const act = (action: () => void) => {
-    handOff.current = document.activeElement?.matches("[data-bar]:focus-visible") === true;
+    const focused = document.activeElement;
+    handOff.current = !!focused?.closest("[data-bar]") && focused.matches(":focus-visible");
     action();
   };
-  const takeFocus = useCallback((el: HTMLButtonElement | null) => {
+  const takeFocus = useCallback((el: HTMLElement | null) => {
     if (el && handOff.current) {
       handOff.current = false;
       el.focus();
@@ -61,8 +94,9 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
   }, []);
 
   useEffect(() => {
-    // 1 and 2 mark the point, and Enter goes on, wherever the focus is (after clicking a button, say); Space reveals,
-    // except on a button, which Space presses, as Enter does.
+    // 1 and 2 mark the point (2 before the reveal: don't know), 1 to 4 fill a gap once its choices show, and Enter goes
+    // on, wherever the focus is (after clicking a button, say); Space reveals (or shows a gap's choices), except on a
+    // button, which Space presses, as Enter does.
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as Element | null;
       if (e.altKey || e.ctrlKey || e.metaKey || target?.closest?.("input, textarea, select, [contenteditable='true']")) return;
@@ -70,9 +104,10 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
       if (e.key === " ") {
         if (native) return;
         e.preventDefault();
-        if (!finished) act(() => setRevealed(true));
-      } else if (e.key === "1") act(() => mark(true));
-      else if (e.key === "2") act(() => mark(false));
+        if (!finished && !match) act(() => setRevealed(true));
+      } else if (gap && revealed && "1234".includes(e.key)) act(() => fill(Number(e.key) - 1));
+      else if (e.key === "1") act(() => mark(true));
+      else if (e.key === "2") act(() => (revealed ? mark(false) : giveUp()));
       else if (e.key === "Enter" && finished && !native) onNext();
     };
     window.addEventListener("keydown", onKey);
@@ -90,12 +125,26 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
       bar={
         finished ? (
           <Button key="next" ref={takeFocus} data-bar tone="primary" onClick={onNext}>
-            {last ? "Finish class" : "Next flashcard"} <Kbd>Enter</Kbd>
+            {nextLabel ?? (last ? "Finish class" : "Next flashcard")} <Kbd>Enter</Kbd>
           </Button>
+        ) : match ? (
+          <span className="mr-auto text-sm text-ink/65">Pair them all to go on</span>
+        ) : gap && revealed ? (
+          <span className="mr-auto text-sm text-ink/65">
+            Pick the missing word
+            <span className="pointer-coarse:hidden">
+              , or press <Kbd>1</Kbd>–<Kbd>4</Kbd>
+            </span>
+          </span>
         ) : !revealed ? (
-          <Button key="reveal" ref={takeFocus} data-bar tone="primary" className="w-full sm:w-auto" onClick={() => act(() => setRevealed(true))}>
-            Reveal <Kbd>Space</Kbd>
-          </Button>
+          <>
+            <Button key="dontknow" data-bar icon="x" className="flex-1 sm:flex-none" onClick={() => act(giveUp)}>
+              Don't know <Kbd>2</Kbd>
+            </Button>
+            <Button key="reveal" ref={takeFocus} data-bar tone="primary" className="flex-1 sm:flex-none" onClick={() => act(() => setRevealed(true))}>
+              {gap ? "Show choices" : "Reveal"} <Kbd>Space</Kbd>
+            </Button>
+          </>
         ) : (
           <>
             <Button key="missed" ref={takeFocus} data-bar icon="x" className="flex-1 sm:flex-none" onClick={() => act(() => mark(false))}>
@@ -137,12 +186,23 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
                 )}
               >
                 <div className="flex items-center gap-2">
-                  <span className={cx("text-sm font-semibold", state === "later" && "text-ink/65")}>{p.label}</span>
+                  {/* A match covers several points, its prompts among them: named for what it is, not the first. */}
+                  <span className={cx("text-sm font-semibold", state === "later" && "text-ink/65")}>{state === "active" && match ? "Match the pairs" : p.label}</span>
                   {state === "knew" && <Icon name="check" className="size-4 text-mint-ink" strokeWidth={2.4} />}
                   {state === "missed" && <Icon name="x" className="size-4 text-rose-ink" strokeWidth={2.4} />}
-                  {state === "active" && !revealed && <span className="ml-auto text-xs text-ink/65">Recall it, then reveal</span>}
+                  {state === "active" && !match && (gap || !revealed) && <span className="ml-auto text-xs text-ink/65">{gap ? "Fill the gap" : "Recall it, then reveal"}</span>}
                 </div>
-                {open && <RichText html={p.html} className="mt-1.5 text-[14px]" />}
+                {state === "active" && match ? (
+                  <div data-bar ref={takeFocus} tabIndex={-1} className="outline-none">
+                    <MatchCard match={match} onDone={(found) => act(() => send(found.map((m) => ({ ...m, format: "match" as const }))))} />
+                  </div>
+                ) : state === "active" && gap ? (
+                  <div data-bar>
+                    <GapCard gap={gap} shown={revealed} optionsRef={takeFocus} onPick={(i) => act(() => fill(i))} />
+                  </div>
+                ) : (
+                  open && <RichText html={p.html} className="mt-1.5 text-[14px]" />
+                )}
               </div>
             </li>
           );
@@ -156,9 +216,11 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMark, onNext,
           <div className="min-w-0">
             <p className="font-display text-lg font-semibold">{share >= 0.8 ? "Strong recall" : share >= 0.5 ? "Getting there" : "Worth another look"}</p>
             <p className="text-sm text-ink/65">
-              {flashcard.points.length - known
-                ? `${flashcard.points.length - known === 1 ? "The point you missed waits" : `The ${flashcard.points.length - known} points you missed wait`} in "Go over what you missed": just those, not the whole flashcard.`
-                : "Every point recalled."}
+              {practice
+                ? "Practice only: your first marks are kept, and these come back on their day."
+                : flashcard.points.length - known
+                  ? `${flashcard.points.length - known === 1 ? "The point you missed waits" : `The ${flashcard.points.length - known} points you missed wait`} in "Go over what you missed": just those, not the whole flashcard.`
+                  : "Every point recalled."}
             </p>
           </div>
         </div>
