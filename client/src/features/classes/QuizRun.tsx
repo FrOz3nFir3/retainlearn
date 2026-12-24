@@ -5,7 +5,8 @@
 // results still counts it; "See results" shows them (QuizEnd.tsx). Beside each question, what it's worth: a new player
 // card to win, or yours and its level, which turns over to what the answer did (a card won says the role it plays, in
 // its colour). What an answer does is worked out here with the same rule the server uses (answerQuestion in
-// packages/core), so the screen never waits for a save.
+// packages/core), so the screen never waits for a save. A question you hold can come another way (think first, or true
+// or false: formats.ts, QuizFormats.tsx), scored the same.
 import { useEffect, useRef, useState } from "react";
 import { answerQuestion, costOf, isPlayerCard, roleOf, testOutPass, xpForQuestion } from "@retainlearn/core";
 import type { ClassMode, ProgressView, QuestionProgress, StudySetContent, When } from "@retainlearn/core";
@@ -26,6 +27,9 @@ import { PIPS_UP_TO, QuizEnd } from "./QuizEnd.tsx";
 import type { QuizEnding } from "./QuizEnd.tsx";
 import type { QuizAnswer, QuizPlan, Reward } from "./quizPlan.ts";
 import { answerOptions, questionCard } from "./quizPlan.ts";
+import { quizFormats, trueFalseOf } from "./formats.ts";
+import { formatOdds } from "./formatOdds.ts";
+import { ThinkFirst, TrueFalseCard } from "./QuizFormats.tsx";
 import { useWasCold } from "./Summary.tsx";
 import { useClassSaver, useSaveProblem } from "./useClassSaver.ts";
 import { Why } from "./Why.tsx";
@@ -134,6 +138,13 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const questions = plan.questions;
   const start = earlier.length;
   const [options] = useState(() => questions.map((q) => answerOptions(q)));
+  // How each question is asked: one you hold as a player card (and haven't missed since) can come another way in a
+  // quiz, never in a retry or a skip test (formats.ts). Scored as a pick from four either way.
+  const [formats] = useState(() => quizFormats(questions, (q) => mode === "quiz" && !testOut && isPlayerCard(progress?.questions[q._id]) && progress?.questions[q._id]?.missedOn == null, formatOdds(), Math.random));
+  const [trueFalse] = useState(() => questions.map((q, i) => (formats[i] === "truefalse" ? trueFalseOf(q, Math.random) : null)));
+  const [shown, setShown] = useState(false); // think first: its choices shown
+  const [said, setSaid] = useState<boolean | null>(null); // true or false: what you said of the answer proposed
+  const [fix, setFix] = useState<number | null>(null); // and, after a false to a wrong one, the right one you picked
   const saver = useClassSaver(set._id, mode, keyRound, resume);
   const problem = useSaveProblem(saver);
   const [marks, setMarks] = useState<{ correct: boolean | null }[]>(() => earlier.map((e) => ({ correct: e.correct })));
@@ -171,32 +182,60 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const index = Math.min(marks.length - (answered ? 1 : 0), questions.length - 1);
   const question = questions[index];
   const opts = options[index] ?? [];
+  const format = formats[index] ?? "classic";
+  const tf = format === "truefalse" ? (trueFalse[index] ?? null) : null;
   const cardNow = question ? mine[question._id] : undefined; // after your answer: its player card as it stands
 
-  const pick = (i: number) => {
-    const option = opts[i];
+  // A question answered, however it was asked: right or not, the answer you chose (null when you chose none: a false
+  // said to the right one), and which option shows as picked.
+  const settle = (correct: boolean, chosen: string | null, shownAs: number) => {
     // Never more answers than questions: an answer key pressed after the last answer isn't another one.
-    if (answered || marks.length >= questions.length || !question || !option) return;
+    if (answered || marks.length >= questions.length || !question) return;
     focus.handOff();
     const had = mine[question._id];
-    const now = answerQuestion(had, option.correct, { at: new Date(), timeZone: when.timeZone });
-    const next = [...marks, { correct: option.correct }];
+    const now = answerQuestion(had, correct, { at: new Date(), timeZone: when.timeZone });
+    const next = [...marks, { correct }];
     setMine((m) => ({ ...m, [question._id]: now }));
-    const got = rewardOf(had, now, option.correct);
+    const got = rewardOf(had, now, correct);
     setReward(got);
-    setPicked(i);
+    setPicked(shownAs);
     setCombo((c) => {
-      const run = option.correct ? c + 1 : 0;
+      const run = correct ? c + 1 : 0;
       setBest((b) => Math.max(b, run));
       return run;
     });
-    setAnswers((list) => [...list, { id: question._id, correct: option.correct, picked: option.html, reward: got }]);
+    setAnswers((list) => [...list, { id: question._id, correct, picked: chosen, reward: got }]);
     setMarks(next);
     const ms = Math.min(MAX_MS, Math.round(performance.now() - shownAt.current));
-    const place = option.correct ? -1 : question.wrongAnswers.indexOf(option.html);
-    picks.current = [...picks.current, option.correct || place >= 0 ? place : null];
-    saver.record({ kind: "question", itemId: question._id, correct: option.correct, ms }, { ids: questions.map((q) => q._id), index: next.length, picks: picks.current });
-    if (next.length >= questions.length) void finish([...answers, { id: question._id, correct: option.correct }]);
+    const place = correct || chosen === null ? -1 : question.wrongAnswers.indexOf(chosen);
+    picks.current = [...picks.current, correct || place >= 0 ? place : null];
+    saver.record({ kind: "question", itemId: question._id, correct, ms, ...(format === "classic" ? {} : { format }) }, { ids: questions.map((q) => q._id), index: next.length, picks: picks.current });
+    if (next.length >= questions.length) void finish([...answers, { id: question._id, correct }]);
+  };
+  // One of the four picked (think first: once its choices are shown).
+  const pick = (i: number) => {
+    const option = opts[i];
+    if (!option || tf || (format === "thinkfirst" && !shown)) return;
+    settle(option.correct, option.html, i);
+  };
+  const showChoices = () => {
+    if (format !== "thinkfirst" || shown || answered) return;
+    focus.handOff();
+    setShown(true);
+  };
+  // True or false: true settles it; false to the right one is a miss; false to a wrong one asks for the right one.
+  const say = (isAnswer: boolean) => {
+    if (!tf || answered || said !== null) return;
+    setSaid(isAnswer);
+    if (isAnswer) settle(tf.proposed.correct, tf.proposed.html, 0);
+    else if (tf.proposed.correct) settle(false, null, 0);
+    else focus.handOff();
+  };
+  const fixWith = (i: number) => {
+    const option = tf?.rest[i];
+    if (!tf || !option || answered || said !== false || tf.proposed.correct) return;
+    setFix(i);
+    settle(option.correct, option.html, i);
   };
 
   // The last answer given: the class finishes there and then, and a test out is checked once it's saved (the server
@@ -217,21 +256,46 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
     focus.handOff();
     setPicked(null);
     setReward(null);
+    setShown(false);
+    setSaid(null);
+    setFix(null);
     shownAt.current = performance.now();
     if (marks.length >= questions.length) setAtEnd(true);
   };
 
   // Keys: 1 to 4 or A to D answer, Enter or → moves on (not also a click on the focused answer, which could answer the
-  // next question for you). Not with Cmd, Ctrl or Alt held: those are the browser's (Cmd+C copies, it doesn't answer C).
+  // next question for you). Think first: Space shows the choices (not on a button, which Space presses). True or false:
+  // T or F, then 1 to 3 or A to C for the right one. Not with Cmd, Ctrl or Alt held: those are the browser's (Cmd+C
+  // copies, it doesn't answer C).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (atEnd || e.metaKey || e.ctrlKey || e.altKey || (e.target as Element | null)?.closest?.("input, textarea, [contenteditable='true']")) return;
-      const n = "1234".includes(e.key) ? Number(e.key) - 1 : "abcd".indexOf(e.key.toLowerCase());
-      if (!answered && n >= 0) pick(n);
-      else if (answered && (e.key === "Enter" || e.key === "ArrowRight")) {
-        e.preventDefault();
-        next();
+      const target = e.target as Element | null;
+      if (atEnd || e.metaKey || e.ctrlKey || e.altKey || target?.closest?.("input, textarea, [contenteditable='true']")) return;
+      if (answered) {
+        if (e.key === "Enter" || e.key === "ArrowRight") {
+          e.preventDefault();
+          next();
+        }
+        return;
       }
+      const key = e.key.toLowerCase();
+      if (format === "thinkfirst" && !shown) {
+        if (e.key === " " && !target?.closest?.("button, summary, a[href]")) {
+          e.preventDefault();
+          showChoices();
+        }
+        return;
+      }
+      if (tf) {
+        if (said === null && (key === "t" || key === "f")) say(key === "t");
+        else if (said === false) {
+          const n = "123".includes(e.key) ? Number(e.key) - 1 : "abc".indexOf(key);
+          if (n >= 0) fixWith(n);
+        }
+        return;
+      }
+      const n = "1234".includes(e.key) ? Number(e.key) - 1 : "abcd".indexOf(key);
+      if (n >= 0) pick(n);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -292,11 +356,26 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
           <Button ref={focus.takeFocus} tone="primary" className="w-full sm:w-auto" onClick={next}>
             {marks.length < questions.length ? "Next question" : "See results"} <Kbd>Enter</Kbd>
           </Button>
+        ) : format === "thinkfirst" && !shown ? (
+          <span className="mr-auto text-sm text-ink/65">
+            Think of the answer
+            <span className="pointer-coarse:hidden">
+              , then press <Kbd>Space</Kbd>
+            </span>
+          </span>
+        ) : tf && said === null ? (
+          <span className="mr-auto text-sm text-ink/65">
+            True or false?
+            <span className="pointer-coarse:hidden">
+              {" "}
+              Press <Kbd>T</Kbd> or <Kbd>F</Kbd>
+            </span>
+          </span>
         ) : (
           <span className="mr-auto text-sm text-ink/65">
             Pick an answer
             <span className="pointer-coarse:hidden">
-              , or press <Kbd>1</Kbd>–<Kbd>4</Kbd>
+              , or press <Kbd>1</Kbd>–<Kbd>{tf ? 3 : 4}</Kbd>
             </span>
           </span>
         )
@@ -318,20 +397,31 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
         </div>
         <RichText html={question.question} className="mt-1 text-[17px] font-medium text-ink" />
       </div>
-      <div className="mt-3 grid gap-2">
-        {opts.map((option, i) => (
-          <AnswerOption
-            key={`${question._id}-${i}`}
-            html={option.html}
-            index={i}
-            answered={answered}
-            correct={option.correct}
-            picked={picked === i}
-            xp={signedIn ? xpForQuestion(option.correct) : 0} // a guest's XP comes once they sign in (Summary)
-            onPick={() => pick(i)}
-          />
-        ))}
-      </div>
+      {tf ? (
+        <div className="mt-3">
+          <TrueFalseCard tf={tf} said={said} fix={fix} answered={answered} xp={signedIn ? xpForQuestion(true) : 0} fixRef={focus.takeFocus} onSay={say} onFix={fixWith} />
+        </div>
+      ) : format === "thinkfirst" && !shown ? (
+        <div className="mt-3">
+          <ThinkFirst onShow={showChoices} />
+        </div>
+      ) : (
+        // Think first's choices take the focus as they come, when the button showing them had it.
+        <div ref={format === "thinkfirst" ? focus.takeFocus : undefined} tabIndex={format === "thinkfirst" ? -1 : undefined} className="mt-3 grid gap-2 outline-none">
+          {opts.map((option, i) => (
+            <AnswerOption
+              key={`${question._id}-${i}`}
+              html={option.html}
+              index={i}
+              answered={answered}
+              correct={option.correct}
+              picked={picked === i}
+              xp={signedIn ? xpForQuestion(option.correct) : 0} // a guest's XP comes once they sign in (Summary)
+              onPick={() => pick(i)}
+            />
+          ))}
+        </div>
+      )}
       {answered && reward && (
         <div className="mt-4 space-y-3 motion-safe:animate-[kit-rise_0.35s_both]">
           {reward.kind === "none" || reward.kind === "slip" || !cardNow ? (
