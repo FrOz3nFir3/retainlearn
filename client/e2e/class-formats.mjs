@@ -47,6 +47,22 @@ try {
     return segmentsOf('<p>Call <span class="inline-code">stopPropagation()</span> in it.</p><div class="code-block-wrapper"><div class="code-block-header"><span>JavaScript</span></div><pre><code>x()</code></pre></div>');
   });
   check(read.some((r) => r.text === "stopPropagation()" && r.term === "code") && !read.some((r) => r.text.includes("JavaScript")), `the rules read the editor's inline code as code, and skip a code block's header (${JSON.stringify(read)})`);
+  // A bullet's bold label ends at its colon, even when the answer after it is bold too: it asks "Scope", not the answer.
+  // A label in two bold pieces before its colon is still one label, and a title on its own line keeps all its bold
+  // pieces, colon or not.
+  const labels = await page.evaluate(async () => {
+    const { recallPoints } = await import("/features/classes/recallPoints.ts");
+    const answer =
+      '<p>Where each kind is seen.</p><ul><li><p><span><strong>Scope:</strong> <strong>Function-scoped</strong>. A <span class="inline-code">var</span> is seen in the whole function.</span></p></li>' +
+      "<li><p><span><strong>Event</strong><strong> loop:</strong> runs one task at a time.</span></p></li></ul>" +
+      '<p><span><strong>1. Creation Phase: </strong></span><span><strong><span class="inline-code">var</span></strong></span><span><strong> vs. let</strong></span><br><span>Each one is made before the code runs, in its own way.</span></p>';
+    return recallPoints({ answer, recall: null }).map((p) => [p.label, p.html]);
+  });
+  const scope = labels.find(([label]) => label === "Scope");
+  check(
+    !!scope && scope[1].includes("Function-scoped") && labels.some(([label]) => label === "Event loop") && labels.some(([label]) => label === "Creation Phase: var vs. let"),
+    `a bold label stops at its colon, and the bold answer after it stays to recall; a title keeps all of it (${JSON.stringify(labels)})`,
+  );
   await signIn(page, "lee_learner");
   await page.evaluate(() => localStorage.setItem("e2e:formats", "all"));
 
