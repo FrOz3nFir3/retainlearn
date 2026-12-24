@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { QuizQuestion } from "./quizPlan.ts";
 import type { Segment, Term } from "./formats.ts";
-import { gapOf, gapsOf, leansOnOthers, matchable, matchOf, quizFormats, reviewFormats, sentencesOf, termsOf, trueFalseOf } from "./formats.ts";
+import { gapOf, gapsOf, leansOnOthers, matchable, matchOf, matchPointOf, quizFormats, reviewFormats, sentencesOf, termsOf, trueFalseOf } from "./formats.ts";
 
 const question = (id: string, answer = "<p>A block-scoped binding</p>", wrongAnswers = ["<p>A global</p>", "<p>A function</p>", "<p>A loop</p>"]): QuizQuestion =>
   ({ _id: id, question: `<p>Question ${id}?</p>`, answer, wrongAnswers, flashcardId: null, explanation: "", difficulty: null }) as unknown as QuizQuestion;
@@ -43,6 +43,13 @@ test("options that lean on each other: the above, these, A and B, a bare both; n
   for (const text of ["All of the above", "<p>None of these</p>", "Both A and B", "<p>Both</p>", "neither"]) assert.equal(leansOnOthers(question("a", "<p>x</p>", ["<p>y</p>", text])), true, text);
   assert.equal(leansOnOthers(question("a", "<p>Both <code>var</code> and <code>let</code> are hoisted</p>")), false);
   assert.equal(leansOnOthers(question("a")), false);
+});
+
+test("more options that lean on the others: the above without of, none of the options, all are correct, an encoded &", () => {
+  for (const option of ["All the above", "<p>None of the options</p>", "All are correct", "<p>Both A &amp; B</p>", "None of the answers"]) {
+    assert.equal(leansOnOthers({ answer: option, wrongAnswers: ["A loop", "A block"] }), true, option);
+  }
+  assert.equal(leansOnOthers({ answer: "All arrays are objects", wrongAnswers: ["A loop", "A block"] }), false, "a real answer that starts with all");
 });
 
 test("true or false proposes the right answer about half the time", () => {
@@ -123,10 +130,26 @@ test("a gap's choices are all of its kind: words with a word, code with code, as
   assert.equal(gapOf([PHASE], [term("capturing"), term("bubbling"), term("hoisting"), term("Object.freeze", true)], always(0)), null);
 });
 
+test("a code gap's choices are code of its shape: a name with names, a call with calls; an expression or a symbol is never one", () => {
+  const c = (t: string) => term(t, true);
+  const pool = [c("Number"), c("String"), c("Object"), c("Symbol"), c("0 == 0"), c("{...}"), c(".then()"), c("fetch()"), c("JSON.parse()")];
+  const [name] = gapsOf([[plain("A Boolean compared with anything else becomes a "), code("bigint"), plain(" first, then compared.")]], pool);
+  assert.deepEqual(name?.others.map((o) => o.text), ["Number", "String", "Object", "Symbol"]);
+  const [call] = gapsOf([[plain("Get the value out of a promise with "), code("Promise.all()"), plain(" or with await instead.")]], pool);
+  assert.deepEqual(new Set(call?.others.map((o) => o.text)), new Set([".then()", "fetch()", "JSON.parse()"]));
+  assert.deepEqual(gapsOf([[plain("The check "), code("[] == 0"), plain(" is true because both become zero.")]], [...pool, c("1 == 1"), c("2 == 2")]), [], "an expression");
+  assert.deepEqual(gapsOf([[plain("A block is written between "), code("{}"), plain(" and holds its own scope.")]], [...pool, c("[]"), c("()")]), [], "a symbol");
+});
+
 test("a word in bold for emphasis is never a gap, nor one of the choices", () => {
   assert.equal(gapOf([[plain("Arrow functions do "), bold("not"), plain(" have their own this binding at all.")]], POOL, always(0)), null);
   assert.equal(gapOf([[plain("You should "), bold("Always"), plain(" declare variables before you use them anywhere.")]], POOL, always(0)), null);
   assert.deepEqual(termsOf([[bold("never"), plain(" do it, "), bold("only"), plain(" with "), bold("closures"), plain(".")]]), [term("closures")]);
+});
+
+test("a phrase in bold for emphasis is never a gap either: do not, not at all, must not", () => {
+  assert.equal(gapOf([[plain("Arrow functions "), bold("do not"), plain(" have their own this binding at all.")]], POOL, always(0)), null);
+  assert.deepEqual(termsOf([[bold("not at all"), plain(" and "), bold("must not"), plain(", but "), bold("only one"), plain(" default export.")]]), [term("only one")]);
 });
 
 test("a gap needs three other terms, and a term written twice in its sentence can't be one", () => {
@@ -134,7 +157,54 @@ test("a gap needs three other terms, and a term written twice in its sentence ca
   assert.equal(gapOf([[plain("In the "), bold("capturing"), plain(" phase, capturing listeners run before any other listener does.")]], POOL, always(0)), null);
 });
 
+test("a gap never blanks a term the card already shows: in the point's prompt or the flashcard's question", () => {
+  const closure = [plain("A "), bold("closure"), plain(" is a function kept together with the scope it was made in.")];
+  assert.deepEqual(gapsOf([closure], POOL, ["closure", "What does a function keep?"]), [], "the prompt says it");
+  assert.deepEqual(gapsOf([closure], POOL, ["The short answer", "What is a closure in JavaScript?"]), [], "the question says it");
+  assert.equal(gapsOf([closure], POOL, ["The short answer", "What does a function keep?"]).length, 1, "nothing on the card says it");
+  const view = [plain("A typed array is read and written through a "), bold("view"), plain(" of its buffer.")];
+  assert.deepEqual(gapsOf([view], POOL, ["Views", "What are typed arrays?"]), [], "a plural in the prompt says it too");
+  const outer = [plain("It also keeps a reference to its "), bold("outer lexical environment"), plain(", where the function was written.")];
+  assert.deepEqual(gapsOf([outer], POOL, ["Lexical Environment", "How are names found?"]), [], "a term holding the prompt is mostly given away");
+});
+
+test("a gap's choices are never the answer's own plural or tense: picking one isn't wrong", () => {
+  const spread = [plain("The spread syntax "), bold("expands"), plain(" an iterable into its separate elements.")];
+  const [chance] = gapsOf([spread], [...POOL, term("expand"), term("Expanded"), term("gathers")]);
+  assert.ok(chance);
+  assert.deepEqual(chance.others.map((o) => o.text).filter((t) => /^expand/i.test(t)), []);
+  assert.ok(chance.others.some((o) => o.text === "gathers"));
+});
+
+test("a review never gaps a term the heading over the point shows", () => {
+  const card = { id: "c1", question: "<p>How does an event travel?</p>", points: [{ ...gapPoint("p1"), label: "First", section: "The capturing phase" }], seen: new Set(["p1"]) };
+  assert.deepEqual(reviewFormats([card], POOL, 1, always(0)).c1!.gaps, {});
+});
+
+test("a review never gaps a term its flashcard's question or the point's prompt shows", () => {
+  const card = (question: string) => ({ id: "c1", question, points: [{ ...gapPoint("p1"), label: "Phases" }], seen: new Set(["p1"]) });
+  assert.deepEqual(reviewFormats([card("<p>What is the <strong>capturing</strong> phase?</p>")], POOL, 1, always(0)).c1!.gaps, {});
+  assert.deepEqual(Object.keys(reviewFormats([card("<p>How does an event travel?</p>")], POOL, 1, always(0)).c1!.gaps), ["p1"]);
+});
+
 const pt = (key: string, label: string, text: string) => ({ key, label, text });
+
+test("match the pairs shows a point's first sentence only: a list's next items don't run on into it", () => {
+  const listed = { key: "a", label: "Bubbling", cue: true, sentences: [[plain("The event climbs back up the page")], [plain("listeners run on the way up")]] };
+  assert.deepEqual(matchable([matchPointOf(listed)]), [{ key: "a", label: "Bubbling", text: "The event climbs back up the page" }]);
+});
+
+test("match the pairs leaves out a first sentence that's only a fragment, or mostly masked", () => {
+  assert.deepEqual(
+    matchable([
+      pt("a", "New Binding", "(highest)"),
+      pt("b", "Scope: Block-scoped", ", identical to let."),
+      pt("c", "Global Object Property", "When var is used in the global scope, it creates a property on the global object."),
+      pt("d", "Hoisting", "Declarations move to the top of their scope."),
+    ]).map((p) => p.key),
+    ["d"],
+  );
+});
 
 test("match the pairs: each prompt to its first sentence, with the prompt's own words masked", () => {
   const match = matchOf([pt("a", "Closure:", "A closure keeps the scope it was made in. More here."), pt("b", "Hoisting", "Declarations move to the top."), pt("c", "TDZ", "The time before a let is declared.")], always(0));
@@ -155,7 +225,7 @@ test("match the pairs masks each word of a longer prompt too, so a word in commo
 
 test("match the pairs needs three prompts, and takes four at most", () => {
   assert.equal(matchOf([pt("a", "A1", "One."), pt("b", "B1", "Two.")], always(0)), null);
-  const six = ["a", "b", "c", "d", "e", "f"].map((k) => pt(k, `Label ${k}`, `Text ${k}.`));
+  const six = ["a", "b", "c", "d", "e", "f"].map((k) => pt(k, `Label ${k}`, `What ${k} says, in short.`));
   assert.equal(matchOf(six, always(0))?.keys.length, 4);
 });
 
@@ -164,21 +234,21 @@ const point = (key: string, sentences: Segment[][], cue = false) => ({ key, labe
 const gapPoint = (key: string) => point(key, [PHASE]);
 
 test("a point you've never marked is asked the usual way", () => {
-  assert.deepEqual(reviewFormats([{ id: "c1", points: [gapPoint("p1")], seen: new Set() }], POOL, 1, always(0)), { c1: { gaps: {}, match: null } });
+  assert.deepEqual(reviewFormats([{ id: "c1", question: "", points: [gapPoint("p1")], seen: new Set() }], POOL, 1, always(0)), { c1: { gaps: {}, match: null } });
 });
 
 test("no chance, no format in the review either", () => {
-  assert.deepEqual(reviewFormats([{ id: "c1", points: [gapPoint("p1")], seen: new Set(["p1"]) }], POOL, 0, always(0)), { c1: { gaps: {}, match: null } });
+  assert.deepEqual(reviewFormats([{ id: "c1", question: "", points: [gapPoint("p1")], seen: new Set(["p1"]) }], POOL, 0, always(0)), { c1: { gaps: {}, match: null } });
 });
 
 test("never two gaps in a row: the point after one is asked the usual way", () => {
-  const card = { id: "c1", points: ["p1", "p2", "p3", "p4"].map(gapPoint), seen: new Set(["p1", "p2", "p3", "p4"]) };
+  const card = { id: "c1", question: "", points: ["p1", "p2", "p3", "p4"].map(gapPoint), seen: new Set(["p1", "p2", "p3", "p4"]) };
   assert.deepEqual(Object.keys(reviewFormats([card], POOL, 1, always(0)).c1!.gaps), ["p1", "p3"]);
 });
 
 test("at most one match a flashcard, covering the points it matches", () => {
   const keys = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
-  const card = { id: "c1", points: keys.map((k) => point(k, [[plain(`What ${k} says, in a sentence.`)]], true)), seen: new Set(keys) };
+  const card = { id: "c1", question: "", points: keys.map((k) => point(k, [[plain(`What ${k} says, in a sentence.`)]], true)), seen: new Set(keys) };
   const formats = reviewFormats([card], POOL, 1, always(0)).c1!;
   assert.deepEqual(formats.match?.keys, ["p1", "p2", "p3", "p4"]);
   assert.deepEqual(formats.gaps, {});

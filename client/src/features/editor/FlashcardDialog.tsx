@@ -12,7 +12,7 @@ import { Dialog } from "#components/ui/Dialog.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichField } from "#components/ui/RichEditor.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
-import { formatPointOf, gapsOf, matchable, matchPointOf, termsOfAnswers } from "#features/classes/formats.ts";
+import { formatPointOf, gapsOf, matchable, matchPointOf, shownWith, termsOfAnswers } from "#features/classes/formats.ts";
 import { MIN_POINTS, analyzeAnswer, knownKeys, orphanedOverrides, withOverrides } from "#features/classes/recallPoints.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
@@ -90,10 +90,10 @@ export function FlashcardDialog({ eyebrow, flashcard, index, otherAnswers, acces
     const pool = termsOfAnswers([answerHtml, ...otherAnswers]);
     const points = withOverrides(analysis, recallOf(mode, overrides, keys)).map(formatPointOf);
     return {
-      gaps: points.map((p) => ({ key: p.key, label: p.label, chances: gapsOf(p.sentences, pool) })).filter((g) => g.chances.length),
+      gaps: points.map((p) => ({ key: p.key, label: p.label, chances: gapsOf(p.sentences, pool, shownWith(p, questionHtml)) })).filter((g) => g.chances.length),
       pairs: matchable(points.filter((p) => p.cue).map(matchPointOf)),
     };
-  }, [byPoints, analysis, answerHtml, mode, overrides, keys, otherAnswers]);
+  }, [byPoints, analysis, answerHtml, questionHtml, mode, overrides, keys, otherAnswers]);
   const gapCount = ways.gaps.reduce((n, g) => n + g.chances.length, 0);
   const matches = ways.pairs.length >= 3;
 

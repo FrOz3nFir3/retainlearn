@@ -66,13 +66,14 @@ const tally = (again: Again) => {
 };
 
 // How the class asks the points you've marked before, when not the usual way (formats.ts): a review's, not going over
-// what you missed (those are asked plainly), only points your progress has (a guest's class is the usual one), and
-// never a flashcard its editors ask the usual way only.
+// what you missed (those are asked plainly), only points your progress has (a guest's too, from the classes kept on
+// this device), and never a flashcard its editors ask the usual way only.
 function formatsOf(set: StudySetContent, progress: ProgressView | null, mode: Props["mode"], flashcards: readonly ReviewFlashcard[]): Record<string, CardFormats> {
   if (mode !== "review" || !progress) return {};
   const pool = termsOfAnswers(set.flashcards.map((f) => f.answer));
   const cards = flashcards.filter((c) => byPoints(c) && !c.usualOnly).map((c) => ({
     id: c._id,
+    question: c.question,
     points: c.points.map(formatPointOf),
     seen: new Set(progress.flashcards[c._id]?.points?.map((p) => p.key)),
   }));
