@@ -184,6 +184,25 @@ test("the draft: its changes from the set, which give the draft back when applie
   assert.deepEqual(diffSets(original, original), [], "no changes, nothing to save");
 });
 
+test("asked the usual way only: switched on and off on items saved before it existed, without a clash", () => {
+  const original = base(); // none says usualOnly: saved before there was such a thing
+  const on: EditableSet = { ...original, flashcards: [card(1, { usualOnly: true }), card(2), card(3)], questions: [question(1, 1), question(2, 2, { usualOnly: true })] };
+  const changes = diffSets(original, on);
+  assert.deepEqual(changes, [
+    { kind: "editFlashcard", id: id(1), before: { usualOnly: false }, after: { usualOnly: true } },
+    { kind: "editQuestion", id: id(102), before: { usualOnly: false }, after: { usualOnly: true } },
+  ]);
+  assert.equal(Changes.safeParse(changes).success, true, "what the server accepts");
+  const applied = applyChanges(original, changes);
+  assert.deepEqual(statuses(applied), ["applied", "applied"]);
+  assert.equal(applied.set.flashcards[0]?.usualOnly, true);
+  const off = diffSets(applied.set, original);
+  assert.deepEqual(off[0], { kind: "editFlashcard", id: id(1), before: { usualOnly: true }, after: { usualOnly: false } });
+  assert.deepEqual(statuses(applyChanges(applied.set, off)), ["applied", "applied"]);
+  assert.deepEqual(diffSets(original, { ...original, flashcards: [card(1, { usualOnly: false }), card(2), card(3)] }), [], "off is the same as never set");
+  assert.equal(Changes.safeParse([{ kind: "addFlashcard", id: id(7), flashcard: fields(card(7)) }]).success, true, "an editor from before it existed still saves");
+});
+
 test("a save in a line, for its history", () => {
   const save: Change[] = [
     { kind: "addFlashcard", id: id(9), flashcard: fields(card(9)) },

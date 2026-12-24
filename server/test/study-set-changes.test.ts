@@ -310,6 +310,29 @@ test("an editor of another set has no rights on this one, whatever the request n
   assert.deepEqual([undo.status, await undo.json()], [409, { error: "There's nothing to undo in this entry." }]);
 });
 
+test("asked the usual way only: switched on for items saved before it existed, kept, and switched off again", async () => {
+  const before = await contentOf();
+  const [card, other] = before.flashcards;
+  const [question] = before.questions;
+  assert.ok(card && other && question);
+  assert.ok(!("usualOnly" in card) && !("usualOnly" in question), "not there on items saved before it existed");
+  const on: Change[] = [
+    { kind: "editFlashcard", id: card._id, before: { usualOnly: false }, after: { usualOnly: true } },
+    { kind: "editQuestion", id: question._id, before: { usualOnly: false }, after: { usualOnly: true } },
+  ];
+  const saved = await save(ada, on);
+  assert.deepEqual([saved.applied, saved.clashes.length], [2, 0], "no clash: off is the same as never set");
+  const now = await contentOf();
+  assert.equal(now.flashcards.find((f) => f._id === card._id)?.usualOnly, true);
+  assert.equal(now.questions.find((q) => q._id === question._id)?.usualOnly, true);
+  assert.ok(!("usualOnly" in (now.flashcards.find((f) => f._id === other._id) ?? {})), "the others say nothing");
+
+  const off: Change[] = [{ kind: "editFlashcard", id: card._id, before: { usualOnly: true }, after: { usualOnly: false } }];
+  assert.equal((await save(ada, off)).applied, 1);
+  assert.ok(!("usualOnly" in ((await contentOf()).flashcards.find((f) => f._id === card._id) ?? {})), "off: not there, as before");
+  await save(ada, [{ kind: "editQuestion", id: question._id, before: { usualOnly: true }, after: { usualOnly: false } }]);
+});
+
 test("a flashcard's recall overrides keep their keys as the answer names its parts: dots, a leading $ or +, up to 160 characters", async () => {
   const keys = ["1. The Creation Phase›Scope", "$state in Svelte›(text)", "+main›code const x = 1; x.y…", `main›${"x".repeat(150)}#2`];
   const recall = { mode: "auto" as const, points: Object.fromEntries(keys.map((key, i) => [key, i % 2 ? { hidden: true as const } : { label: `Prompt ${i}`, split: true as const }])) };

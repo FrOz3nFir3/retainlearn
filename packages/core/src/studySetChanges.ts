@@ -53,8 +53,9 @@ export const RecallOverrides = z.object({
 export type RecallOverrides = z.infer<typeof RecallOverrides>;
 
 // An item's fields as an edit changes them. A question's difficulty: null is Auto (estimated from its content); its
-// explanation: HTML, "" for none.
-export const FlashcardFields = z.object({ question: Html, answer: Html, recall: RecallOverrides.nullable() });
+// explanation: HTML, "" for none. usualOnly: a class asks it the usual way, never in another format (a gap to fill,
+// true or false…); off, or not there (an item saved before it existed, an editor from before), is the same.
+export const FlashcardFields = z.object({ question: Html, answer: Html, recall: RecallOverrides.nullable(), usualOnly: z.boolean().optional() });
 export const QuestionFields = z.object({
   question: Html,
   answer: Html,
@@ -62,6 +63,7 @@ export const QuestionFields = z.object({
   flashcardId: ObjectIdHex.nullable(),
   difficulty: z.enum(DIFFICULTIES).nullable(),
   explanation: Html,
+  usualOnly: z.boolean().optional(),
 });
 // A set's topic and subtopic, made or renamed: given back with their spaces tidied (tidySpaces), as every set's were
 // saved (checked on production 2026-12-04), so a name with extra spaces can't pass the duplicate-name check.
@@ -131,10 +133,11 @@ export const Changes = z
 // ---------- Applying ----------
 
 // Equal values: text, lists of text, recall overrides (whatever their keys' order; a field not there is the same as
-// one left out), null.
+// one left out), null; a switch that's off is the same as one not there (usualOnly).
+const bare = (v: unknown) => (v === undefined || v === false ? null : v);
 function same(a: unknown, b: unknown): boolean {
   if (a === b) return true;
-  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return (a ?? null) === (b ?? null);
+  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return bare(a) === bare(b);
   if (Array.isArray(a) || Array.isArray(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => same(x, b[i]));
   const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => (a as Record<string, unknown>)[k] !== undefined || (b as Record<string, unknown>)[k] !== undefined));
   return [...keys].every((k) => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]));
@@ -302,25 +305,39 @@ export function diffSets(original: EditableSet, draft: EditableSet): Change[] {
   const detailKeys = ["topic", "subtopic", "category", "description"] as const;
   const details = changed(detailsOf(original), detailsOf(draft), detailKeys);
   if (details.length) changes.push({ kind: "editDetails", before: pick(detailsOf(original), details), after: pick(detailsOf(draft), details) });
-  const flashcardFields = (f: Flashcard): FlashcardFields => ({ question: f.question, answer: f.answer, recall: f.recall });
-  const questionFields = (q: Question): QuestionFields => ({ question: q.question, answer: q.answer, wrongAnswers: q.wrongAnswers, flashcardId: q.flashcardId, difficulty: q.difficulty, explanation: q.explanation });
+  // usualOnly as true or false, so an edit names it on both sides; a new or deleted item names it only when it's on
+  // (lean), as off is the same as not there.
+  const flashcardFields = (f: Flashcard): FlashcardFields => ({ question: f.question, answer: f.answer, recall: f.recall, usualOnly: f.usualOnly === true });
+  const questionFields = (q: Question): QuestionFields => ({
+    question: q.question,
+    answer: q.answer,
+    wrongAnswers: q.wrongAnswers,
+    flashcardId: q.flashcardId,
+    difficulty: q.difficulty,
+    explanation: q.explanation,
+    usualOnly: q.usualOnly === true,
+  });
+  const lean = <T extends { usualOnly?: boolean }>(fields: T): T => {
+    const { usualOnly, ...rest } = fields;
+    return (usualOnly ? fields : rest) as T;
+  };
   const ids = (list: readonly { _id: string }[]) => new Set(list.map((item) => item._id));
   const [oldF, newF, oldQ, newQ] = [ids(original.flashcards), ids(draft.flashcards), ids(original.questions), ids(draft.questions)];
-  for (const q of original.questions) if (!newQ.has(q._id)) changes.push({ kind: "deleteQuestion", id: q._id, before: questionFields(q) });
-  for (const f of original.flashcards) if (!newF.has(f._id)) changes.push({ kind: "deleteFlashcard", id: f._id, before: flashcardFields(f) });
+  for (const q of original.questions) if (!newQ.has(q._id)) changes.push({ kind: "deleteQuestion", id: q._id, before: lean(questionFields(q)) });
+  for (const f of original.flashcards) if (!newF.has(f._id)) changes.push({ kind: "deleteFlashcard", id: f._id, before: lean(flashcardFields(f)) });
   draft.flashcards.forEach((f, at) => {
-    if (!oldF.has(f._id)) changes.push({ kind: "addFlashcard", id: f._id, at, flashcard: flashcardFields(f) });
+    if (!oldF.has(f._id)) changes.push({ kind: "addFlashcard", id: f._id, at, flashcard: lean(flashcardFields(f)) });
   });
-  const flashcardKeys = ["question", "answer", "recall"] as const;
+  const flashcardKeys = ["question", "answer", "recall", "usualOnly"] as const;
   for (const f of draft.flashcards) {
     const was = original.flashcards.find((o) => o._id === f._id);
     const keys = was ? changed(flashcardFields(was), flashcardFields(f), flashcardKeys) : [];
     if (was && keys.length) changes.push({ kind: "editFlashcard", id: f._id, before: pick(flashcardFields(was), keys), after: pick(flashcardFields(f), keys) });
   }
   draft.questions.forEach((q, at) => {
-    if (!oldQ.has(q._id)) changes.push({ kind: "addQuestion", id: q._id, at, question: questionFields(q) });
+    if (!oldQ.has(q._id)) changes.push({ kind: "addQuestion", id: q._id, at, question: lean(questionFields(q)) });
   });
-  const questionKeys = ["question", "answer", "wrongAnswers", "flashcardId", "difficulty", "explanation"] as const;
+  const questionKeys = ["question", "answer", "wrongAnswers", "flashcardId", "difficulty", "explanation", "usualOnly"] as const;
   for (const q of draft.questions) {
     const was = original.questions.find((o) => o._id === q._id);
     const keys = was ? changed(questionFields(was), questionFields(q), questionKeys) : [];

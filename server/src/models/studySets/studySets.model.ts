@@ -40,7 +40,7 @@ export async function insertStudySet(name: SetName, author: Types.ObjectId, at: 
 // schema's type would promise every field with a default, but lean reads fill in no defaults, and description, recall,
 // difficulty and explanation are missing from sets saved before those fields existed. Every set has a contentAt:
 // migration 0008 gave one to the sets of the time, and a set gets it when made (production checked 2026-12-22).
-type StoredFlashcard = { _id: Types.ObjectId; question?: string; answer?: string; recall?: RecallOverrides | null };
+type StoredFlashcard = { _id: Types.ObjectId; question?: string; answer?: string; recall?: RecallOverrides | null; usualOnly?: boolean };
 type StoredQuestion = {
   _id: Types.ObjectId;
   question?: string;
@@ -49,6 +49,7 @@ type StoredQuestion = {
   flashcardId?: Types.ObjectId | null;
   difficulty?: Difficulty | null;
   explanation?: string;
+  usualOnly?: boolean;
 };
 export type StoredSet = {
   _id: Types.ObjectId;
@@ -68,7 +69,9 @@ export type StoredSet = {
 const versionOf = (set: { contentAt?: Date }) => (set.contentAt ? new Date(set.contentAt).getTime() : 0);
 export const contentVersionOf = versionOf;
 
-const flashcardOf = (card: StoredFlashcard) => ({ _id: String(card._id), question: card.question ?? "", answer: card.answer ?? "", recall: card.recall ?? null });
+// usualOnly: said only when on, in what's read and what's written (off is the same as not there).
+const usualOnlyOf = (item: { usualOnly?: boolean }) => (item.usualOnly ? { usualOnly: true } : {});
+const flashcardOf = (card: StoredFlashcard) => ({ _id: String(card._id), question: card.question ?? "", answer: card.answer ?? "", recall: card.recall ?? null, ...usualOnlyOf(card) });
 const questionOf = (question: StoredQuestion) => ({
   _id: String(question._id),
   question: question.question ?? "",
@@ -77,6 +80,7 @@ const questionOf = (question: StoredQuestion) => ({
   flashcardId: question.flashcardId ? String(question.flashcardId) : null,
   difficulty: question.difficulty ?? null,
   explanation: question.explanation ?? "",
+  ...usualOnlyOf(question),
 });
 
 // What a save reads of a set: its details and items, and updatedAt, the condition its write goes on.
@@ -98,7 +102,7 @@ export const storedOf = (set: EditableSet) => ({
   subtopic: set.subtopic,
   category: set.category,
   description: set.description,
-  flashcards: set.flashcards.map((card) => ({ _id: new Types.ObjectId(card._id), question: card.question, answer: card.answer, recall: card.recall })),
+  flashcards: set.flashcards.map((card) => ({ _id: new Types.ObjectId(card._id), question: card.question, answer: card.answer, recall: card.recall, ...usualOnlyOf(card) })),
   questions: set.questions.map((question) => ({
     _id: new Types.ObjectId(question._id),
     question: question.question,
@@ -107,6 +111,7 @@ export const storedOf = (set: EditableSet) => ({
     flashcardId: question.flashcardId ? new Types.ObjectId(question.flashcardId) : null,
     difficulty: question.difficulty,
     explanation: question.explanation,
+    ...usualOnlyOf(question),
   })),
 });
 
