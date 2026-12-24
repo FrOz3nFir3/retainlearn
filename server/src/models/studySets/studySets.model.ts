@@ -4,8 +4,8 @@ import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import { isDuplicateKey } from "#models/db.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
-import { SEARCH_FOUND_MAX, SUBJECTS_PER_PAGE, plainText, sameTopic, topicsOf } from "@retainlearn/core";
-import type { Difficulty, EditableSet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSearch, SubjectSet, TopicCount } from "@retainlearn/core";
+import { SEARCH_FOUND_MAX, SETS_FOUND_MAX, SUBJECTS_PER_PAGE, plainText, sameTopic, topicsOf } from "@retainlearn/core";
+import type { Difficulty, EditableSet, FoundStudySet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSearch, SubjectSet, TopicCount } from "@retainlearn/core";
 
 // The sets shown in the subjects, on a subject's page, in the sitemap and in paths: every set except unlisted
 // ones whose day to be listed (`listAt`) hasn't come. Sets from before `listed` existed have no such field, so they show.
@@ -231,13 +231,14 @@ export async function subjectSets(name: string): Promise<SubjectSet[]> {
 // The subjects with a listed study set, a page at a time, the most recently updated first (then by name, so a page
 // holds still), each with its sets', flashcards' and questions' counts and its topics: the page and the total in one
 // aggregation. search: the subjects with a word in their name, or in one of their topics, that starts with it, in any
-// case; found: the first topic it matched in a subject with two or more, when the name didn't match.
+// case; found: the first topic it matched in a subject with two or more, when the name didn't match. With the first
+// page of a search, the study sets it finds by name too (setsNamed), read alongside.
 // lean-ctx: it reads every listed set (8 in production, 2026-11-25); index the category, or use a search index, when
 // there are thousands.
-export async function subjectsPage(search: string, page: number, perPage = SUBJECTS_PER_PAGE): Promise<{ subjects: SubjectListing[]; total: number }> {
+export async function subjectsPage(search: string, page: number, perPage = SUBJECTS_PER_PAGE): Promise<{ subjects: SubjectListing[]; total: number; sets: FoundStudySet[]; setsTotal: number }> {
   const words = search ? new RegExp(`(?:^|\\s)${escapeRegex(search)}`, "i") : null;
   type Row = { _id: string; sets: number; flashcards: number; questions: number; updatedAt?: Date | null; topics: string[] };
-  const [result] = await StudySet.aggregate<{ page: Row[]; total: { n: number }[] }>([
+  const [[result], named] = await Promise.all([StudySet.aggregate<{ page: Row[]; total: { n: number }[] }>([
     { $match: listedFilter() },
     { $sort: { _id: 1 } },
     {
@@ -252,7 +253,7 @@ export async function subjectsPage(search: string, page: number, perPage = SUBJE
     },
     ...(words ? [{ $match: { $or: [{ _id: words }, { topics: words }] } }] : []),
     { $facet: { page: [{ $sort: { updatedAt: -1, _id: 1 } }, { $skip: (page - 1) * perPage }, { $limit: perPage }], total: [{ $count: "n" }] } },
-  ]);
+  ]), words && page === 1 ? setsNamed(words) : null]);
   return {
     subjects: (result?.page ?? []).map((row) => {
       const topics = topicsOf(row.topics.map((topic) => ({ topic })));
@@ -267,6 +268,33 @@ export async function subjectsPage(search: string, page: number, perPage = SUBJE
         found,
       };
     }),
+    total: result?.total[0]?.n ?? 0,
+    sets: named?.sets ?? [],
+    setsTotal: named?.total ?? 0,
+  };
+}
+
+// The listed study sets with a word in their name (subtopic) that starts with what's searched (words, as subjectsPage
+// makes it), each with its subject, the most recently updated first: up to SETS_FOUND_MAX, and how many in all.
+// lean-ctx: a regex no index serves, over every listed set (as subjectsPage reads them all); a search index when there
+// are thousands.
+async function setsNamed(words: RegExp): Promise<{ sets: FoundStudySet[]; total: number }> {
+  type Row = { _id: Types.ObjectId; category: string; topic: string; subtopic: string; flashcards: number; questions: number };
+  const [result] = await StudySet.aggregate<{ found: Row[]; total: { n: number }[] }>([
+    { $match: { ...listedFilter(), subtopic: words } },
+    {
+      $facet: {
+        found: [
+          { $sort: { updatedAt: -1, _id: 1 } },
+          { $limit: SETS_FOUND_MAX },
+          { $project: { category: 1, topic: 1, subtopic: 1, flashcards: sizeOf("flashcards"), questions: sizeOf("questions") } },
+        ],
+        total: [{ $count: "n" }],
+      },
+    },
+  ]);
+  return {
+    sets: (result?.found ?? []).map((row) => ({ _id: String(row._id), subject: row.category, topic: row.topic, subtopic: row.subtopic, flashcards: row.flashcards, questions: row.questions })),
     total: result?.total[0]?.n ?? 0,
   };
 }

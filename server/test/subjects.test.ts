@@ -45,7 +45,20 @@ test("the subjects come with their listed sets' counts, the most recently update
     total: 2,
     page: 1,
     pages: 1,
+    sets: [],
+    setsTotal: 0,
   });
+});
+
+test("search finds study sets too, by a word in their name, each with its subject: on the first page, listed sets only", async () => {
+  const found = await json<SubjectsPage>("/api/subjects?search=fund");
+  assert.deepEqual(found.subjects, [], "no subject is called that");
+  assert.deepEqual(found.sets, [{ _id: String(ids.js), subject: "Programming", topic: "JavaScript", subtopic: "Fundamentals", flashcards: 2, questions: 1 }]);
+  assert.equal(found.setsTotal, 1);
+  assert.deepEqual((await json<SubjectsPage>("/api/subjects?search=BASICS")).sets.map((s) => s.subject), ["Biology"], "in any case");
+  assert.equal((await json<SubjectsPage>("/api/subjects?search=amentals")).setsTotal, 0, "not the middle of a word");
+  assert.equal((await json<SubjectsPage>("/api/subjects?search=not%20yet")).setsTotal, 0, "not a set nobody sees yet");
+  assert.equal((await json<SubjectsPage>("/api/subjects?search=fund&page=2")).setsTotal, 0, "only with the first page");
 });
 
 test("search finds a word in a subject's name by its start, in any case; a page past the last is empty", async () => {
@@ -54,7 +67,7 @@ test("search finds a word in a subject's name by its start, in any case; a page 
   assert.deepEqual(await names("search=gram"), [], "not the middle of a word");
   assert.deepEqual(await names("search=secret"), [], "a subject with no listed set isn't one yet");
   assert.deepEqual(await names("search=.*"), [], "what's typed is matched as text");
-  assert.deepEqual(await json<SubjectsPage>("/api/subjects?page=2"), { subjects: [], total: 2, page: 2, pages: 1 });
+  assert.deepEqual(await json<SubjectsPage>("/api/subjects?page=2"), { subjects: [], total: 2, page: 2, pages: 1, sets: [], setsTotal: 0 });
   assert.equal((await t.api("/api/subjects?page=0")).status, 400);
   assert.equal((await t.api("/api/subjects?page=two")).status, 400);
 });

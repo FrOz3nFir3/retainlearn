@@ -14,8 +14,8 @@ export const searchInput = { params: SubjectParams, query: SubjectSearchQuery };
 // GET /api/subjects?search=…&page=…
 export async function getSubjects(req: Request, res: Response) {
   const { query } = inputOf<typeof subjectsInput>(res);
-  const { subjects, total } = await subjectsPage(query.search, query.page);
-  res.json({ subjects, total, page: query.page, pages: Math.ceil(total / SUBJECTS_PER_PAGE) } satisfies SubjectsPage);
+  const { subjects, total, sets, setsTotal } = await subjectsPage(query.search, query.page);
+  res.json({ subjects, total, page: query.page, pages: Math.ceil(total / SUBJECTS_PER_PAGE), sets, setsTotal } satisfies SubjectsPage);
 }
 
 // GET /api/subjects/:name

@@ -53,13 +53,25 @@ try {
   await a.page.getByRole("heading", { name: "Reviewers" }).waitFor({ timeout: 20000 });
   check((await a.page.getByText("Author", { exact: true }).count()) === 1, "reviewers: the author marked");
   check((await a.page.getByRole("button", { name: "Remove Ada Author" }).count()) === 0, "reviewers: no Remove on the author");
-  // The top bar's search, on a wide screen.
-  const search = a.page.getByRole("searchbox", { name: "Search subjects" });
+  // The top bar's search, on a wide screen: subjects, and study sets by their name.
+  const search = a.page.getByRole("banner").getByRole("searchbox", { name: "Search subjects and study sets" });
   await search.fill("Bio");
   await search.press("Enter");
   await a.page.waitForURL(/\/subjects\?search=Bio$/, { timeout: 10000 });
   check(true, "top bar: searching subjects opens the subjects page with the search");
   await a.page.screenshot({ path: `${SHOTS}suggestions-profiles-search.png` });
+  await search.fill("fund");
+  await search.press("Enter");
+  await a.page.waitForURL(/\/subjects\?search=fund$/, { timeout: 10000 });
+  const sets = a.page.getByRole("region", { name: "Study sets matching “fund”" });
+  const fundamentals = sets.getByRole("link", { name: "Fundamentals" });
+  await fundamentals.waitFor({ timeout: 10000 });
+  check((await sets.innerText()).includes("Programming · JavaScript"), `top bar: a study set found by its name, with its subject and topic (${(await sets.innerText()).replace(/\s+/g, " ")})`);
+  check((await a.page.getByText("Nothing matches").count()) === 0, "a search that finds only study sets doesn't say nothing matches");
+  await a.page.screenshot({ path: `${SHOTS}suggestions-profiles-search-sets.png` });
+  await fundamentals.click();
+  await a.page.waitForURL(new RegExp(`/study-sets/${JS}$`), { timeout: 10000 });
+  check(true, "a study set found opens its classroom");
   check(a.errors.length === 0, `Ada: no errors ${a.errors.join(" | ").slice(0, 300)}`);
 } catch (error) {
   stopped(error);

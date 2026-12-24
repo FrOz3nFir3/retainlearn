@@ -2,12 +2,12 @@
 // from the campus's "Add a subject": ?add=1). A signed-in player also sees which are on their campus, and can put one
 // there. The search finds a subject by a topic too ("python" finds Programming): its card opens on that topic, and puts
 // the subject on your campus with it. The search and the page are in the address, so a search can be shared and the
-// back button comes back to it.
+// back button comes back to it. With its first page, a search lists the study sets it finds by name too, each opening its classroom.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { SUBJECT_NAME_MAX, SubjectName, daysSince, largestFirst } from "@retainlearn/core";
-import type { SubjectListing, When } from "@retainlearn/core";
+import type { FoundStudySet, SubjectListing, When } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { cardClass, cardLinkClass } from "#components/ui/Card.tsx";
@@ -20,6 +20,7 @@ import { Pager, usePageHeading } from "#components/ui/Pager.tsx";
 import { SearchInput } from "#components/ui/SearchInput.tsx";
 import { useCampus, useToday } from "#features/campus/campusApi.ts";
 import { pennantOf, subjectPath } from "#features/campus/subjects.ts";
+import { setPath } from "#features/classes/modes.ts";
 import { useAddressSearch } from "#hooks/useAddressSearch.ts";
 import { cx } from "#utils/cx.ts";
 import { browserTimeZone, daysAgoInWords, plural } from "#utils/format.ts";
@@ -116,7 +117,7 @@ export default function Subjects() {
               (e.currentTarget.elements.namedItem("search") as HTMLInputElement | null)?.blur(); // the phone's keyboard goes
             }}
           >
-            <SearchInput name="search" label="Search subjects" value={typed} onChange={setTyped} maxLength={100} />
+            <SearchInput name="search" label="Search subjects and study sets" placeholder="Subjects and study sets" value={typed} onChange={setTyped} maxLength={100} />
           </form>
         </search>
         <Button tone="primary" icon="plus" aria-expanded={newOpen} aria-controls={NEW_SUBJECT} onClick={() => (newOpen ? setNewOpen(false) : openNew())}>
@@ -135,48 +136,83 @@ export default function Subjects() {
       ) : !data ? (
         <DirectorySkeleton />
       ) : (
-        <section aria-labelledby="subjects-list" className="mt-6">
-          <h2 id="subjects-list" ref={heading} tabIndex={-1} className={LIST_HEADING}>
-            {search ? `Subjects matching “${search}”` : "All subjects"}
-            {!list.isFetching && <span className="text-sm font-normal text-ink/65 tabular-nums">{data.total.toLocaleString("en")}</span>}
-          </h2>
-          <p role="status" className="sr-only">
-            {search && !list.isFetching ? `${plural(data.total, "subject")} found` : ""}
-          </p>
-          {data.subjects.length > 0 ? (
-            <ul aria-busy={list.isFetching} className={cx(SUBJECTS_GRID, "transition-opacity", list.isFetching && "opacity-60")}>
-              {data.subjects.map((subject) => (
-                <li key={subject.name}>
-                  <SubjectCard
-                    subject={subject}
-                    when={when}
-                    onCampus={onCampus ? onCampus.has(subject.name) : null}
-                    adding={adding === subject.name}
-                    onAdd={() => void add(subject.name, subject.found)}
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : search ? (
-            <Empty
-              icon="search"
-              title={`Nothing matches “${search}”`}
-              body="Check the spelling, or start it as a new subject."
-              action={
-                <Button tone="primary" icon="plus" onClick={() => openNew(search)}>
-                  {`New subject “${search}”`}
-                </Button>
-              }
-            />
-          ) : data.total > 0 ? (
-            <Empty icon="layers" title="This page is past the end" body={`There are ${plural(data.pages, "page")} of subjects.`} action={<Link to={directoryHref(search, data.pages)} className={buttonClass("primary")}>Go to the last page</Link>} />
-          ) : (
-            <Empty icon="building" title="No subjects yet" body="Start the first: it becomes a building on your campus, with study sets inside." action={<Button tone="primary" icon="plus" onClick={() => openNew()}>New subject</Button>} />
-          )}
-          <Pager page={page} pages={data.pages} href={(p) => directoryHref(search, p)} label="Pages of subjects" />
-        </section>
+        <>
+          <section aria-labelledby="subjects-list" className="mt-6">
+            <h2 id="subjects-list" ref={heading} tabIndex={-1} className={LIST_HEADING}>
+              {search ? `Subjects matching “${search}”` : "All subjects"}
+              {!list.isFetching && <span className="text-sm font-normal text-ink/65 tabular-nums">{data.total.toLocaleString("en")}</span>}
+            </h2>
+            <p role="status" className="sr-only">
+              {search && !list.isFetching ? `${plural(data.total, "subject")}${data.setsTotal ? ` and ${plural(data.setsTotal, "study set")}` : ""} found` : ""}
+            </p>
+            {data.subjects.length > 0 ? (
+              <ul aria-busy={list.isFetching} className={cx(SUBJECTS_GRID, "transition-opacity", list.isFetching && "opacity-60")}>
+                {data.subjects.map((subject) => (
+                  <li key={subject.name}>
+                    <SubjectCard
+                      subject={subject}
+                      when={when}
+                      onCampus={onCampus ? onCampus.has(subject.name) : null}
+                      adding={adding === subject.name}
+                      onAdd={() => void add(subject.name, subject.found)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : search && data.sets.length ? (
+              <p className="text-sm text-ink/65">{`No subject matches “${search}”.`}</p>
+            ) : search ? (
+              <Empty
+                icon="search"
+                title={`Nothing matches “${search}”`}
+                body="Check the spelling, or start it as a new subject."
+                action={
+                  <Button tone="primary" icon="plus" onClick={() => openNew(search)}>
+                    {`New subject “${search}”`}
+                  </Button>
+                }
+              />
+            ) : data.total > 0 ? (
+              <Empty icon="layers" title="This page is past the end" body={`There are ${plural(data.pages, "page")} of subjects.`} action={<Link to={directoryHref(search, data.pages)} className={buttonClass("primary")}>Go to the last page</Link>} />
+            ) : (
+              <Empty icon="building" title="No subjects yet" body="Start the first: it becomes a building on your campus, with study sets inside." action={<Button tone="primary" icon="plus" onClick={() => openNew()}>New subject</Button>} />
+            )}
+            <Pager page={page} pages={data.pages} href={(p) => directoryHref(search, p)} label="Pages of subjects" />
+          </section>
+          {data.sets.length > 0 && <FoundSets search={search} sets={data.sets} total={data.setsTotal} busy={list.isFetching} />}
+        </>
       )}
     </Page>
+  );
+}
+
+// The study sets a search finds by name (with its first page): the ones updated most recently, each linking to its
+// classroom, with its subject and topic and what it holds, and how many there are in all.
+function FoundSets({ search, sets, total, busy }: { search: string; sets: FoundStudySet[]; total: number; busy: boolean }) {
+  return (
+    <section aria-labelledby="sets-found" className="mt-8">
+      <h2 id="sets-found" className={LIST_HEADING}>
+        {`Study sets matching “${search}”`}
+        <span className="text-sm font-normal text-ink/65 tabular-nums">{total.toLocaleString("en")}</span>
+      </h2>
+      <ul aria-busy={busy} className={cx("panel divide-y divide-ink/7 bg-surface p-1 transition-opacity", busy && "opacity-60")}>
+        {sets.map((set) => (
+          <li key={set._id}>
+            <Link to={setPath(set._id)} className="flex items-center gap-2.5 rounded-xl px-2 py-2 hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand-ink">
+              <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand-ink">
+                <Icon name="layers" className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-medium text-pretty">{set.subtopic}</span>
+                <span className="mt-0.5 block truncate text-[11px] text-ink/65">{`${set.subject} · ${set.topic} · ${plural(set.flashcards, "flashcard")}, ${plural(set.questions, "question")}`}</span>
+              </span>
+              <Icon name="chevronRight" className="size-4 shrink-0 text-ink/30" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {total > sets.length && <p className="mt-2 text-xs text-ink/65">{`The ${sets.length} updated most recently of ${total.toLocaleString("en")}: add a word to narrow it down.`}</p>}
+    </section>
   );
 }
 

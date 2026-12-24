@@ -209,13 +209,17 @@ export type ReportCard = { xp: number; level: number; streak: { count: number; f
 // first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any
 // case ("dev" finds "Web Development", "py" finds Programming by its Python). A page past the last has no subjects.
 // Public, like the subjects' pages. topics: the subject's topics with their sets, in the order they were added; found: the first topic the search matched, in a subject with two or more topics, so its card opens on it.
+// sets: with the first page of a search, the listed study sets with a word in their name that starts with it, each with
+// its subject, the most recently updated first, up to SETS_FOUND_MAX; setsTotal: how many there are in all.
 export const SUBJECTS_PER_PAGE = 12;
+export const SETS_FOUND_MAX = 6;
 export const SubjectsQuery = z.object({
   search: z.string().trim().max(100).default(""),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 export type SubjectListing = { name: string; sets: number; flashcards: number; questions: number; updatedAt: string | null; topics: TopicCount[]; found: string | null };
-export type SubjectsPage = { subjects: SubjectListing[]; total: number; page: number; pages: number };
+export type FoundStudySet = SubjectSet & { subject: string };
+export type SubjectsPage = { subjects: SubjectListing[]; total: number; page: number; pages: number; sets: FoundStudySet[]; setsTotal: number };
 
 // GET /api/subjects/:name: a subject's listed study sets with their counts, in the order they were added (its
 // building's floors). name comes back as it's kept (SubjectName). A subject with no sets yet (made a moment ago, or
