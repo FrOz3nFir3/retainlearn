@@ -70,13 +70,16 @@ After a seed (fresh for those marked \*); the API and the dev server:
 - `classroom-about.mjs`: the classroom's header, teacher's desk and About, its details changed in the editor.
 - `class-ends.mjs`\*: a quiz's stake and end, a review's end, an answer read whole, the editor's preview.
 - `class-keys.mjs`: a review's keys after a click; a guest's quiz following on from their review.
+- `class-formats.mjs`\*: the other ways a class asks: think first and true or false in a quiz; fill the gap (and "My
+  word fits too"), match the pairs and "Don't know" in a review; One more go; the editor's preview and "Ask the usual
+  way only".
 - `next-class-and-why.mjs`: the next class one tap away, "Why?", dialogs with more below, a save that failed.
 - `up-next.mjs`\*: the classroom's Up next and carrying on a class (also writes to the database).
 - `editor.mjs`\*: the editor end to end, as a guest, the author and a contributor.
 - `suggestions-and-profiles.mjs`\*: the review queue, the reviewers, profiles, searching subjects.
 - `guest-keep.mjs`: a class tried as a guest, kept by signing in.
 - `coach.mjs`\*: the coach on the 2D campus, what you tell them in "Change plans" (their days, a break, another
-  coach) and the same in Settings, and the theme as a setting.
+  coach) and the same in Settings, a change that doesn't go through, and the theme as a setting.
 - `landing.mjs`: the home page for a visitor, and Try.
 - `theme-loop-check.mjs`: the theme sync with its save failing doesn't save again and again.
 - `contrast.mjs`\*: every text's contrast (axe's color-contrast, WCAG AA) on the main screens, signed out and in, light

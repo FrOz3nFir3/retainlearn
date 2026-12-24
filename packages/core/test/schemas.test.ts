@@ -50,6 +50,30 @@ test("saving answers: what a batch must hold, with defaults filled in", () => {
   for (const [what, body] of Object.entries(bad)) assert.equal(SaveAnswers.safeParse(body).success, false, what);
 });
 
+test("saving answers: an answer asked in another format says which, and only a format the classes have", () => {
+  const id = "6740f1a2b3c4d5e6f7a8b9c0";
+  const batch = { timeZone: "Asia/Kolkata", classKey: "quiz:round-1", mode: "quiz", seq: 1 };
+  const parsed = SaveAnswers.parse({
+    ...batch,
+    answers: [
+      { kind: "question", itemId: id, correct: true, ms: 4200, format: "truefalse" },
+      { kind: "flashcard", itemId: id, knew: false, ms: 9000, points: [{ key: "Hoisting", knew: true, format: "gap" }, { key: "Scope", knew: false, format: "dontknow" }, { key: "TDZ", knew: true }] },
+    ],
+  });
+  assert.deepEqual(parsed.answers[0], { kind: "question", itemId: id, correct: true, ms: 4200, format: "truefalse" });
+  assert.deepEqual(parsed.answers[1]?.kind === "flashcard" && parsed.answers[1].points, [{ key: "Hoisting", knew: true, format: "gap" }, { key: "Scope", knew: false, format: "dontknow" }, { key: "TDZ", knew: true }]);
+
+  const question = { kind: "question", itemId: id, correct: true, ms: 1 };
+  const flashcard = { kind: "flashcard", itemId: id, knew: true, ms: 1 };
+  const bad = {
+    "a question in a format there isn't": [{ ...question, format: "coinflip" }],
+    "a question in a review's format": [{ ...question, format: "gap" }],
+    "a point in a format there isn't": [{ ...flashcard, points: [{ key: "Hoisting", knew: true, format: "coinflip" }] }],
+    "a point in a quiz's format": [{ ...flashcard, points: [{ key: "Hoisting", knew: true, format: "truefalse" }] }],
+  };
+  for (const [what, answers] of Object.entries(bad)) assert.equal(SaveAnswers.safeParse({ ...batch, answers }).success, false, what);
+});
+
 test("a subject's name is kept tidied and capitalised, up to 40 characters, without what breaks its link", () => {
   assert.equal(subjectName("  web   DEVELOPMENT "), "Web Development");
   assert.equal(SubjectName.parse(" c++  basics"), "C++ Basics");

@@ -265,6 +265,7 @@ export function FlashcardsTab({ draft, access, eyebrow, pending }: Props) {
           eyebrow={eyebrow}
           flashcard={editing}
           index={editing ? numberOf(editing._id) - 1 : set.flashcards.length}
+          otherAnswers={set.flashcards.filter((f) => f._id !== editing?._id).map((f) => f.answer)}
           access={access}
           onClose={() => setOpen(null)}
           onDone={(fields) => saveFlashcard(open.id, fields)}

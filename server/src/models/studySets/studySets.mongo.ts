@@ -11,7 +11,8 @@ import type { Types } from "mongoose";
 
 // wrongAnswers: the other options, as HTML (1 to 7, core's EDITING). difficulty: its editors' (null: Auto, estimated
 // from its content); explanation: why the answer is right, in HTML, shown first under "Why?" ("" for none). Both from
-// the editing API.
+// the editing API. usualOnly (on a question and a flashcard): a class asks it the usual way, never in another format;
+// written only when on (an item without it, as every item before it existed, is off).
 const questionSchema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
@@ -19,6 +20,7 @@ const questionSchema = new Schema({
   flashcardId: { type: Schema.Types.ObjectId, required: false },
   difficulty: { type: String, enum: ["easy", "medium", "hard", null], default: null },
   explanation: { type: String, default: "" },
+  usualOnly: { type: Boolean },
 });
 
 // recall: how the answer is reviewed, when an editor changed what the app works out (core's RecallOverrides; null: as
@@ -27,6 +29,7 @@ const flashcardSchema = new Schema({
   question: { type: String, required: true },
   answer: { type: String, required: true },
   recall: { type: Schema.Types.Mixed, default: null },
+  usualOnly: { type: Boolean },
 });
 
 const studySetSchema = new Schema(

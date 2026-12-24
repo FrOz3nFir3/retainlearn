@@ -268,6 +268,15 @@ function YourCoach({ username }: { username: string }) {
 // The coaches to choose from start with yours, so a tap back on them undoes a change; the others are new each visit.
 function CoachPlanRows({ username, coach, day }: { username: string; coach: Campus["player"]["coach"]; day: Day }) {
   const [save] = useSaveCoachMutation();
+  // Each change is kept as it's picked; one that isn't (offline, say) is undone, and said until the next one is kept.
+  const [problem, setProblem] = useState<string | null>(null);
+  const keep = (change: Parameters<typeof save>[0]) =>
+    void save(change)
+      .unwrap()
+      .then(
+        () => setProblem(null),
+        (error: unknown) => setProblem(problemOf(error, "Your change wasn't saved. Check your connection, then try again.")),
+      );
   const who = coachFor(username, coach.pick);
   const [tiles] = useState(() => [{ name: who.name, look: who.variant, top: who.top }, ...coachChoices(who, Math.random).slice(0, 3)]);
   const away = coach.awayUntil && coach.awayUntil > day ? coach.awayUntil : null;
@@ -283,32 +292,37 @@ function CoachPlanRows({ username, coach, day }: { username: string; coach: Camp
     if (document.activeElement === document.body) breakRow.current?.querySelector("button")?.focus();
   }, [away]);
   return (
-    <CoachRows
-      coach={<CoachChoices legend="Coach" choices={tiles} value={who.name} onChange={(pick) => void save({ pick })} face={(pick) => <CoachFace who={pick} />} />}
-      days={<DaysPicker legend="Days they come over" legendClass="sr-only" value={coach.days ?? EVERY_DAY} onChange={(days) => void save({ days })} />}
-      away={
-        <div ref={breakRow}>
-          {away ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <p id={awayId} className="text-sm">
-                {back ? `Back on ${dayName(back)}` : `On a break until ${dayName(away)}`}
-              </p>
-              <Button size="sm" aria-describedby={awayId} onClick={() => void save({ awayUntil: null })}>
-                I'm back
-              </Button>
-            </div>
-          ) : (
-            <div role="group" aria-label="A break" className="flex flex-wrap gap-2">
-              {BREAKS.map(([n, label]) => (
-                <Button key={n} size="sm" onClick={() => void save({ awayUntil: dayAfter(day, n) })}>
-                  {label}
+    <>
+      <CoachRows
+        coach={<CoachChoices legend="Coach" choices={tiles} value={who.name} onChange={(pick) => keep({ pick })} face={(pick) => <CoachFace who={pick} />} />}
+        days={<DaysPicker legend="Days they come over" legendClass="sr-only" value={coach.days ?? EVERY_DAY} onChange={(days) => keep({ days })} />}
+        away={
+          <div ref={breakRow}>
+            {away ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <p id={awayId} className="text-sm">
+                  {back ? `Back on ${dayName(back)}` : `On a break until ${dayName(away)}`}
+                </p>
+                <Button size="sm" aria-describedby={awayId} onClick={() => keep({ awayUntil: null })}>
+                  I'm back
                 </Button>
-              ))}
-            </div>
-          )}
-        </div>
-      }
-    />
+              </div>
+            ) : (
+              <div role="group" aria-label="A break" className="flex flex-wrap gap-2">
+                {BREAKS.map(([n, label]) => (
+                  <Button key={n} size="sm" onClick={() => keep({ awayUntil: dayAfter(day, n) })}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        }
+      />
+      <div role="status" className="mt-3 empty:hidden">
+        {problem && <p className="rounded-2xl bg-rose-wash px-3.5 py-2.5 text-sm text-rose-ink">{problem}</p>}
+      </div>
+    </>
   );
 }
 

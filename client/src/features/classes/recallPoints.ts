@@ -76,13 +76,17 @@ function introCue(text: string): string {
 }
 
 // The bold words an element starts with, which may run across several bold pieces, and a copy of the element without
-// them. br: a line break follows them, so they're a title on a line of their own.
+// them. br: a line break follows them, so they're a title on a line of their own. With plain text after them on the
+// line, they end at a colon: bold pieces after it are the answer, bolded too ("Scope: Function-scoped. A var is…"),
+// and stay in the copy to recall. On a line of their own they're all the title ("1. Creation Phase: var vs. let").
 function splitLead(el: Element): { lead: string; br: boolean; rest: Element } | null {
   const copy = el.cloneNode(true) as Element;
   const walker = copy.ownerDocument.createTreeWalker(copy, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   const drop = new Set<Element>();
   let lead = "";
   let br = false;
+  let colon: { lead: string; drops: number } | null = null; // the lead as it was at a colon, before more bold pieces
+  let followed = false; // plain text follows the bold pieces on their line
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     if (n.nodeType === Node.ELEMENT_NODE) {
       const tag = (n as Element).tagName;
@@ -100,14 +104,19 @@ function splitLead(el: Element): { lead: string; br: boolean; rest: Element } | 
       continue;
     }
     let bold = n.parentElement?.closest("strong, b") ?? null;
-    if (!bold || !copy.contains(bold)) break;
+    if (!bold || !copy.contains(bold)) {
+      followed = true;
+      break;
+    }
     for (let outer = bold.parentElement?.closest("strong, b"); outer && copy.contains(outer); outer = bold.parentElement?.closest("strong, b")) bold = outer;
+    if (!colon && !drop.has(bold) && lead.trimEnd().endsWith(":")) colon = { lead, drops: drop.size };
     drop.add(bold);
     lead += text;
   }
-  lead = clean(lead);
+  const cut = followed ? colon : null;
+  lead = clean(cut ? cut.lead : lead);
   if (!lead) return null;
-  drop.forEach((d) => d.remove());
+  [...drop].slice(0, cut ? cut.drops : drop.size).forEach((d) => d.remove());
   // Wrappers the bold words leave empty (the editor puts each run in its own span).
   copy.querySelectorAll("p, span").forEach((e) => e.textContent === "" && !e.querySelector("img, code") && e.remove());
   return { lead, br, rest: copy };

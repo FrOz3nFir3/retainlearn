@@ -1,6 +1,7 @@
 // A flashcard in a dialog, new or changed: its question and answer, how the answer is reviewed (in recall points worked
 // out from its bold labels, titles and lists, which its editors can rename, leave out, split or add to, or as one
-// card), and a preview as learners see it. What's done here goes into your changes (the bar saves or suggests them). A
+// card), how a review can ask it another way (the gaps and the match the rules make from it, or the usual way only),
+// and a preview as learners see it. What's done here goes into your changes (the bar saves or suggests them). A
 // guest sees it as learners do, with a way to sign in.
 import { useId, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -11,6 +12,7 @@ import { Dialog } from "#components/ui/Dialog.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichField } from "#components/ui/RichEditor.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
+import { formatPointOf, gapsOf, matchable, matchPointOf, shownWith, termsOfAnswers } from "#features/classes/formats.ts";
 import { MIN_POINTS, analyzeAnswer, knownKeys, orphanedOverrides, withOverrides } from "#features/classes/recallPoints.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
@@ -46,19 +48,21 @@ type Props = {
   // As it is in your changes; null: a new one.
   flashcard: Flashcard | null;
   index: number;
+  otherAnswers: readonly string[]; // the set's other flashcards' answers: where a gap's other choices come from
   access: Access;
   onClose: () => void;
   // A change's fields: the ones changed, or all of a new one's.
   onDone: (fields: Partial<FlashcardFields>) => void;
 };
 
-export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, onDone }: Props) {
+export function FlashcardDialog({ eyebrow, flashcard, index, otherAnswers, access, onClose, onDone }: Props) {
   const readOnly = access === "guest";
   const location = useLocation();
   const [question, setQuestion] = useState({ html: flashcard?.question ?? "", changed: false });
   const [answer, setAnswer] = useState({ html: flashcard?.answer ?? "", changed: false });
   const [mode, setMode] = useState<RecallOverrides["mode"]>(flashcard?.recall?.mode ?? "auto");
   const [overrides, setOverrides] = useState<Overrides>(() => ({ ...(flashcard?.recall?.points ?? {}) }));
+  const [usualOnly, setUsualOnly] = useState(flashcard?.usualOnly === true);
   const [preview, setPreview] = useState(false);
   const [tried, setTried] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -78,6 +82,20 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
   const hasParts = analysis.blocks.some((b) => b.kind !== "title");
   const orphans = flashcard ? orphanedOverrides(analysis, flashcard.recall) : [];
   const words = wordsIn(answerHtml);
+  // Asked another way only when reviewed point by point. What the class's rules make of it (formats.ts): each point's
+  // gaps, and the points a match can pair.
+  const byPoints = hasParts && mode !== "whole" && used.length >= MIN_POINTS;
+  const ways = useMemo(() => {
+    if (!byPoints) return { gaps: [], pairs: [] };
+    const pool = termsOfAnswers([answerHtml, ...otherAnswers]);
+    const points = withOverrides(analysis, recallOf(mode, overrides, keys)).map(formatPointOf);
+    return {
+      gaps: points.map((p) => ({ key: p.key, label: p.label, chances: gapsOf(p.sentences, pool, shownWith(p, questionHtml)) })).filter((g) => g.chances.length),
+      pairs: matchable(points.filter((p) => p.cue).map(matchPointOf)),
+    };
+  }, [byPoints, analysis, answerHtml, questionHtml, mode, overrides, keys, otherAnswers]);
+  const gapCount = ways.gaps.reduce((n, g) => n + g.chances.length, 0);
+  const matches = ways.pairs.length >= 3;
 
   const errors = {
     question: isBlank(questionHtml) ? "Add a question." : tooLong(questionHtml) ? `Keep the question to ${EDITING.html.toLocaleString("en")} characters.` : null,
@@ -86,7 +104,8 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
   const knownRecall = flashcard?.recall ? { ...flashcard.recall, points: Object.fromEntries(Object.entries(flashcard.recall.points).filter(([k]) => keys.has(k))) } : null;
   // Changes to points the answer no longer has go with an edit to the answer; on their own they aren't a change.
   const recallChanged = !!flashcard && (canon(recall) !== canon(knownRecall) || (answer.changed && orphans.length > 0));
-  const changed = flashcard ? question.changed || answer.changed || recallChanged : !isBlank(questionHtml) || !isBlank(answerHtml);
+  const usualChanged = !!flashcard && usualOnly !== (flashcard.usualOnly === true);
+  const changed = flashcard ? question.changed || answer.changed || recallChanged || usualChanged : !isBlank(questionHtml) || !isBlank(answerHtml);
 
   const override = (key: string, patch: Override) => setOverrides((o) => ({ ...o, [key]: { ...(o[key] ?? {}), ...patch } }));
   const done = () => {
@@ -94,8 +113,8 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
     if (readOnly || errors.question || errors.answer || !changed) return;
     onDone(
       flashcard
-        ? { ...(question.changed ? { question: questionHtml } : {}), ...(answer.changed ? { answer: answerHtml } : {}), ...(recallChanged ? { recall } : {}) }
-        : { question: questionHtml, answer: answerHtml, recall },
+        ? { ...(question.changed ? { question: questionHtml } : {}), ...(answer.changed ? { answer: answerHtml } : {}), ...(recallChanged ? { recall } : {}), ...(usualChanged ? { usualOnly } : {}) }
+        : { question: questionHtml, answer: answerHtml, recall, ...(usualOnly ? { usualOnly: true } : {}) },
     );
     onClose();
   };
@@ -168,7 +187,7 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
               value={flashcard?.answer ?? ""}
               onChange={(html, c) => setAnswer({ html, changed: c })}
               error={tried ? errors.answer : null}
-              hint="Bold labels, titles and lists become recall points by themselves. You can make any other part a point below."
+              hint="Bold labels, titles and lists become recall points (you can make any other part one below). A bold or code word inside a sentence can come back as a word to fill in, so bold key terms, not words you want to stress."
               placeholder="The full answer. Detail is welcome."
               className="min-h-44"
             />
@@ -247,6 +266,69 @@ export function FlashcardDialog({ eyebrow, flashcard, index, access, onClose, on
             <p className="mt-2 text-xs text-bell-ink">This answer is {words} words. It stays one flashcard: learners recall it point by point, and only the points they miss come back.</p>
           )}
         </section>
+
+        {!readOnly && (
+          <section aria-labelledby={`${radioName}-ways`} className="rounded-xl border border-ink/10 p-3 text-sm">
+            <h2 id={`${radioName}-ways`} className="flex items-center gap-2 font-semibold">
+              <Icon name="layers" className="size-4 text-brand-ink" />
+              How a review can ask it
+            </h2>
+            {byPoints ? (
+              <>
+                <p className="mt-1 text-xs text-ink/65">A point someone has recalled before may come back another way: a word to fill in, or prompts to match with what they say.</p>
+                <label className="mt-2 flex cursor-pointer gap-2.5 rounded-xl border border-ink/10 bg-surface p-3 hover:border-ink/25">
+                  <input type="checkbox" className="mt-0.5 accent-brand" checked={usualOnly} onChange={(e) => setUsualOnly(e.target.checked)} />
+                  <span>
+                    <span className="font-semibold">Ask the usual way only</span>
+                    <span className="block text-xs text-ink/65">Every point recalled, then revealed: never a gap to fill or a match.</span>
+                  </span>
+                </label>
+                {!usualOnly &&
+                  (gapCount || matches ? (
+                    <details className="mt-2 text-xs">
+                      <summary className="cursor-pointer font-semibold text-brand-ink">
+                        See what it can ask: {[gapCount ? plural(gapCount, "gap") : "", matches ? "a match" : ""].filter(Boolean).join(" and ")}
+                      </summary>
+                      <p className="mt-1 text-ink/65">Something wrong? Change the answer (a word that shouldn't be bold, say), or ask it the usual way only.</p>
+                      {ways.gaps.map((g) => (
+                        <div key={g.key} className="mt-2">
+                          <p className="font-semibold text-ink/80">{g.label}</p>
+                          <ul className="mt-1 space-y-1.5">
+                            {g.chances.map((c) => (
+                              <li key={c.answer.text} className="rounded-lg bg-mist px-2.5 py-1.5">
+                                <p className="text-ink">
+                                  {c.before}
+                                  <span className="rounded bg-brand/10 px-1 font-semibold text-brand-ink">{c.answer.code ? <code>{c.answer.text}</code> : c.answer.text}</span>
+                                  {c.after}
+                                </p>
+                                <p className="mt-0.5 text-ink/65">Other choices from: {c.others.map((o) => o.text).join(", ")}</p>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                      {matches && (
+                        <div className="mt-2">
+                          <p className="font-semibold text-ink/80">Match the pairs (up to 4 of these)</p>
+                          <ul className="mt-1 space-y-1">
+                            {ways.pairs.map((p) => (
+                              <li key={p.key} className="rounded-lg bg-mist px-2.5 py-1.5">
+                                <span className="font-semibold">{p.label}</span> <span className="text-ink/65">with</span> {p.text}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </details>
+                  ) : (
+                    <p className="mt-2 text-xs text-ink/65">Nothing to ask another way yet: no bold or code word inside its sentences, and fewer than 3 points with a bold prompt.</p>
+                  ))}
+              </>
+            ) : (
+              <p className="mt-1 text-xs text-ink/65">Reviewed as one card, so it's always asked the usual way.</p>
+            )}
+          </section>
+        )}
 
         {!readOnly && (
           <div>

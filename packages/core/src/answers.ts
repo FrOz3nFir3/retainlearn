@@ -35,6 +35,16 @@ export function answerQuestion(q: QuestionProgress | null | undefined, correct: 
 // that no longer exist, and this stops them piling up.
 export const MAX_RECALL_POINTS = 30;
 
+// The other ways a class asks something you've seen before, kept with each answer so what reads the answers later
+// (measured difficulty, answer times) can tell them apart: a question you hold asked as true or false (with the right
+// one to pick when it's false), or with its options shown only once you've thought of the answer; a recall point
+// checked by filling a gap or matching it to its prompt, its gap filled with another word you said fits too
+// ("gapfits": your word, not a check), or given up on before its reveal ("dontknow").
+export const QUESTION_FORMATS = ["truefalse", "thinkfirst"] as const;
+export type QuestionFormat = (typeof QUESTION_FORMATS)[number];
+export const POINT_FORMATS = ["gap", "gapfits", "match", "dontknow"] as const;
+export type PointFormat = (typeof POINT_FORMATS)[number];
+
 // A flashcard reviewed. knew: you recalled all of it; anything less puts it on what you missed, from today. points:
 // the recall points you marked, kept one per key, the latest mark winning (and moving to the end, as the newest).
 export function reviewFlashcard(

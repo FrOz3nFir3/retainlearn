@@ -43,6 +43,7 @@ const CHECKS = [
   { check: "classroom", fresh: true },
   { check: "class-ends", fresh: true },
   { check: "class-progress", fresh: true },
+  { check: "class-formats", fresh: true },
   { check: "up-next", fresh: true },
   { check: "editor", fresh: true },
   { check: "suggestions-and-profiles", fresh: true },

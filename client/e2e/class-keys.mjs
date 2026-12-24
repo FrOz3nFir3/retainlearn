@@ -66,6 +66,12 @@ try {
   await a.page.getByText("2/3").waitFor({ timeout: 3000 });
   check(true, "A: the last point marked, 2 of 3 recalled");
   await a.page.keyboard.press("Enter");
+  await a.page.getByText("One more go", { exact: true }).waitFor({ timeout: 10000 });
+  await a.page.keyboard.press("Space");
+  await a.page.keyboard.press("1");
+  await a.page.getByRole("button", { name: /See results/ }).waitFor({ timeout: 3000 });
+  check(true, "A: Enter goes on to one more go at the point missed, where Space and 1 work too");
+  await a.page.keyboard.press("Enter");
   await a.page.getByText("Mastery of this set").waitFor({ timeout: 10000 });
   const reviewMastery = await mastery(a.page);
   check(true, `A: Enter finishes the class (${reviewMastery})`);

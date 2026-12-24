@@ -43,12 +43,15 @@ export const launch = ({ webgl } = {}) => chromium.launch({ executablePath: CHRO
 // (or of the API, when it serves the build). Throws when the API refuses: after 10 failed sign-ins in 15 minutes from
 // one address, it refuses them all for a while.
 // Gives the CSRF token the sign-in sent, for a check's own writes from the page.
+// Classes ask everything the usual way for a page signed in here ("e2e:formats", read by the dev server only), so the
+// checks written for that stay as they were; class-formats.mjs turns the other ways on.
 export async function signIn(page, username) {
   const { status, csrfToken } = await page.evaluate(
     async ([api, loginIdentifier, password]) => {
       const response = await fetch(`${api}/user/login`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ loginIdentifier, password }) });
       if (response.status !== 200) return { status: response.status };
       localStorage.setItem("sessionStatus", "active");
+      localStorage.setItem("e2e:formats", "off");
       return { status: 200, csrfToken: (await response.json()).csrfToken };
     },
     [API, username, PASSWORD],

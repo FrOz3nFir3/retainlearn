@@ -47,8 +47,9 @@ try {
   check((await demo.getByRole("button", { name: "Pause" }).count()) === 0, "less motion: no Pause button (nothing moves)");
   await page.close();
 
-  // The campus picture. A phone at 3x should pick the 1280 one; a desktop at 1x the 640 one (it shows at 576px).
-  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [900, 1000, 2, 1280], [390, 844, 3, 1280]]) {
+  // The campus picture: the smallest that covers its box's pixels. A desktop at 1x the 640 one (it shows at 576px); a
+  // laptop at 125% and a phone at 2x the 960 one; a phone at 3x the 1280 one.
+  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [1536, 864, 1.25, 960], [390, 844, 2, 960], [390, 844, 3, 1280]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
     const errors = collectErrors(page);
     const asked = [];
@@ -64,7 +65,7 @@ try {
     await page.waitForTimeout(1500);
     const img = page.locator('img[src*="campus-night"]');
     const attrs = await img.evaluate((el) => ({ loading: el.loading, width: el.getAttribute("width"), height: el.getAttribute("height"), alt: el.alt, fp: el.getAttribute("fetchpriority"), sizes: el.sizes, srcset: el.srcset }));
-    check(attrs.loading === "lazy" && attrs.width === "1280" && attrs.height === "720" && attrs.alt.length > 20 && attrs.fp === null && attrs.sizes && attrs.srcset.includes("640w"), `${w}px: the picture is lazy, sized, described, no fetchpriority`);
+    check(attrs.loading === "lazy" && attrs.width === "1280" && attrs.height === "720" && attrs.alt.length > 20 && attrs.fp === null && attrs.sizes && ["640w", "960w", "1280w"].every((size) => attrs.srcset.includes(size)), `${w}px: the picture is lazy, sized, described, no fetchpriority`);
     // Not a check: lazy means the browser asks once the picture is within its distance (1250px on 4G, 2500px slower),
     // and the home page is short, so on a desktop it's asked for straight after the page. (Resource timing can't tell:
     // the request is held above, so it has no entry yet; the 2026-12-08 run read that as "not fetched".)

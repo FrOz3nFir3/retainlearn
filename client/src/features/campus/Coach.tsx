@@ -15,15 +15,15 @@ import { cx } from "#utils/cx.ts";
 import { prefersReducedMotion } from "#utils/motion.ts";
 import { useSaveCoachMutation } from "./campusApi.ts";
 import { COACH_CARD } from "./CampusSkeleton.tsx";
-import { coachChoices, coachFor, coachLines, isNews, planSaid } from "./coach.ts";
+import { coachChoices, coachFor, coachLines, isNews, PLAN_NOT_SAVED, planSaid } from "./coach.ts";
 import type { Coach, CoachAct, CoachLine, PlanChange } from "./coach.ts";
 import { BREAKS, CoachChoices, DaysPicker, EVERY_DAY } from "./CoachPlans.tsx";
 
 type Who = { name: string; top: string };
 
-// What the talk needs for "Change plans": your plan, today, how a change is kept, and showing a coach before you
-// choose them (null: back to yours).
-export type CoachPlans = { plan: CoachPlan; day: Day; onSave: (change: PlanChange) => void; onPreview: (pick: CoachPick | null) => void };
+// What the talk needs for "Change plans": your plan, today, how a change is kept (false: it wasn't), and showing a
+// coach before you choose them (null: back to yours).
+export type CoachPlans = { plan: CoachPlan; day: Day; onSave: (change: PlanChange) => Promise<boolean>; onPreview: (pick: CoachPick | null) => void };
 
 // The coach's face: their initial on the colour of their training top (in dark ink: the tops are bright).
 export function CoachFace({ who, className }: { who: Who; className?: string }) {
@@ -80,7 +80,14 @@ export function useCoach(campus: Campus, username: string | null, { walksUp = fa
   }, [comes, headline, walksUp]);
 
   const line = talk ? (lines[talk.index] ?? lines[0]) : null;
-  const plans: CoachPlans = { plan, day: campus.day, onSave: (change) => void save(change), onPreview: setPreview };
+  const kept = (change: PlanChange) =>
+    save(change)
+      .unwrap()
+      .then(
+        () => true,
+        () => false,
+      );
+  const plans: CoachPlans = { plan, day: campus.day, onSave: kept, onPreview: setPreview };
   return { who, lines, line, news, comes, open, done, next, plans };
 }
 
@@ -139,11 +146,16 @@ export function CoachTalk({ who, line, lines, onNext, onDone, onGo, plans }: Tal
   const onPreview = plans?.onPreview;
   useEffect(() => () => onPreview?.(null), [onPreview]);
 
+  // They answer at once (the change shows at once too); if it wasn't kept, that answer becomes saying so, unless the
+  // talk has moved on.
   const change = (c: PlanChange) => {
     if (!plans) return;
-    plans.onSave(c);
+    const answer = { said: planSaid(c, plans.plan.days) };
+    void plans.onSave(c).then((kept) => {
+      if (!kept) setStep((s) => (s === answer ? { said: PLAN_NOT_SAVED } : s));
+    });
     if ("pick" in c) plans.onPreview(null);
-    setStep({ said: planSaid(c, plans.plan.days) });
+    setStep(answer);
   };
   const back = () => {
     if (step === "pick") {

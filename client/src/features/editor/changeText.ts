@@ -13,6 +13,7 @@ export const FIELD_NAMES: Record<keyof FlashcardFields | keyof QuestionFields | 
   flashcardId: "linked flashcard",
   difficulty: "difficulty",
   explanation: "explanation",
+  usualOnly: "asked the usual way only",
   topic: "topic",
   subtopic: "subtopic",
   category: "subject",

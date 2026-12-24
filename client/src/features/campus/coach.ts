@@ -73,6 +73,8 @@ export function planSaid(change: PlanChange, days: readonly number[] | null = nu
   if (said === "never") return "I won't come over, then. Tap me at my office whenever you want me.";
   return `${capital(said)} it is. The other days I'm at my office: tap me any time.`;
 }
+// What they say instead when the change wasn't kept (offline, say): your plan is as it was.
+export const PLAN_NOT_SAVED = "Hmm, that didn't go through. Check your connection, then try again.";
 
 const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? ""));
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

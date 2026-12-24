@@ -20,6 +20,7 @@ import { clip } from "./shared.ts";
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const difficultyName = (d: Difficulty | null | undefined) => (d ? DIFFICULTY[d].label : "Auto");
+const yesNo = (on: boolean | undefined) => (on ? "Yes" : "No");
 const linkName = (set: EditableSet, id: string | null | undefined) => {
   if (!id) return "Not linked";
   const i = set.flashcards.findIndex((f) => f._id === id);
@@ -45,6 +46,7 @@ export function ChangeView({ change, set, labels }: { change: Change; set: Edita
           {change.after.question !== undefined && <BeforeAfter labels={labels} label="Question" before={change.before.question ?? ""} after={change.after.question} />}
           {change.after.answer !== undefined && <BeforeAfter labels={labels} label="Answer" before={change.before.answer ?? ""} after={change.after.answer} />}
           {change.after.recall !== undefined && <RecallChanges before={change.before.recall} after={change.after.recall} answer={answer} />}
+          {change.after.usualOnly !== undefined && <BeforeAfter labels={labels} label={capital(FIELD_NAMES.usualOnly)} before={yesNo(change.before.usualOnly)} after={yesNo(change.after.usualOnly)} plain />}
         </div>
       );
     }
@@ -56,6 +58,7 @@ export function ChangeView({ change, set, labels }: { change: Change; set: Edita
             if (field === "wrongAnswers") return <BeforeAfter key={field} labels={labels} label={label} before={listHtml(change.before.wrongAnswers)} after={listHtml(change.after.wrongAnswers)} />;
             if (field === "flashcardId") return <BeforeAfter key={field} labels={labels} label={label} before={linkName(set, change.before.flashcardId)} after={linkName(set, change.after.flashcardId)} plain />;
             if (field === "difficulty") return <BeforeAfter key={field} labels={labels} label={label} before={difficultyName(change.before.difficulty)} after={difficultyName(change.after.difficulty)} plain />;
+            if (field === "usualOnly") return <BeforeAfter key={field} labels={labels} label={label} before={yesNo(change.before.usualOnly)} after={yesNo(change.after.usualOnly)} plain />;
             return <BeforeAfter key={field} labels={labels} label={label} before={(change.before[field] as string | undefined) ?? ""} after={(change.after[field] as string | undefined) ?? ""} />;
           })}
         </div>
@@ -179,6 +182,7 @@ function FlashcardPreview({ flashcard, tone = "plain" }: { flashcard: Flashcard;
       <RichText html={flashcard.question} className="!text-sm font-semibold" />
       <RichText html={flashcard.answer} className="!text-sm" />
       {flashcard.recall && <RecallChanges before={null} after={flashcard.recall} answer={flashcard.answer} />}
+      {flashcard.usualOnly && <Chip tone="neutral">Asked the usual way only</Chip>}
     </div>
   );
 }
@@ -199,6 +203,7 @@ export function QuestionPreview({ question, set, tone = "plain" }: { question: Q
         {why.linked >= 0 ? <Chip tone="brand">Linked to flashcard {why.linked + 1}</Chip> : why.missing ? <Chip tone="rose">Its flashcard is gone</Chip> : <Chip tone="cold">Not linked</Chip>}
         {!why.has && <Chip tone="orange">No "why" yet</Chip>}
         <DifficultyChip question={question} />
+        {question.usualOnly && <Chip tone="neutral">Asked the usual way only</Chip>}
       </div>
       {why.explained && (
         <div>

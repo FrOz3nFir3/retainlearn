@@ -128,7 +128,7 @@ export default function Landing() {
           <figure>
             <img
               src="/images/campus-night-1280.webp"
-              srcSet="/images/campus-night-640.webp 640w, /images/campus-night-1280.webp 1280w"
+              srcSet="/images/campus-night-640.webp 640w, /images/campus-night-960.webp 960w, /images/campus-night-1280.webp 1280w"
               sizes="(min-width: 72rem) 36rem, (min-width: 48rem) 55vw, 100vw"
               width={1280}
               height={720}

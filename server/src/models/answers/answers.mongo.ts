@@ -1,4 +1,5 @@
 import { Schema, model } from "mongoose";
+import { POINT_FORMATS, QUESTION_FORMATS } from "@retainlearn/core";
 
 // Every answer, from the day the new screens go live: never edited, and never read while answering a request (later
 // features read it: measured difficulty, ghosts, ratings). A time-series collection, made as one by
@@ -18,6 +19,8 @@ const answerSchema = new Schema(
     correct: { type: Boolean, required: true },
     ms: { type: Number },
     source: { type: String, enum: ["class", "match", "penalties", "training"], required: true }, // where it was given
+    // How a class asked it, when not the usual way: a question's or a recall point's (core's answers.ts).
+    format: { type: String, enum: [...QUESTION_FORMATS, ...POINT_FORMATS] },
   },
   { timeseries: { timeField: "at", metaField: "meta", granularity: "seconds" }, versionKey: false }
 );

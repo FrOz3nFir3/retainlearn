@@ -1,6 +1,7 @@
 // The coach on the 2D campus, and the theme as a setting: a first visit's coach comes over with the tour, then today's
 // news; Later keeps them away for the day (kept on the player); what you tell them in "Change plans" (the days they
-// come, a break and "I'm back", another coach, and Back keeping yours) is kept and followed; the same in Settings; the
+// come, a break and "I'm back", another coach, and Back keeping yours) is kept and followed, and one that doesn't go
+// through is said; the same in Settings; the
 // theme picked in the account menu is saved to the account and follows you to another browser.
 // Needs: a fresh seed; the API and the client's dev server. 2D (no WebGL; campus-3d.mjs checks the 3D campus).
 // Run from client/: node e2e/coach.mjs
@@ -126,6 +127,20 @@ try {
   await page.keyboard.press("Escape");
   await talk.waitFor({ state: "detached", timeout: 5000 });
 
+  // A change that doesn't go through (offline): the coach says so, and nothing is kept.
+  await plans();
+  await talk.getByRole("button", { name: "Come on different days" }).click();
+  const logged = errors.length;
+  await page.route((url) => url.pathname === "/api/campus/coach", (route) => route.abort(), { times: 1 });
+  await tap(talk, "checkbox", today).click();
+  await talk.getByRole("button", { name: "That's it" }).click();
+  await thanks("Hmm, that didn't go through. Check your connection, then try again.");
+  campus = await campusOnLoad(page);
+  check(campus.player.coach.days?.length === 7, "a change that didn't go through: the coach says so, and the days are as they were");
+  // The request stopped on purpose logs its own line.
+  errors.push(...errors.splice(logged).filter((e) => !/^Failed to load resource/.test(e)));
+  await page.getByRole("button", { name: /Coach \w+/ }).first().waitFor({ timeout: 20000 });
+
   // Another coach: each shown as you tap them, Back keeps yours, Choose makes them yours.
   const mine = (await page.getByRole("button", { name: /Coach \w+/ }).first().getAttribute("aria-label")).match(/Coach (\w+)/)[1];
   await plans();
@@ -179,6 +194,20 @@ try {
   sent = patched();
   await tap(section, "radio", another).click();
   check(JSON.parse((await sent).request().postData() ?? "{}").pick?.name === another, `Settings: another coach is kept: ${another}`);
+  // A change that doesn't go through says so, and the day is back as it was; the next one that's kept clears it.
+  const failedNote = section.getByRole("status").getByText("Your change wasn't saved. Check your connection, then try again.");
+  const before = errors.length;
+  await page.route((url) => url.pathname === "/api/campus/coach", (route) => route.abort(), { times: 1 });
+  await tap(section, "checkbox", "Monday").click();
+  await failedNote.waitFor({ timeout: 5000 });
+  await section.getByRole("checkbox", { name: "Monday", checked: true }).waitFor({ timeout: 5000 });
+  check(true, "Settings: a change that didn't go through says so, and the day is back on");
+  errors.push(...errors.splice(before).filter((e) => !/^Failed to load resource/.test(e)));
+  sent = patched();
+  await tap(section, "checkbox", "Sunday").click();
+  await sent;
+  await failedNote.waitFor({ state: "detached", timeout: 5000 });
+  check(true, "Settings: the next change that's kept clears the note");
   await page.screenshot({ path: `${SHOTS}coach-settings.png`, fullPage: true });
   await page.goto(`${BASE}/`);
   await page.getByRole("button", { name: /Coach \w+/ }).first().waitFor({ timeout: 20000 });
