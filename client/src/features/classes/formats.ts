@@ -108,10 +108,15 @@ export function sentencesOf(segments: readonly Segment[]): Segment[][] {
   return out;
 }
 
-// A term: a bold or code run of 1 to 4 words, 2 to 40 characters, without the punctuation after it ("Hoisting:").
+// A term: a bold or code run of 1 to 4 words, 2 to 40 characters, without the punctuation after it ("Hoisting:"); not
+// a word in bold for emphasis ("do **not** use"), which would make a gap with nothing to learn.
 export type Term = { text: string; code: boolean };
 const termText = (text: string) => text.trim().replace(/[\s:;,.!?]+$/, "");
-const isTerm = (text: string) => text.length >= 2 && text.length <= 40 && wordsIn(text) <= 4;
+const EMPHASIS = new Set(
+  "not no never always only all any each every both none must should cannot can't don't doesn't isn't aren't won't also very just still even more most less least important note warning same different"
+    .split(" "),
+);
+const isTerm = (text: string) => text.length >= 2 && text.length <= 40 && wordsIn(text) <= 4 && !EMPHASIS.has(text.toLowerCase());
 export function termsOf(sentences: readonly Segment[][]): Term[] {
   const seen = new Set<string>();
   const out: Term[] = [];

@@ -95,6 +95,12 @@ test("a gap needs a sentence of 6 to 30 words", () => {
   assert.equal(gapOf([[plain("The "), bold("capturing"), plain(` phase ${"and so on ".repeat(15)}.`)]], POOL, always(0)), null);
 });
 
+test("a word in bold for emphasis is never a gap, nor one of the choices", () => {
+  assert.equal(gapOf([[plain("Arrow functions do "), bold("not"), plain(" have their own this binding at all.")]], POOL, always(0)), null);
+  assert.equal(gapOf([[plain("You should "), bold("Always"), plain(" declare variables before you use them anywhere.")]], POOL, always(0)), null);
+  assert.deepEqual(termsOf([[bold("never"), plain(" do it, "), bold("only"), plain(" with "), bold("closures"), plain(".")]]), [term("closures")]);
+});
+
 test("a gap needs three other terms, and a term written twice in its sentence can't be one", () => {
   assert.equal(gapOf([PHASE], [term("capturing"), term("bubbling"), term("hoisting")], always(0)), null);
   assert.equal(gapOf([[plain("In the "), bold("capturing"), plain(" phase, capturing listeners run before any other listener does.")]], POOL, always(0)), null);
