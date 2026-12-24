@@ -2,7 +2,7 @@
 // What they accept is a Zod schema, which the server checks every request against; its type is inferred
 // from it. What they return is a plain type: it comes from our own server, so nothing checks it while the app runs.
 import { ObjectIdHex, SubjectName, TimeZone, z } from "./schemas.ts";
-import { MAX_RECALL_POINTS } from "./answers.ts";
+import { MAX_RECALL_POINTS, POINT_FORMATS, QUESTION_FORMATS } from "./answers.ts";
 import { PATH_LIMITS, PATH_VISIBILITIES, TEST_OUT } from "./paths.ts";
 import type { PathVisibility, StepCheck, StepSet } from "./paths.ts";
 import { STUDY_VIEWS } from "./next.ts";
@@ -88,10 +88,11 @@ export const CoachPatch = z.object({
 export type CoachPatchBody = z.input<typeof CoachPatch>;
 
 const ms = z.number().int().min(0).max(3_600_000); // how long it took to answer, up to an hour
-// A recall point's key comes from the answer's text (its section and first words), under 150 characters.
-const RecallPoint = z.object({ key: z.string().min(1).max(160), knew: z.boolean() });
+// A recall point's key comes from the answer's text (its section and first words), under 150 characters. format: how
+// a class asked it, when not the usual way (answers.ts), on a question and on each recall point.
+const RecallPoint = z.object({ key: z.string().min(1).max(160), knew: z.boolean(), format: z.enum(POINT_FORMATS).optional() });
 export const ClassAnswer = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("question"), itemId: ObjectIdHex, correct: z.boolean(), ms }),
+  z.object({ kind: z.literal("question"), itemId: ObjectIdHex, correct: z.boolean(), ms, format: z.enum(QUESTION_FORMATS).optional() }),
   z.object({ kind: z.literal("flashcard"), itemId: ObjectIdHex, knew: z.boolean(), points: z.array(RecallPoint).max(MAX_RECALL_POINTS).default([]), ms }),
 ]);
 

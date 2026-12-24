@@ -137,6 +137,28 @@ test("saving a batch applies the rules, changes only what it touched, earns XP, 
   assert.equal(player?.classLeft.key, "quiz:round-1:a", "the coach can mention a class left halfway");
 });
 
+test("an answer asked in another format is logged with it: the question's, and each recall point's", async () => {
+  const ada = await t.signIn("ada_author");
+  const res = await save(
+    ada,
+    batch({
+      classKey: "review:round-1:formats",
+      answers: [
+        { kind: "question", itemId: questionId, correct: true, ms: 2000, format: "thinkfirst" },
+        { kind: "flashcard", itemId: constCard, knew: false, ms: 6000, points: [{ key: "Binding", knew: true, format: "gap" }, { key: "Reassigning", knew: false, format: "dontknow" }, { key: "Scope", knew: true }] },
+      ],
+    }),
+  );
+  assert.equal(res.status, 200);
+  const logged = await Answer.find({ "meta.userId": ids.author }).lean<{ kind: string; point?: string; format?: string }[]>();
+  const formatOf = (kind: string, point?: string) => logged.find((a) => a.kind === kind && a.point === point)?.format;
+  assert.equal(formatOf("question"), "thinkfirst");
+  assert.equal(formatOf("point", "Binding"), "gap");
+  assert.equal(formatOf("point", "Reassigning"), "dontknow");
+  assert.equal(formatOf("point", "Scope"), undefined, "asked the usual way: no format");
+  assert.equal(formatOf("flashcard"), undefined, "a flashcard's own line has none: its points say how they were asked");
+});
+
 test("the same batch sent again changes nothing: no progress, no XP, no log", async () => {
   const again = await save(lee, batch({ answers: [{ kind: "question", itemId: questionId, correct: true, ms: 3000 }] }));
   assert.equal(again.status, 200);
