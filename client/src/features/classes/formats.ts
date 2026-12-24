@@ -26,7 +26,8 @@ const LEANS = [/\b(all|none|both|neither) of (the )?(above|these|them|those)\b/i
 export const leansOnOthers = (q: { answer: string; wrongAnswers: readonly string[] }): boolean =>
   [q.answer, ...q.wrongAnswers].some((html) => LEANS.some((pattern) => pattern.test(textOf(html))));
 
-const fitsTrueFalse = (q: QuizQuestion) => q.wrongAnswers.length >= 3 && !leansOnOthers(q);
+// What true or false needs (the editor says so too): three wrong answers, none leaning on the others.
+export const fitsTrueFalse = (q: { answer: string; wrongAnswers: readonly string[] }) => q.wrongAnswers.length >= 3 && !leansOnOthers(q);
 
 // How each of a quiz's questions is asked. eligible: held as a player card and not missed, in a class that allows it.
 export function quizFormats(questions: readonly QuizQuestion[], eligible: (q: QuizQuestion) => boolean, odds: number, random: () => number): QuizFormat[] {
@@ -137,38 +138,39 @@ export function termsOf(sentences: readonly Segment[][]): Term[] {
 
 // A gap: a term blanked in a sentence of 6 to 30 words (never the term a line starts with, its label; never one the
 // sentence has twice), with three other terms of the set to choose from, all of its kind (words or code), nearest in
-// length first (none the sentence holds). Null when no sentence has one with three others to go with it.
+// length first (none the sentence holds). Null when no sentence has one with three others to go with it. gapsOf: every
+// gap the sentences can make, each with the terms (up to six) its three other choices are drawn from: what gapOf picks
+// from, and what the editor shows.
 export type Gap = { before: string; after: string; answer: Term; options: Term[] };
+export type GapChance = { before: string; after: string; answer: Term; others: Term[] };
 const OPTIONS = 4;
-export function gapOf(sentences: readonly Segment[][], pool: readonly Term[], random: () => number): Gap | null {
-  const candidates = sentences.flatMap((sentence) => {
+export function gapsOf(sentences: readonly Segment[][], pool: readonly Term[]): GapChance[] {
+  return sentences.flatMap((sentence) => {
     const whole = sentence.map((s) => s.text).join("");
     const words = wordsIn(whole);
     if (words < 6 || words > 30) return [];
     const first = sentence.findIndex((s) => s.text.trim());
-    return sentence.flatMap((segment, i) => {
+    return sentence.flatMap((segment, i): GapChance[] => {
       const text = segment.term ? termText(segment.text) : "";
       const times = text ? whole.toLowerCase().split(text.toLowerCase()).length - 1 : 0;
-      return i !== first && isTerm(text) && times === 1 ? [{ sentence, i, whole, answer: { text, code: segment.term === "code" } }] : [];
+      if (i === first || !isTerm(text) || times !== 1) return [];
+      const answer = { text, code: segment.term === "code" };
+      const others = pool
+        .filter((t) => t.code === answer.code && t.text.toLowerCase() !== answer.text.toLowerCase() && !whole.toLowerCase().includes(t.text.toLowerCase()))
+        .sort((a, b) => Math.abs(a.text.length - answer.text.length) - Math.abs(b.text.length - answer.text.length))
+        .slice(0, 6);
+      if (others.length < OPTIONS - 1) return [];
+      const lead = segment.text.match(/^\s*/)?.[0] ?? "";
+      const tail = segment.text.slice(lead.length + answer.text.length);
+      return [{ before: sentence.slice(0, i).map((s) => s.text).join("") + lead, after: tail + sentence.slice(i + 1).map((s) => s.text).join(""), answer, others }];
     });
   });
-  for (const { sentence, i, whole, answer } of shuffled(candidates, random)) {
-    const others = pool
-      .filter((t) => t.code === answer.code && t.text.toLowerCase() !== answer.text.toLowerCase() && !whole.toLowerCase().includes(t.text.toLowerCase()))
-      .sort((a, b) => Math.abs(a.text.length - answer.text.length) - Math.abs(b.text.length - answer.text.length))
-      .slice(0, 6);
-    if (others.length < OPTIONS - 1) continue;
-    const segment = sentence[i] as Segment;
-    const lead = segment.text.match(/^\s*/)?.[0] ?? "";
-    const tail = segment.text.slice(lead.length + answer.text.length);
-    return {
-      before: sentence.slice(0, i).map((s) => s.text).join("") + lead,
-      after: tail + sentence.slice(i + 1).map((s) => s.text).join(""),
-      answer,
-      options: shuffled([answer, ...shuffled(others, random).slice(0, OPTIONS - 1)], random),
-    };
-  }
-  return null;
+}
+export function gapOf(sentences: readonly Segment[][], pool: readonly Term[], random: () => number): Gap | null {
+  const chance = shuffled(gapsOf(sentences, pool), random)[0];
+  if (!chance) return null;
+  const { others, ...gap } = chance;
+  return { ...gap, options: shuffled([gap.answer, ...shuffled(others, random).slice(0, OPTIONS - 1)], random) };
 }
 
 // Match the pairs: three or four prompts (four chosen at random from more), each to its first sentence, with the
@@ -188,10 +190,13 @@ function firstSentence(text: string, label: string): string {
   if (masked.length <= TEXT_MAX) return masked;
   return `${masked.slice(0, TEXT_MAX).replace(/\s+\S*$/, "")}…`;
 }
-export function matchOf(points: readonly { key: string; label: string; text: string }[], random: () => number): Match | null {
+// The points a match can pair (each prompt and sentence once, with something left to show): what matchOf picks from,
+// and what the editor shows.
+type MatchPoint = { key: string; label: string; text: string };
+export function matchable(points: readonly MatchPoint[]): MatchPoint[] {
   const labels = new Set<string>();
   const texts = new Set<string>();
-  const usable = points.flatMap((p) => {
+  return points.flatMap((p) => {
     const text = firstSentence(p.text, p.label);
     const label = termText(p.label).toLowerCase();
     if (!text.replace(/…/g, "").trim() || labels.has(label) || texts.has(text)) return [];
@@ -199,6 +204,9 @@ export function matchOf(points: readonly { key: string; label: string; text: str
     texts.add(text);
     return [{ key: p.key, label: p.label, text }];
   });
+}
+export function matchOf(points: readonly MatchPoint[], random: () => number): Match | null {
+  const usable = matchable(points);
   if (usable.length < 3) return null;
   const chosen = usable.length > MATCH_MAX ? shuffled(usable, random).slice(0, MATCH_MAX).sort((a, b) => usable.indexOf(a) - usable.indexOf(b)) : usable;
   return {
@@ -214,6 +222,12 @@ export function matchOf(points: readonly { key: string; label: string; text: str
 export type CardFormats = { gaps: Record<string, Gap>; match: Match | null };
 type FormatPoint = { key: string; label: string; cue: boolean; sentences: Segment[][] };
 const sentenceText = (sentences: readonly Segment[][]) => sentences.map((s) => s.map((x) => x.text).join("")).join(" ");
+
+// Read from the HTML (browser only), the same for a class and the editor's preview: a set's terms, from its flashcards'
+// answers; a recall point as the formats take it.
+export const termsOfAnswers = (answers: readonly string[]): Term[] => termsOf(answers.flatMap((html) => sentencesOf(segmentsOf(html))));
+export const formatPointOf = (p: { key: string; label: string; cue: boolean; html: string }): FormatPoint => ({ key: p.key, label: p.label, cue: p.cue, sentences: sentencesOf(segmentsOf(p.html)) });
+export const matchPointOf = (p: FormatPoint): MatchPoint => ({ key: p.key, label: p.label, text: sentenceText(p.sentences) });
 export function reviewFormats(cards: readonly { id: string; points: readonly FormatPoint[]; seen: ReadonlySet<string> }[], pool: readonly Term[], odds: number, random: () => number): Record<string, CardFormats> {
   let last: PointFormat | "classic" = "classic";
   const out: Record<string, CardFormats> = {};
@@ -231,7 +245,7 @@ export function reviewFormats(cards: readonly { id: string; points: readonly For
       if (gap) ways.push(() => void (gaps[point.key] = gap));
       if (last !== "match" && !match && point.cue) {
         const next = card.points.slice(at).filter((p) => p.cue && card.seen.has(p.key) && !gaps[p.key]).slice(0, MATCH_MAX);
-        const found = matchOf(next.map((p) => ({ key: p.key, label: p.label, text: sentenceText(p.sentences) })), random);
+        const found = matchOf(next.map(matchPointOf), random);
         if (found?.keys.includes(point.key)) ways.push(() => void (match = found));
       }
       const way = ways[Math.floor(random() * ways.length)];

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { QuizQuestion } from "./quizPlan.ts";
 import type { Segment, Term } from "./formats.ts";
-import { gapOf, leansOnOthers, matchOf, quizFormats, reviewFormats, sentencesOf, termsOf, trueFalseOf } from "./formats.ts";
+import { gapOf, gapsOf, leansOnOthers, matchable, matchOf, quizFormats, reviewFormats, sentencesOf, termsOf, trueFalseOf } from "./formats.ts";
 
 const question = (id: string, answer = "<p>A block-scoped binding</p>", wrongAnswers = ["<p>A global</p>", "<p>A function</p>", "<p>A loop</p>"]): QuizQuestion =>
   ({ _id: id, question: `<p>Question ${id}?</p>`, answer, wrongAnswers, flashcardId: null, explanation: "", difficulty: null }) as unknown as QuizQuestion;
@@ -97,6 +97,26 @@ test("a gap never blanks a line's leading label", () => {
 test("a gap needs a sentence of 6 to 30 words", () => {
   assert.equal(gapOf([[plain("The "), bold("capturing"), plain(" phase.")]], POOL, always(0)), null);
   assert.equal(gapOf([[plain("The "), bold("capturing"), plain(` phase ${"and so on ".repeat(15)}.`)]], POOL, always(0)), null);
+});
+
+test("the editor's preview: every gap a point can make, each with the terms its choices are drawn from", () => {
+  const sentence = [plain("During the "), bold("capturing"), plain(" phase, the event travels from the "), bold("window"), plain(" down to its target.")];
+  const chances = gapsOf([sentence], [...POOL, term("document"), term("element")]);
+  assert.deepEqual(
+    chances.map((c) => [c.before, c.answer.text, c.after.slice(0, 7), c.others.map((o) => o.text)]),
+    [
+      ["During the ", "capturing", " phase,", ["bubbling", "delegation", "hoisting", "document", "element"]],
+      ["During the capturing phase, the event travels from the ", "window", " down t", ["element", "bubbling", "hoisting", "document", "delegation"]],
+    ],
+  );
+  assert.deepEqual(gapsOf([sentence], [term("capturing"), term("window"), term("bubbling")]), [], "none with fewer than three to choose from");
+});
+
+test("the editor's preview: the points a match can pair, each with what it says", () => {
+  assert.deepEqual(matchable([pt("a", "Closure:", "A closure keeps its scope. More."), pt("b", "Hoisting", "Declarations move up."), pt("c", "Hoisting", "Twice.")]), [
+    { key: "a", label: "Closure:", text: "A … keeps its scope." },
+    { key: "b", label: "Hoisting", text: "Declarations move up." },
+  ]);
 });
 
 test("a gap's choices are all of its kind: words with a word, code with code, as one of the other kind is easy to rule out", () => {

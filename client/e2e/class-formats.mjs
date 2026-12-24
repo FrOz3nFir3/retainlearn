@@ -7,7 +7,7 @@
 // - the answers saved with the way they were asked.
 // Needs: a fresh seed; the API and the client's dev server.
 // Run from client/: node e2e/class-formats.mjs
-import { BASE, SHOTS, addFlashcard, addQuestion, apiAs, check, collectErrors, finish, launch, saveChanges, signIn, stopped, withE2eDatabase, ObjectId } from "./lib.mjs";
+import { API, BASE, SHOTS, addFlashcard, addQuestion, apiAs, check, collectErrors, finish, launch, saveChanges, signIn, stopped, withE2eDatabase, ObjectId } from "./lib.mjs";
 
 const JS = "000000000000000000000b01";
 const LEE = new ObjectId("000000000000000000000a02");
@@ -213,6 +213,84 @@ try {
   const pointLog = await withE2eDatabase((db) => db.collection("answers").aggregate([{ $match: { "meta.userId": LEE, kind: "point" } }, { $group: { _id: "$format", n: { $sum: 1 } } }]).toArray());
   const points = (format) => pointLog.find((l) => l._id === format)?.n ?? 0;
   check(points("gap") === met.gap && points("match") === met.matchPoints && points("dontknow") === 1, `the answer log has each point's format (gap ${points("gap")}, match ${points("match")}, don't know ${points("dontknow")})`);
+
+  // The author sees what the rules make of a flashcard and a question, and asks them the usual way only.
+  const author = await browser.newContext({ viewport: { width: 1280, height: 950 } });
+  const adaPage = await author.newPage();
+  const adaErrors = collectErrors(adaPage);
+  await adaPage.goto(`${BASE}/privacy`);
+  await signIn(adaPage, "ada_author");
+  await adaPage.goto(`${BASE}/study-sets/${JS}/edit`);
+  const dialog = adaPage.locator("dialog[open]");
+  const rowOf = (text) => adaPage.locator('[role="tabpanel"] li[data-item]').filter({ hasText: text });
+  const saveAll = async () => {
+    await adaPage.getByRole("button", { name: "Save changes" }).click();
+    await adaPage.getByText(/^Saved \d+ changes?\./).waitFor({ timeout: 10000 });
+  };
+  await rowOf("How does an event travel through the page?").locator("[data-edit]").click();
+  const ways = dialog.locator("section").filter({ has: adaPage.getByRole("heading", { name: "How a review can ask it" }) });
+  await ways.waitFor();
+  check((await dialog.innerText()).includes("bold key terms, not words you want to stress"), "editor: the answer's hint says bold words can come back as a word to fill in");
+  const summary = ways.locator("summary");
+  check(/See what it can ask: \d+ gaps? and a match/.test(await summary.innerText()), `editor: the flashcard says what it can ask (${await summary.innerText()})`);
+  await summary.click();
+  const shown = await ways.innerText();
+  check(shown.includes("Other choices from:") && shown.includes("Match the pairs (up to 4 of these)") && /Capturing phase\s+the event travels from the\s*window\s*down/.test(shown), "editor: each gap with its choices, and the pairs a match can use");
+  await ways.screenshot({ path: `${SHOTS}class-formats-editor.png` });
+  await ways.getByRole("checkbox", { name: /Ask the usual way only/ }).check();
+  check((await ways.locator("details").count()) === 0, "editor: asked the usual way only, the gaps and the match aren't shown");
+  await dialog.getByRole("button", { name: "Update flashcard" }).click();
+  await saveAll();
+  await adaPage.getByRole("tab", { name: /Quiz questions/ }).or(adaPage.locator('[aria-label="Parts of the study set"] > button').filter({ hasText: "Quiz questions" })).first().click();
+  await rowOf("Which phase runs first when an element is clicked?").locator("[data-edit]").click();
+  const quizWays = dialog.locator("section").filter({ has: adaPage.getByRole("heading", { name: "How a quiz can ask it" }) });
+  check((await quizWays.innerText()).includes("ask true or false"), "editor: a question with three wrong options can be asked true or false, and says so");
+  await quizWays.getByRole("checkbox", { name: /Ask the usual way only/ }).check();
+  await dialog.getByRole("button", { name: "Update question" }).click();
+  await saveAll();
+  const live = await (await fetch(`${API}/study-sets/${JS}`)).json();
+  check(live.flashcards.find((f) => f._id === card.id)?.usualOnly === true && live.questions.find((q) => q._id === QUESTIONS[0].id)?.usualOnly === true, "editor: both saved as asked the usual way only");
+  adaErrors.length && console.log(adaErrors.join("\n"));
+  check(adaErrors.length === 0, "editor: no errors in the console");
+  await author.close();
+
+  // Lee's next review and quiz: those two the usual way, the others still another way.
+  await page.goto(reviewUrl);
+  await page.locator("#point-0").waitFor({ timeout: 20000 });
+  let other = 0;
+  for (let i = 0; i < 4; i++) {
+    other += (await page.getByText("Fill the gap", { exact: true }).count()) + (await page.getByText("Match the pairs", { exact: true }).count());
+    await page.keyboard.press("Space");
+    await page.keyboard.press("1");
+    await page.waitForTimeout(100);
+  }
+  check(other === 0, "a flashcard asked the usual way only: every point recalled and revealed");
+  await page.getByRole("button", { name: /Finish class/ }).click();
+  await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
+  await page.goto(quizUrl);
+  const asked = [];
+  for (let i = 0; i < QUESTIONS.length; i++) {
+    await page.getByText(`Question ${i + 1}`, { exact: true }).waitFor({ timeout: 20000 });
+    const right = await rightAnswer();
+    const formatted = (await page.getByRole("button", { name: /Show choices/ }).count()) + (await page.getByText("Is this the answer?").count()) > 0;
+    asked.push([RIGHT.get(QUESTIONS[0].question.question.replace(/<\/?p>/g, "")) === right, formatted]);
+    if (await page.getByRole("button", { name: /Show choices/ }).count()) {
+      await page.keyboard.press("Space");
+      await page.getByRole("button", { name: /^A/ }).first().waitFor();
+    }
+    if (await page.getByText("Is this the answer?").count()) {
+      const proposed = (await page.getByText("Is this the answer?").locator("xpath=..").innerText()).split("\n").map((l) => l.trim()).filter(Boolean)[1];
+      await page.keyboard.press(proposed === right ? "t" : "f");
+      if (proposed !== right) {
+        await page.getByText("Right, it isn't. Which one is?").waitFor();
+        await page.keyboard.press(String((await options(page.getByText("Right, it isn't. Which one is?").locator("xpath=.."))).indexOf(right) + 1));
+      }
+    } else await page.keyboard.press(String((await options()).findIndex((o) => o === right) + 1));
+    await page.getByRole("button", { name: /Next question|See results/ }).waitFor();
+    await next();
+  }
+  const usualOne = asked.find(([isIt]) => isIt);
+  check(usualOne && !usualOne[1] && asked.filter(([isIt]) => !isIt).every(([, f]) => f), "a question asked the usual way only comes with its options; the others still another way");
 } catch (error) {
   stopped(error);
 } finally {

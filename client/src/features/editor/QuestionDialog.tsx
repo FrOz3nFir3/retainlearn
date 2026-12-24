@@ -1,7 +1,8 @@
 // A quiz question in a dialog, new or changed: the question, its correct answer, the wrong options (one to seven; a
 // class shows the answer with up to three of them, shuffled), its difficulty (Auto, worked out from its content, or
 // picked) with the time it gives in matches and the player card's cost, and why the answer is right: the flashcard that
-// teaches it (suggested from the set's words) and an explanation. A new question needs one of the two. What's done here
+// teaches it (suggested from the set's words) and an explanation. A new question needs one of the two. How a quiz can
+// ask it another way once it's held (think first, true or false), or the usual way only. What's done here
 // goes into your changes (the bar saves or suggests them). A guest sees it, with a way to sign in.
 import { useId, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -16,6 +17,7 @@ import { IconButton } from "#components/ui/IconButton.tsx";
 import { PickList } from "#components/ui/PickList.tsx";
 import { RichEditor, RichField } from "#components/ui/RichEditor.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
+import { fitsTrueFalse, leansOnOthers } from "#features/classes/formats.ts";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { textOf } from "#utils/safeHtml.ts";
@@ -58,6 +60,7 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
   const [link, setLink] = useState<string>(() => [question?.flashcardId, linkTo].find(exists) ?? "");
   const [difficulty, setDifficulty] = useState<Difficulty | null>(question?.difficulty ?? null);
   const [explanation, setExplanation] = useState({ html: question?.explanation ?? "", changed: false });
+  const [usualOnly, setUsualOnly] = useState(question?.usualOnly === true);
   const [tried, setTried] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const radioName = useId();
@@ -106,8 +109,12 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
         ...((link || null) !== question.flashcardId ? { flashcardId: link || null } : {}),
         ...(difficulty !== question.difficulty ? { difficulty } : {}),
         ...(explanation.changed && explanationHtml !== question.explanation ? { explanation: explanationHtml } : {}),
+        ...(usualOnly !== (question.usualOnly === true) ? { usualOnly } : {}),
       }
-    : { question: textHtml, answer: answerHtml, wrongAnswers, flashcardId: link || null, difficulty, explanation: explanationHtml };
+    : { question: textHtml, answer: answerHtml, wrongAnswers, flashcardId: link || null, difficulty, explanation: explanationHtml, ...(usualOnly ? { usualOnly: true } : {}) };
+  // True or false, by the quiz's own rule (formats.ts), on the options written so far.
+  const filled = { answer: answerHtml, wrongAnswers: wrongAnswers.filter((w) => !isBlank(w)) };
+  const trueFalse = fitsTrueFalse(filled) ? null : leansOnOthers(filled) ? 'an option only makes sense beside the others ("all of the above")' : "it needs 3 wrong options";
   const changed = question ? Object.keys(fields).length > 0 : !isBlank(textHtml) || !isBlank(answerHtml) || options.some((o) => !isBlank(o.html));
   const linkTarget = linkTo ? flashcards.findIndex((f) => f._id === linkTo) : -1;
 
@@ -248,6 +255,25 @@ function QuestionForm({ eyebrow, question, index, flashcards, linkTo, onClose, o
           </p>
           <p className="mt-1.5 text-xs text-ink/65">Auto guesses from the length, the code and whether it asks what the code logs. Pick a level when the guess is off, like a short question with tricky output.</p>
         </fieldset>
+
+        <section aria-labelledby={`${radioName}-ways`} className="rounded-xl border border-ink/10 p-3 text-sm">
+          <h2 id={`${radioName}-ways`} className="flex items-center gap-2 font-semibold">
+            <Icon name="layers" className="size-4 text-brand-ink" />
+            How a quiz can ask it
+          </h2>
+          <p className="mt-1 text-xs text-ink/65">
+            Once someone holds it as a player card, a quiz may hide the options until they've thought of the answer
+            {trueFalse ? "." : ", or show one answer and ask true or false (a false one is then put right from the others)."}
+          </p>
+          {trueFalse && <p className="mt-1 text-xs text-ink/65">Never true or false: {trueFalse}.</p>}
+          <label className="mt-2 flex cursor-pointer gap-2.5 rounded-xl border border-ink/10 bg-surface p-3 hover:border-ink/25">
+            <input type="checkbox" className="mt-0.5 accent-brand" checked={usualOnly} onChange={(e) => setUsualOnly(e.target.checked)} />
+            <span>
+              <span className="font-semibold">Ask the usual way only</span>
+              <span className="block text-xs text-ink/65">The options from the start, every time.</span>
+            </span>
+          </label>
+        </section>
 
         <section ref={refs.why} aria-labelledby={`${radioName}-why`} className="space-y-3 rounded-2xl border border-ink/[0.08] p-3 sm:p-4">
           <div>

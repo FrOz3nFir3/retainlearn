@@ -139,8 +139,11 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
   const start = earlier.length;
   const [options] = useState(() => questions.map((q) => answerOptions(q)));
   // How each question is asked: one you hold as a player card (and haven't missed since) can come another way in a
-  // quiz, never in a retry or a skip test (formats.ts). Scored as a pick from four either way.
-  const [formats] = useState(() => quizFormats(questions, (q) => mode === "quiz" && !testOut && isPlayerCard(progress?.questions[q._id]) && progress?.questions[q._id]?.missedOn == null, formatOdds(), Math.random));
+  // quiz, never in a retry or a skip test, nor one its editors ask the usual way only (formats.ts). Scored as a pick
+  // from four either way.
+  const [formats] = useState(() =>
+    quizFormats(questions, (q) => mode === "quiz" && !testOut && !q.usualOnly && isPlayerCard(progress?.questions[q._id]) && progress?.questions[q._id]?.missedOn == null, formatOdds(), Math.random),
+  );
   const [trueFalse] = useState(() => questions.map((q, i) => (formats[i] === "truefalse" ? trueFalseOf(q, Math.random) : null)));
   const [shown, setShown] = useState(false); // think first: its choices shown
   const [said, setSaid] = useState<boolean | null>(null); // true or false: what you said of the answer proposed

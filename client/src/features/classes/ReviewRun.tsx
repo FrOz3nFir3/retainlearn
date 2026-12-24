@@ -14,7 +14,7 @@ import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { ClassShell, Resumed, useFocusHandOff, useReturnTo } from "./ClassShell.tsx";
 import { formatOdds } from "./formatOdds.ts";
-import { reviewFormats, segmentsOf, sentencesOf, termsOf } from "./formats.ts";
+import { formatPointOf, reviewFormats, termsOfAnswers } from "./formats.ts";
 import type { CardFormats } from "./formats.ts";
 import { classPath } from "./modes.ts";
 import { PointsFlashcard } from "./PointsFlashcard.tsx";
@@ -56,13 +56,14 @@ type Props = {
 const latest = <T,>(marks: T[]): T[] => marks.slice(-MAX_RECALL_POINTS);
 
 // How the class asks the points you've marked before, when not the usual way (formats.ts): a review's, not going over
-// what you missed (those are asked plainly), and only points your progress has (a guest's class is the usual one).
+// what you missed (those are asked plainly), only points your progress has (a guest's class is the usual one), and
+// never a flashcard its editors ask the usual way only.
 function formatsOf(set: StudySetContent, progress: ProgressView | null, mode: Props["mode"], flashcards: readonly ReviewFlashcard[]): Record<string, CardFormats> {
   if (mode !== "review" || !progress) return {};
-  const pool = termsOf(set.flashcards.flatMap((f) => sentencesOf(segmentsOf(f.answer))));
-  const cards = flashcards.filter(byPoints).map((c) => ({
+  const pool = termsOfAnswers(set.flashcards.map((f) => f.answer));
+  const cards = flashcards.filter((c) => byPoints(c) && !c.usualOnly).map((c) => ({
     id: c._id,
-    points: c.points.map((p) => ({ key: p.key, label: p.label, cue: p.cue, sentences: sentencesOf(segmentsOf(p.html)) })),
+    points: c.points.map(formatPointOf),
     seen: new Set(progress.flashcards[c._id]?.points?.map((p) => p.key)),
   }));
   return reviewFormats(cards, pool, formatOdds(), Math.random);
