@@ -68,11 +68,15 @@ test("sentences split at their full stops, never inside a term", () => {
 });
 
 test("the terms a set has: its bold and code words, short ones, each once, without the punctuation after them", () => {
-  assert.deepEqual(termsOf([[bold("Hoisting:"), plain(" moves "), bold("declarations"), plain(" up.")], [code("let"), plain(" and "), bold("hoisting"), bold("a very long bold phrase that is not a term")]]), [
-    term("Hoisting"),
+  assert.deepEqual(termsOf([[plain("It moves "), bold("declarations:"), plain(" up.")], [code("let"), plain(" and "), bold("hoisting"), bold("a very long bold phrase that is not a term")], [plain("Then "), bold("Declarations"), plain(" again.")]]), [
     term("declarations"),
     term("let", true),
+    term("hoisting"),
   ]);
+});
+
+test("a bold label leading a line isn't a term, so it's never offered as a choice", () => {
+  assert.deepEqual(termsOf([[bold("Use Case:"), plain(" caching "), bold("results"), plain(".")], [bold("Why?"), plain(" it's fast.")]]), [term("results")]);
 });
 
 test("a gap blanks a term inside a sentence, with three other terms from the set to choose from", () => {
@@ -93,6 +97,10 @@ test("a gap never blanks a line's leading label", () => {
 test("a gap needs a sentence of 6 to 30 words", () => {
   assert.equal(gapOf([[plain("The "), bold("capturing"), plain(" phase.")]], POOL, always(0)), null);
   assert.equal(gapOf([[plain("The "), bold("capturing"), plain(` phase ${"and so on ".repeat(15)}.`)]], POOL, always(0)), null);
+});
+
+test("a gap's choices are all of its kind: words with a word, code with code, as one of the other kind is easy to rule out", () => {
+  assert.equal(gapOf([PHASE], [term("capturing"), term("bubbling"), term("hoisting"), term("Object.freeze", true)], always(0)), null);
 });
 
 test("a word in bold for emphasis is never a gap, nor one of the choices", () => {

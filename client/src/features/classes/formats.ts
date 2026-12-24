@@ -117,10 +117,16 @@ const EMPHASIS = new Set(
     .split(" "),
 );
 const isTerm = (text: string) => text.length >= 2 && text.length <= 40 && wordsIn(text) <= 4 && !EMPHASIS.has(text.toLowerCase());
+// A set's terms skip the bold that leads a line: a label ("Use Case:", "Why?"), which would make a choice no one would
+// pick.
 export function termsOf(sentences: readonly Segment[][]): Term[] {
   const seen = new Set<string>();
   const out: Term[] = [];
-  for (const segment of sentences.flat()) {
+  const inside = sentences.flatMap((sentence) => {
+    const first = sentence.findIndex((s) => s.text.trim());
+    return sentence.filter((s, i) => !(i === first && s.term === "bold"));
+  });
+  for (const segment of inside) {
     const text = segment.term ? termText(segment.text) : "";
     if (!isTerm(text) || seen.has(text.toLowerCase())) continue;
     seen.add(text.toLowerCase());
@@ -130,8 +136,8 @@ export function termsOf(sentences: readonly Segment[][]): Term[] {
 }
 
 // A gap: a term blanked in a sentence of 6 to 30 words (never the term a line starts with, its label; never one the
-// sentence has twice), with three other terms of the set to choose from, of the same kind and nearest in length first
-// (none the sentence holds). Null when no sentence has one with three others to go with it.
+// sentence has twice), with three other terms of the set to choose from, all of its kind (words or code), nearest in
+// length first (none the sentence holds). Null when no sentence has one with three others to go with it.
 export type Gap = { before: string; after: string; answer: Term; options: Term[] };
 const OPTIONS = 4;
 export function gapOf(sentences: readonly Segment[][], pool: readonly Term[], random: () => number): Gap | null {
@@ -148,8 +154,8 @@ export function gapOf(sentences: readonly Segment[][], pool: readonly Term[], ra
   });
   for (const { sentence, i, whole, answer } of shuffled(candidates, random)) {
     const others = pool
-      .filter((t) => t.text.toLowerCase() !== answer.text.toLowerCase() && !whole.toLowerCase().includes(t.text.toLowerCase()))
-      .sort((a, b) => Number(a.code !== answer.code) - Number(b.code !== answer.code) || Math.abs(a.text.length - answer.text.length) - Math.abs(b.text.length - answer.text.length))
+      .filter((t) => t.code === answer.code && t.text.toLowerCase() !== answer.text.toLowerCase() && !whole.toLowerCase().includes(t.text.toLowerCase()))
+      .sort((a, b) => Math.abs(a.text.length - answer.text.length) - Math.abs(b.text.length - answer.text.length))
       .slice(0, 6);
     if (others.length < OPTIONS - 1) continue;
     const segment = sentence[i] as Segment;
