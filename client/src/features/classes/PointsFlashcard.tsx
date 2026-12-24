@@ -175,7 +175,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
         <RichText html={flashcard.question} className="mt-1 text-[17px] font-medium text-ink" />
         <p className="mt-3 text-sm text-ink/65">
           {flashcard.focused
-            ? `The ${flashcard.points.length === 1 ? "point" : `${flashcard.points.length} points`} you missed last time. Recall, then reveal.`
+            ? `The ${flashcard.points.length === 1 ? "point" : `${flashcard.points.length} points`} you missed ${practice ? "in this class" : "last time"}. Recall, then reveal.`
             : `Try to recall each point before you reveal it. ${flashcard.points.length} points, about ${Math.max(1, Math.round(flashcard.points.length / 4))} min.`}
         </p>
       </div>

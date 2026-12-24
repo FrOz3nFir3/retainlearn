@@ -3,14 +3,16 @@
 // whole), with the points you marked, and each point marked before that says where the class stands (useClassSaver),
 // so leaving loses nothing: carried on, the class opens on the same flashcard with the same points marked, and the
 // flashcards done before count in its track and at its end. The last flashcard finishes the class as it's done, so
-// leaving before its end still counts it (the streak, the timetable). The end: the share of recall points you knew on a
+// leaving before its end still counts it (the streak, the timetable). Then one more go at the points you missed in this
+// class, while they're fresh: practice only (the class is saved, and they still come back on their day), skippable.
+// The end: the share of recall points you knew on a
 // ring, the flashcards with points missed before and after, the round's panel with every round to jump to, the next
 // class (reviewEnd, reviewPlan.ts), what comes back sooner, and the XP, streak and timetable.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MAX_RECALL_POINTS, reviewFlashcard, studySetStats } from "@retainlearn/core";
 import type { FlashcardProgress, PointFormat, ProgressView, SavedAnswers, StudySetContent, When } from "@retainlearn/core";
-import { buttonClass } from "#components/ui/Button.tsx";
+import { Button, buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { ClassShell, Resumed, useFocusHandOff, useReturnTo } from "./ClassShell.tsx";
 import { formatOdds } from "./formatOdds.ts";
@@ -55,6 +57,14 @@ type Props = {
 // refused, and the class's finish with it.
 const latest = <T,>(marks: T[]): T[] => marks.slice(-MAX_RECALL_POINTS);
 
+// One more go: the flashcards with points missed in this class, each with just those points; the marks of the ones
+// done (history) and of the one on screen; nothing of it is saved.
+type Again = { cards: ReviewFlashcard[]; index: number; marks: Record<string, boolean>; history: Record<string, boolean>[] };
+const tally = (again: Again) => {
+  const all = [...again.history, again.marks].flatMap((m) => Object.values(m));
+  return { known: all.filter(Boolean).length, total: all.length };
+};
+
 // How the class asks the points you've marked before, when not the usual way (formats.ts): a review's, not going over
 // what you missed (those are asked plainly), only points your progress has (a guest's class is the usual one), and
 // never a flashcard its editors ask the usual way only.
@@ -83,6 +93,7 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
   // you've gone on to the end.
   const [saved, setSaved] = useState<{ xp: number; finished?: SavedAnswers["finished"] } | null>(null);
   const [atEnd, setAtEnd] = useState(false);
+  const [again, setAgain] = useState<Again | null>(null);
   const xp = useRef(0);
   const shownAt = useRef(performance.now());
   const returnTo = useReturnTo(set._id);
@@ -127,11 +138,17 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
     else saver.standAt({ ids: flashcards.map((c) => c._id), index, marks: latest(Object.entries(now).map(([k, v]) => ({ key: k, knew: v }))) });
   };
 
-  // On to the next flashcard, or the class's end.
+  // On to the next flashcard; after the last, one more go at what you missed in this class, or the class's end.
   const goOn = () => {
     focus.handOff();
     if (index + 1 >= flashcards.length) {
-      setAtEnd(true);
+      const cards = flashcards.flatMap((c, i): ReviewFlashcard[] => {
+        const missed = new Set(byPoints(c) ? (results[i]?.points.filter((p) => !p.knew).map((p) => p.key) ?? []) : []);
+        const points = c.points.filter((p) => missed.has(p.key));
+        return points.length ? [{ ...c, points, focused: true }] : [];
+      });
+      if (cards.length) setAgain({ cards, index: 0, marks: {}, history: [] });
+      else setAtEnd(true);
       return;
     }
     setIndex(index + 1);
@@ -141,6 +158,53 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
   };
 
   const shellBase = { set, mode, problem };
+  const againTally = again && tally(again);
+  if (again && !atEnd) {
+    const card = again.cards[again.index];
+    if (!card) return null;
+    const lastAgain = again.index + 1 >= again.cards.length;
+    const toEnd = () => {
+      focus.handOff();
+      setAtEnd(true);
+    };
+    const nextAgain = () => {
+      if (lastAgain) return toEnd();
+      focus.handOff();
+      setAgain({ ...again, index: again.index + 1, marks: {}, history: [...again.history, again.marks] });
+    };
+    const groups: PointState[][] = again.cards.map((c, i) => {
+      const marked = i < again.index ? again.history[i] : i === again.index ? again.marks : {};
+      const now = c.points.findIndex((p) => marked?.[p.key] === undefined);
+      return c.points.map((p, j) => (marked?.[p.key] === true ? "knew" : marked?.[p.key] === false ? "missed" : i === again.index && j === now ? "now" : "later"));
+    });
+    const shell = { ...shellBase, progressText: `One more go · Flashcard ${again.index + 1} of ${again.cards.length}`, track: <PointTrack groups={groups} /> };
+    return (
+      <PointsFlashcard
+        key={`again-${card._id}`}
+        questionRef={focus.takeFocus}
+        shell={shell}
+        flashcard={card}
+        last={lastAgain}
+        marks={again.marks}
+        onMarks={(marked) => setAgain({ ...again, marks: { ...again.marks, ...Object.fromEntries(marked.map((m) => [m.key, m.knew])) } })}
+        onNext={nextAgain}
+        practice
+        nextLabel={lastAgain ? "See results" : undefined}
+        notice={
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-brand/[0.07] px-3.5 py-2.5 text-sm">
+            <Icon name="focus" className="size-4 shrink-0 text-brand-ink" />
+            <span className="flex-1">
+              <strong className="font-semibold">One more go</strong> at what you missed, while it's fresh. Practice only: your review is saved.
+            </span>
+            <Button tone="link" onClick={toEnd}>
+              Skip to results
+            </Button>
+          </div>
+        }
+      />
+    );
+  }
+
   if (atEnd) {
     // The flashcards whose outcome is known: all of them, but for one done before you left that your progress doesn't say.
     const all = results.filter((r): r is FlashcardResult => r !== null);
@@ -185,7 +249,10 @@ export function ReviewRun({ set, progress, mode, when, plan, keyRound, done, mar
                 </div>
               </div>
             }
-            lines={missedBefore || missedNow ? [["Flashcards with points you missed", `${missedBefore} → ${missedNow}`]] : []}
+            lines={[
+              ...(missedBefore || missedNow ? [["Flashcards with points you missed", `${missedBefore} → ${missedNow}`] as [string, string]] : []),
+              ...(againTally?.total ? [["One more go", `${againTally.known} of ${againTally.total} back on track`] as [string, string]] : []),
+            ]}
             extra={
               <>
                 {round && here && (

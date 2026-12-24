@@ -3,7 +3,9 @@
 // - a quiz: questions you don't hold come the usual way; once you hold them, think first (Space shows the choices) and
 //   true or false (T or F, then the right one when it's false), scored as usual;
 // - a review: points never marked come the usual way, with Don't know (2) before the reveal; once marked, fill the gap
-//   (Space shows the choices, 1 to 4) and match the pairs (a wrong pair counts its prompt as missed);
+//   (Space shows the choices, 1 to 4; another word, then whether yours fits too) and match the pairs (a wrong pair
+//   counts its prompt as missed); after a review, one more go at the points missed, practice only;
+// - the editor: what the rules make of a flashcard and a question, and "Ask the usual way only", which the classes keep;
 // - the answers saved with the way they were asked.
 // Needs: a fresh seed; the API and the client's dev server.
 // Run from client/: node e2e/class-formats.mjs
@@ -138,7 +140,25 @@ try {
     await page.waitForTimeout(100);
   }
   await page.getByRole("button", { name: /Finish class/ }).click();
+
+  // One more go at the point missed, before the results: practice, then its own line in them.
+  await page.getByText("One more go", { exact: true }).waitFor({ timeout: 20000 });
+  const againText = await page.locator("main").innerText();
+  check(againText.includes("One more go · Flashcard 1 of 1") && againText.includes("The point you missed in this class") && (await page.locator('li[id^="point-"]').count()) === 1, "one more go: just the point missed in this class");
+  check((await page.getByRole("button", { name: "Skip to results" }).count()) === 1, "one more go: it can be skipped");
+  await page.screenshot({ path: `${SHOTS}class-formats-again.png` });
+  await page.keyboard.press("Space");
+  await page.keyboard.press("1");
+  await page.getByRole("button", { name: /See results/ }).click();
   await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
+  check((await page.locator("main").innerText()).includes("1 of 1 back on track"), "one more go: its line in the results");
+  // The rest of the reviews skip it.
+  const toResults = async () => {
+    await page.getByRole("button", { name: /Finish class/ }).click();
+    await page.getByText(/of 4 recall points/).or(page.getByRole("button", { name: "Skip to results" })).first().waitFor({ timeout: 20000 });
+    if (await page.getByRole("button", { name: "Skip to results" }).count()) await page.getByRole("button", { name: "Skip to results" }).click();
+    await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
+  };
 
   // Marked before now: fill the gap (Space shows the choices, 1 to 4) and match the pairs (a wrong pair counts its
   // prompt as missed). Run until two gaps and a match have been seen: the first point is a gap or starts a match, half and half.
@@ -205,8 +225,7 @@ try {
         await page.waitForTimeout(100);
       }
     }
-    await page.getByRole("button", { name: /Finish class/ }).click();
-    await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
+    await toResults();
   }
   check(met.gap >= 2 && met.match > 0, `points marked before come another way: fill the gap ${met.gap}, match the pairs ${met.match}`);
 
@@ -265,8 +284,7 @@ try {
     await page.waitForTimeout(100);
   }
   check(other === 0, "a flashcard asked the usual way only: every point recalled and revealed");
-  await page.getByRole("button", { name: /Finish class/ }).click();
-  await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
+  await toResults();
   await page.goto(quizUrl);
   const asked = [];
   for (let i = 0; i < QUESTIONS.length; i++) {
