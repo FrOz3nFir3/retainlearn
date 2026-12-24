@@ -10,25 +10,33 @@ const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;
 export const termHtml = (term: Term) => (term.code ? `<code>${escape(term.text)}</code>` : escape(term.text));
 
 // The sentence with its gap, and (once shown) the four terms to fill it with; optionsRef takes the focus handed on from
-// Show choices.
-type GapProps = { gap: Gap; shown: boolean; onPick: (i: number) => void; optionsRef?: (el: HTMLElement | null) => void };
-export function GapCard({ gap, shown, onPick, optionsRef }: GapProps) {
+// Show choices. wrong: the one picked when it wasn't the word, then shown with the word in its gap.
+type GapProps = { gap: Gap; shown: boolean; wrong: number | null; onPick: (i: number) => void; optionsRef?: (el: HTMLElement | null) => void };
+export function GapCard({ gap, shown, wrong, onPick, optionsRef }: GapProps) {
+  const answered = wrong !== null;
   return (
     <div className="mt-2 space-y-3">
       <p className="text-[15px] leading-relaxed">
         {gap.before}
-        <span className="mx-0.5 inline-block min-w-16 border-b-2 border-brand-ink align-baseline" aria-label="a missing word" role="img" />
+        {answered ? (
+          <span className="mx-0.5 rounded bg-mint-wash px-1 font-semibold text-mint-ink [&_code]:text-mint-ink" dangerouslySetInnerHTML={{ __html: termHtml(gap.answer) }} />
+        ) : (
+          <span className="mx-0.5 inline-block min-w-16 border-b-2 border-brand-ink align-baseline" aria-label="a missing word" role="img" />
+        )}
         {gap.after}
       </p>
       {shown ? (
         <div ref={optionsRef} tabIndex={-1} aria-label="Choices" role="group" className="grid gap-2 outline-none sm:grid-cols-2">
           {gap.options.map((option, i) => (
-            <AnswerOption key={option.text} html={termHtml(option)} index={i} answered={false} correct={false} picked={false} xp={0} onPick={() => onPick(i)} />
+            <AnswerOption key={option.text} html={termHtml(option)} index={i} answered={answered} correct={option.text === gap.answer.text} picked={i === wrong} xp={0} onPick={() => onPick(i)} />
           ))}
         </div>
       ) : (
         <p className="text-sm text-ink/65">Think of the missing word, then show the choices.</p>
       )}
+      <p role="status" className="sr-only">
+        {answered ? `Not this one: the word is ${gap.answer.text}. If yours fits too, say so.` : ""}
+      </p>
     </div>
   );
 }

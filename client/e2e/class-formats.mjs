@@ -18,7 +18,7 @@ const ada = await apiAs("ada_author");
 const card = addFlashcard({
   question: "<p>How does an event travel through the page?</p>",
   answer:
-    "<p>An event goes through three phases on its way through the page.</p><ul>" +
+    "<p>An event goes through three phases on its way through the page, from the <strong>document</strong> to each <strong>listener</strong> and <strong>handler</strong>.</p><ul>" +
     "<li><strong>Capturing phase:</strong> the event travels from the <strong>window</strong> down through each ancestor towards the element.</li>" +
     "<li><strong>Target phase:</strong> the event reaches the element that was clicked, its <strong>target</strong>, and runs the listeners there.</li>" +
     "<li><strong>Bubbling phase:</strong> the event climbs back up to the window again, running <strong>bubbling</strong> listeners on the way.</li>" +
@@ -141,12 +141,12 @@ try {
   await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
 
   // Marked before now: fill the gap (Space shows the choices, 1 to 4) and match the pairs (a wrong pair counts its
-  // prompt as missed). Run until both have been seen: the first point is a gap or starts a match, half and half.
+  // prompt as missed). Run until two gaps and a match have been seen: the first point is a gap or starts a match, half and half.
   const GAP_WORD = { Capturing: "window", Target: "target", Bubbling: "bubbling", Stopping: "stopPropagation" };
   const MATCH_TEXT = { Capturing: "travels from", Target: "reaches the element", Bubbling: "climbs back", Stopping: "ends the journey" };
   const nameOf = (label) => Object.keys(GAP_WORD).find((k) => label.includes(k));
-  const met = { gap: 0, wrongGap: 0, match: 0, matchPoints: 0 };
-  for (let run = 0; run < 8 && !(met.gap && met.match); run++) {
+  const met = { gap: 0, match: 0, matchPoints: 0 };
+  for (let run = 0; run < 14 && !(met.gap >= 2 && met.match); run++) {
     await page.goto(reviewUrl);
     await page.locator("#point-0").waitFor({ timeout: 20000 });
     for (let step = 0; step < 6 && !(await page.getByRole("button", { name: /Finish class/ }).count()); step++) {
@@ -183,11 +183,22 @@ try {
         const offered = (await options(choices)).map((o) => o.replace(/\(\)$/, ""));
         const right = offered.indexOf(word);
         check(offered.length === 4 && right >= 0, `fill the gap: Space shows four words, "${word}" among them`);
-        const wrong = met.gap > 1 && !met.wrongGap;
-        if (wrong) met.wrongGap++;
+        // The first gap filled with another word, and said to fit too; the second with the word; any after, another
+        // word that doesn't fit.
+        const wrong = met.gap !== 2;
         await page.keyboard.press(String((wrong ? (right + 1) % 4 : right) + 1));
         await page.waitForTimeout(150);
-        check((await markOf(at)) === (wrong ? "rose" : "mint"), `fill the gap: ${wrong ? "a wrong word is missed" : "the right word is known"}, and the point shown`);
+        if (!wrong) check((await markOf(at)) === "mint", "fill the gap: the word is known at once");
+        else {
+          const fits = page.getByRole("button", { name: /My word fits too/ });
+          const shown = await active().innerText();
+          check((await markOf(at)) === "none" && (await fits.count()) === 1 && (await active().getByRole("img", { name: "a missing word" }).count()) === 0 && shown.includes(MATCH_TEXT[nameOf(shown.split("\n")[0])]), "fill the gap: another word shows the word in its gap and the point, and asks whether yours fits too");
+          check((await page.evaluate(() => document.activeElement?.textContent ?? "")).includes("Didn't know"), "fill the gap: picked with a key, the focus goes on to Didn't know");
+          if (met.gap === 1) await page.screenshot({ path: `${SHOTS}class-formats-gap-fits.png` });
+          await page.keyboard.press(met.gap === 1 ? "1" : "2");
+          await page.waitForTimeout(150);
+          check((await markOf(at)) === (met.gap === 1 ? "mint" : "rose"), met.gap === 1 ? "fill the gap: my word fits too (1) counts it known" : "fill the gap: didn't know (2) counts it missed");
+        }
       } else {
         await page.keyboard.press("Space");
         await page.keyboard.press("1");
@@ -197,7 +208,7 @@ try {
     await page.getByRole("button", { name: /Finish class/ }).click();
     await page.getByText(/of 4 recall points/).waitFor({ timeout: 20000 });
   }
-  check(met.gap > 0 && met.match > 0, `points marked before come another way: fill the gap ${met.gap}, match the pairs ${met.match}`);
+  check(met.gap >= 2 && met.match > 0, `points marked before come another way: fill the gap ${met.gap}, match the pairs ${met.match}`);
 
   const pointLog = await withE2eDatabase((db) => db.collection("answers").aggregate([{ $match: { "meta.userId": LEE, kind: "point" } }, { $group: { _id: "$format", n: { $sum: 1 } } }]).toArray());
   const points = (format) => pointLog.find((l) => l._id === format)?.n ?? 0;

@@ -1,7 +1,8 @@
 // A flashcard reviewed point by point: each recall point's prompt is shown, you recall it, reveal it, and mark whether
 // you knew it (Space to reveal, 1 knew it, 2 didn't, Enter for the next flashcard), or say you don't know before you
 // reveal it (2). A point you've marked before can be checked another way instead (formats.ts): fill its gap (Space
-// shows the choices, 1 to 4) or match it with others of the flashcard's points. The point you're on scrolls into view;
+// shows the choices, 1 to 4; another word picked, the word is shown and you say whether yours fits too, 1, or not, 2)
+// or match it with others of the flashcard's points. The point you're on scrolls into view;
 // a point you knew glows, one you didn't shakes. At the end, how much of the flashcard you recalled, on a ring, and the
 // full answer to read. The marks are the review's (ReviewRun saves each one, and the flashcard with the last), so a
 // flashcard carried on opens with the points marked before you left. practice: one more go at points missed in this
@@ -15,7 +16,8 @@ import { Button } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import { RichText } from "#components/ui/RichText.tsx";
 import { ClassShell, Kbd } from "./ClassShell.tsx";
-import type { CardFormats } from "./formats.ts";
+import { segmentsOf } from "./formats.ts";
+import type { CardFormats, Gap } from "./formats.ts";
 import { Note } from "./Note.tsx";
 import type { ReviewFlashcard } from "./reviewPlan.ts";
 import { GapCard, MatchCard } from "./ReviewFormats.tsx";
@@ -40,8 +42,13 @@ type Props = {
 
 const toneOf = (share: number) => (share >= 0.8 ? "text-mint" : share >= 0.5 ? "text-bell" : "text-danger");
 
+// A point that's only its gap's sentence: shown filled in already, so not again below it.
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+const onlyTheGap = (html: string, gap: Gap) => squash(segmentsOf(html).map((s) => s.text).join("")) === squash(gap.before + gap.answer.text + gap.after);
+
 export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext, formats, practice = false, nextLabel, notice, questionRef }: Props) {
   const [revealed, setRevealed] = useState(false); // the point's text shown, or a gap's choices
+  const [wrongPick, setWrongPick] = useState<number | null>(null); // a gap filled with another word, until you say whether yours fits too
   const [justMarked, setJustMarked] = useState<string | null>(null);
   const active = flashcard.points.findIndex((p) => marks[p.key] === undefined);
   const finished = active === -1;
@@ -59,10 +66,14 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
     setJustMarked(first.key);
     onMarks(marked);
     setRevealed(false);
+    setWrongPick(null);
   };
+  // Knew it or didn't, once revealed; on a gap, only after another word was picked: whether yours fits too (the rules
+  // can't tell when two words fit a sentence, and the review trusts you to say).
   const mark = (knew: boolean) => {
-    if (finished || !revealed || !point || gap || match) return;
-    send([{ key: point.key, knew }]);
+    if (finished || !revealed || !point || match) return;
+    if (!gap) send([{ key: point.key, knew }]);
+    else if (wrongPick !== null) send([{ key: point.key, knew, format: "gap" }]);
   };
   // Don't know: said before the reveal, so seeing the answer can't make it look known.
   const giveUp = () => {
@@ -71,8 +82,9 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
   };
   const fill = (i: number) => {
     const option = gap?.options[i];
-    if (!gap || !option || !revealed || !point) return;
-    send([{ key: point.key, knew: option.text === gap.answer.text, format: "gap" }]);
+    if (!gap || !option || !revealed || !point || wrongPick !== null) return;
+    if (option.text === gap.answer.text) send([{ key: point.key, knew: true, format: "gap" }]);
+    else setWrongPick(i);
   };
 
   // The bar's buttons change with each step, each with its own key, so a button never turns into another under the
@@ -105,7 +117,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
         if (native) return;
         e.preventDefault();
         if (!finished && !match) act(() => setRevealed(true));
-      } else if (gap && revealed && "1234".includes(e.key)) act(() => fill(Number(e.key) - 1));
+      } else if (gap && revealed && wrongPick === null && "1234".includes(e.key)) act(() => fill(Number(e.key) - 1));
       else if (e.key === "1") act(() => mark(true));
       else if (e.key === "2") act(() => (revealed ? mark(false) : giveUp()));
       else if (e.key === "Enter" && finished && !native) onNext();
@@ -129,7 +141,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
           </Button>
         ) : match ? (
           <span className="mr-auto text-sm text-ink/65">Pair them all to go on</span>
-        ) : gap && revealed ? (
+        ) : gap && revealed && wrongPick === null ? (
           <span className="mr-auto text-sm text-ink/65">
             Pick the missing word
             <span className="pointer-coarse:hidden">
@@ -151,7 +163,7 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
               Didn't know <Kbd>2</Kbd>
             </Button>
             <Button key="knew" data-bar tone="mint" icon="check" className="flex-1 sm:flex-none" onClick={() => act(() => mark(true))}>
-              Knew it <Kbd>1</Kbd>
+              {gap ? "My word fits too" : "Knew it"} <Kbd>1</Kbd>
             </Button>
           </>
         )
@@ -198,7 +210,8 @@ export function PointsFlashcard({ shell, flashcard, last, marks, onMarks, onNext
                   </div>
                 ) : state === "active" && gap ? (
                   <div data-bar>
-                    <GapCard gap={gap} shown={revealed} optionsRef={takeFocus} onPick={(i) => act(() => fill(i))} />
+                    <GapCard gap={gap} shown={revealed} wrong={wrongPick} optionsRef={takeFocus} onPick={(i) => act(() => fill(i))} />
+                    {wrongPick !== null && !onlyTheGap(p.html, gap) && <RichText html={p.html} className="mt-3 text-[14px]" />}
                   </div>
                 ) : (
                   open && <RichText html={p.html} className="mt-1.5 text-[14px]" />
