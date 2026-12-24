@@ -63,7 +63,7 @@ export function TrueFalseCard({ tf, said, fix, answered, xp, fixRef, onSay, onFi
         )}
       </div>
       {fixing && (
-        <div ref={fixRef} tabIndex={-1} className="space-y-2 outline-none">
+        <div ref={fixRef} tabIndex={-1} role="group" aria-label="Which one is right" className="space-y-2 outline-none">
           <p className="text-sm font-semibold">Right, it isn't. Which one is?</p>
           <div className="grid gap-2">
             {tf.rest.map((option, i) => (

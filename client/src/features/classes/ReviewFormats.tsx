@@ -43,7 +43,8 @@ export function GapCard({ gap, shown, wrong, onPick, optionsRef }: GapProps) {
 
 type Side = "label" | "text";
 // Match the pairs: a prompt, then what it says (or the other way round). A wrong pair shakes and counts that prompt as
-// missed the first time; every pair found, onDone has each prompt's point: known when matched at the first try.
+// missed the first time; every pair found, onDone has each prompt's point: known when matched at the first try (and
+// PointsFlashcard says so: this card goes as it does).
 export function MatchCard({ match, onDone }: { match: Match; onDone: (marks: { key: string; knew: boolean }[]) => void }) {
   const [picked, setPicked] = useState<{ side: Side; key: string } | null>(null);
   const [found, setFound] = useState<ReadonlySet<string>>(new Set());
@@ -64,8 +65,8 @@ export function MatchCard({ match, onDone }: { match: Match; onDone: (marks: { k
       const now = new Set(found).add(key);
       setFound(now);
       setPicked(null);
-      setSaid(now.size === match.keys.length ? "Every pair matched." : "A pair.");
       if (now.size === match.keys.length) onDone(match.keys.map((k) => ({ key: k, knew: !missed.has(k) })));
+      else setSaid("A pair.");
       return;
     }
     setMissed(new Set(missed).add(prompt));

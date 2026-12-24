@@ -145,7 +145,7 @@ test("an answer asked in another format is logged with it: the question's, and e
       classKey: "review:round-1:formats",
       answers: [
         { kind: "question", itemId: questionId, correct: true, ms: 2000, format: "thinkfirst" },
-        { kind: "flashcard", itemId: constCard, knew: false, ms: 6000, points: [{ key: "Binding", knew: true, format: "gap" }, { key: "Reassigning", knew: false, format: "dontknow" }, { key: "Scope", knew: true }] },
+        { kind: "flashcard", itemId: constCard, knew: false, ms: 6000, points: [{ key: "Binding", knew: true, format: "gap" }, { key: "Reassigning", knew: false, format: "dontknow" }, { key: "Hoisting", knew: true, format: "gapfits" }, { key: "Scope", knew: true }] },
       ],
     }),
   );
@@ -155,6 +155,7 @@ test("an answer asked in another format is logged with it: the question's, and e
   assert.equal(formatOf("question"), "thinkfirst");
   assert.equal(formatOf("point", "Binding"), "gap");
   assert.equal(formatOf("point", "Reassigning"), "dontknow");
+  assert.equal(formatOf("point", "Hoisting"), "gapfits", "another word said to fit: told apart from a pick checked right");
   assert.equal(formatOf("point", "Scope"), undefined, "asked the usual way: no format");
   assert.equal(formatOf("flashcard"), undefined, "a flashcard's own line has none: its points say how they were asked");
 });

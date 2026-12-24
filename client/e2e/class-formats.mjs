@@ -22,8 +22,8 @@ const card = addFlashcard({
   answer:
     "<p>An event goes through three phases on its way through the page, from the <strong>document</strong> to each <strong>listener</strong> and <strong>handler</strong>.</p><ul>" +
     "<li><strong>Capturing phase:</strong> the event travels from the <strong>window</strong> down through each ancestor towards the element.</li>" +
-    "<li><strong>Target phase:</strong> the event reaches the element that was clicked, its <strong>target</strong>, and runs the listeners there.</li>" +
-    "<li><strong>Bubbling phase:</strong> the event climbs back up to the window again, running <strong>bubbling</strong> listeners on the way.</li>" +
+    "<li><strong>Target phase:</strong> the event reaches the <strong>element</strong> that was clicked and runs its listeners there.</li>" +
+    "<li><strong>Bubbling phase:</strong> the event climbs back up through each <strong>ancestor</strong> to the window, running listeners on the way.</li>" +
     "<li><strong>Stopping it:</strong> calling <code>stopPropagation()</code> in a listener ends the journey at that element for good.</li></ul>",
 });
 const QUESTIONS = [
@@ -41,6 +41,12 @@ const errors = collectErrors(page);
 try {
   check((await saveChanges(ada, JS, [card, ...QUESTIONS])).status === 200, "setup: a flashcard of four points with four questions on it");
   await page.goto(`${BASE}/privacy`);
+  // The HTML the rules read, as the editor writes it: inline code is a span, and a code block's header isn't text.
+  const read = await page.evaluate(async () => {
+    const { segmentsOf } = await import("/features/classes/formats.ts");
+    return segmentsOf('<p>Call <span class="inline-code">stopPropagation()</span> in it.</p><div class="code-block-wrapper"><div class="code-block-header"><span>JavaScript</span></div><pre><code>x()</code></pre></div>');
+  });
+  check(read.some((r) => r.text === "stopPropagation()" && r.term === "code") && !read.some((r) => r.text.includes("JavaScript")), `the rules read the editor's inline code as code, and skip a code block's header (${JSON.stringify(read)})`);
   await signIn(page, "lee_learner");
   await page.evaluate(() => localStorage.setItem("e2e:formats", "all"));
 
@@ -84,8 +90,12 @@ try {
         seen.thinkfirst++;
         check((await options()).length === 0, "think first: no choices before you've thought of the answer");
         if (seen.thinkfirst === 1) await page.screenshot({ path: `${SHOTS}class-formats-thinkfirst.png` });
+        // From the keyboard, the choices take the focus as they come: a group named for them.
+        await page.getByRole("button", { name: /Show choices/ }).focus();
         await page.keyboard.press("Space");
         await page.getByRole("button", { name: /^A/ }).first().waitFor();
+        const landed = await page.evaluate(() => [document.activeElement?.getAttribute("role"), document.activeElement?.getAttribute("aria-label")]);
+        if (seen.thinkfirst === 1) check(landed[0] === "group" && !!landed[1], `think first: the focus lands on the choices, named (${landed.join(", ")})`);
         const at = (await options()).findIndex((o) => o === right);
         check(at >= 0, "think first: Space shows the four choices, the answer among them");
         await page.keyboard.press(String(at + 1));
@@ -162,7 +172,7 @@ try {
 
   // Marked before now: fill the gap (Space shows the choices, 1 to 4) and match the pairs (a wrong pair counts its
   // prompt as missed). Run until two gaps and a match have been seen: the first point is a gap or starts a match, half and half.
-  const GAP_WORD = { Capturing: "window", Target: "target", Bubbling: "bubbling", Stopping: "stopPropagation" };
+  const GAP_WORD = { Capturing: "window", Target: "element", Bubbling: "ancestor", Stopping: "stopPropagation" };
   const MATCH_TEXT = { Capturing: "travels from", Target: "reaches the element", Bubbling: "climbs back", Stopping: "ends the journey" };
   const nameOf = (label) => Object.keys(GAP_WORD).find((k) => label.includes(k));
   const met = { gap: 0, match: 0, matchPoints: 0 };
@@ -189,6 +199,7 @@ try {
         }
         await page.waitForTimeout(200);
         met.matchPoints += names.length;
+        check((await page.getByRole("status").filter({ hasText: /^Every pair matched: \d of \d at the first try\.$/ }).count()) === 1, "match: when every pair is found, it's said");
         const marks = [];
         for (let i = at; i < at + names.length; i++) marks.push(await markOf(i));
         check(marks[0] === "rose" && marks.slice(1).every((m) => m === "mint"), `match: the prompt paired wrong first is missed, the rest known (${marks.join(", ")})`);
@@ -207,9 +218,13 @@ try {
         // word that doesn't fit.
         const wrong = met.gap !== 2;
         await page.keyboard.press(String((wrong ? (right + 1) % 4 : right) + 1));
+        // The key that picked another word, pressed again at once, isn't taken as "My word fits too".
+        if (met.gap === 1) await page.keyboard.press("1");
         await page.waitForTimeout(150);
-        if (!wrong) check((await markOf(at)) === "mint", "fill the gap: the word is known at once");
+        if (!wrong) check((await markOf(at)) === "mint" && (await page.getByRole("status").filter({ hasText: `Right: ${word}.` }).count()) === 1, "fill the gap: the word is known at once, and said");
         else {
+          if (met.gap === 1) check((await markOf(at)) === "none" && (await page.getByRole("button", { name: /My word fits too/ }).count()) === 1, "fill the gap: the same key pressed again at once doesn't say your word fits");
+          await page.waitForTimeout(500);
           const fits = page.getByRole("button", { name: /My word fits too/ });
           const shown = await active().innerText();
           check((await markOf(at)) === "none" && (await fits.count()) === 1 && (await active().getByRole("img", { name: "a missing word" }).count()) === 0 && shown.includes(MATCH_TEXT[nameOf(shown.split("\n")[0])]), "fill the gap: another word shows the word in its gap and the point, and asks whether yours fits too");
@@ -231,7 +246,7 @@ try {
 
   const pointLog = await withE2eDatabase((db) => db.collection("answers").aggregate([{ $match: { "meta.userId": LEE, kind: "point" } }, { $group: { _id: "$format", n: { $sum: 1 } } }]).toArray());
   const points = (format) => pointLog.find((l) => l._id === format)?.n ?? 0;
-  check(points("gap") === met.gap && points("match") === met.matchPoints && points("dontknow") === 1, `the answer log has each point's format (gap ${points("gap")}, match ${points("match")}, don't know ${points("dontknow")})`);
+  check(points("gap") + points("gapfits") === met.gap && points("gapfits") === 1 && points("match") === met.matchPoints && points("dontknow") === 1, `the answer log has each point's format (gap ${points("gap")}, your word fits ${points("gapfits")}, match ${points("match")}, don't know ${points("dontknow")})`);
 
   // The author sees what the rules make of a flashcard and a question, and asks them the usual way only.
   const author = await browser.newContext({ viewport: { width: 1280, height: 950 } });
@@ -276,8 +291,15 @@ try {
   // Lee's next review and quiz: those two the usual way, the others still another way.
   await page.goto(reviewUrl);
   await page.locator("#point-0").waitFor({ timeout: 20000 });
-  let other = 0;
-  for (let i = 0; i < 4; i++) {
+  let other = (await page.getByText("Fill the gap", { exact: true }).count()) + (await page.getByText("Match the pairs", { exact: true }).count());
+  // Didn't know (2), pressed twice at once: the second doesn't say Don't know to the next point.
+  await page.keyboard.press("Space");
+  await page.keyboard.press("2");
+  await page.keyboard.press("2");
+  await page.waitForTimeout(150);
+  check((await markOf(0)) === "rose" && (await markOf(1)) === "none", "a second 2 pressed at once doesn't mark the next point");
+  await page.waitForTimeout(400);
+  for (let i = 1; i < 4; i++) {
     other += (await page.getByText("Fill the gap", { exact: true }).count()) + (await page.getByText("Match the pairs", { exact: true }).count());
     await page.keyboard.press("Space");
     await page.keyboard.press("1");

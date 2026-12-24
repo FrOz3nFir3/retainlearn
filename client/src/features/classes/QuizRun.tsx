@@ -410,7 +410,13 @@ export function QuizRun({ set, progress, mode, when, plan, keyRound, earlier, re
         </div>
       ) : (
         // Think first's choices take the focus as they come, when the button showing them had it.
-        <div ref={format === "thinkfirst" ? focus.takeFocus : undefined} tabIndex={format === "thinkfirst" ? -1 : undefined} className="mt-3 grid gap-2 outline-none">
+        <div
+          ref={format === "thinkfirst" ? focus.takeFocus : undefined}
+          tabIndex={format === "thinkfirst" ? -1 : undefined}
+          role={format === "thinkfirst" ? "group" : undefined}
+          aria-label={format === "thinkfirst" ? "Choices" : undefined}
+          className="mt-3 grid gap-2 outline-none"
+        >
           {opts.map((option, i) => (
             <AnswerOption
               key={`${question._id}-${i}`}
