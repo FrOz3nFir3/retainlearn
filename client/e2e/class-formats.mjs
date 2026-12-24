@@ -217,7 +217,8 @@ try {
         // The first gap filled with another word, and said to fit too; the second with the word; any after, another
         // word that doesn't fit.
         const wrong = met.gap !== 2;
-        await page.keyboard.press(String((wrong ? (right + 1) % 4 : right) + 1));
+        // Another word by its number; the word by its letter, as its badge shows.
+        await page.keyboard.press(wrong ? String(((right + 1) % 4) + 1) : "abcd"[right]);
         // The key that picked another word, pressed again at once, isn't taken as "My word fits too".
         if (met.gap === 1) await page.keyboard.press("1");
         await page.waitForTimeout(150);
