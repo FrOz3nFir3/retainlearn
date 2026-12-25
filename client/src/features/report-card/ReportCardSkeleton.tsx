@@ -53,7 +53,8 @@ export function Overview({ values }: { values: Record<TileKey, TileValue> }) {
 
 // The days you studied (StudyDays): the heading and the frame round the calendar (the weekdays down its side, the key
 // under it, and the way to the months' table), here so the skeleton has the same; the summary, the weeks, the line
-// saying the day pointed at, and the months' table come in. A day's square, by how much you answered that day
+// saying the day pointed at, and the months' table come in. views: the earlier years to pick, if any, on the heading's
+// line (under it on a narrow screen). title: "Days you studied" unless it's someone else's. A day's square, by how much you answered that day
 // (studyCalendar's levels): the kit's study steps, one hue, stronger for more, from an empty square.
 export const STUDY_LEVEL_CLASS = ["bg-study-0", "bg-study-1", "bg-study-2", "bg-study-3", "bg-study-4"] as const;
 export const STUDY_DAY_CLASS = "size-3 rounded-[3px]";
@@ -62,13 +63,19 @@ export const STUDY_WEEKS_HEIGHT = "h-[calc(1.25rem+7*0.75rem+6*3px)]";
 export const STUDY_HINT = "Point at a day, or tap it, to see it.";
 const STUDY_ROWS = ["Mon", "", "Wed", "", "Fri", "", ""];
 
-export function StudyDaysFrame({ summary, weeks, readout, months }: { summary: ReactNode; weeks: ReactNode; readout: ReactNode; months: ReactNode }) {
+type FrameProps = { title?: string; summary: ReactNode; weeks: ReactNode; readout: ReactNode; months: ReactNode; views?: ReactNode };
+export function StudyDaysFrame({ title = "Days you studied", summary, weeks, readout, months, views }: FrameProps) {
   return (
     <section aria-labelledby="days-title" className="mt-8">
-      <h2 id="days-title" className="font-display text-xl font-semibold">
-        Days you studied
-      </h2>
-      <p className="text-sm text-pretty text-ink/65">{summary}</p>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 id="days-title" className="font-display text-xl font-semibold">
+            {title}
+          </h2>
+          <p className="text-sm text-pretty text-ink/65">{summary}</p>
+        </div>
+        {views}
+      </div>
       <div className="mt-3 rounded-2xl border border-ink/7 bg-surface p-4">
         <div className="flex gap-2">
           <div aria-hidden="true" className="grid shrink-0 grid-rows-7 gap-0.75 pt-5 text-[0.625rem] leading-3 text-ink/65">

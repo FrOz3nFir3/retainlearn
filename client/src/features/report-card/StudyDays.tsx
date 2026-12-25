@@ -3,25 +3,75 @@
 // first in a reversed row, so the row's start is at the right, and that's where its scrolling starts, with no script.
 // Pointing at a day, or tapping it, says what you did that day under it. To a screen reader or a keyboard the
 // calendar is a picture: the same days come by month in a table, behind "Days by month" (a native disclosure).
+// years: the earlier years you studied in, each a calendar of its own beside the last 12 months (the kit's Segmented,
+// real radio buttons), its days fetched as it's picked; the weeks keep their room while they come. mine: on your report
+// card; someone's public profile says "Days studied", and has no years.
 import { useMemo, useState } from "react";
 import type { Day, StudyDay } from "@retainlearn/core";
+import { Segmented } from "#components/ui/Segmented.tsx";
+import { Loading, SkeletonBlock, SkeletonText } from "#components/ui/Skeleton.tsx";
 import { cx } from "#utils/cx.ts";
 import { plural } from "#utils/format.ts";
 import { STUDY_DAY_CLASS, STUDY_HINT, STUDY_LEVEL_CLASS, STUDY_MONTHS_LABEL, STUDY_WEEKS_HEIGHT, StudyDaysFrame, studyMonthsLabelClass } from "./ReportCardSkeleton.tsx";
+import { useStudyDaysQuery } from "./reportCardApi.ts";
 import { studyCalendar } from "./reportCardStats.ts";
 import type { StudyCalendar, StudyCell, StudyMonth } from "./reportCardStats.ts";
 
 type Studied = NonNullable<StudyCell>;
 const longDay = (day: Day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
-export function StudyDays({ days, today }: { days: StudyDay[]; today: Day }) {
-  const calendar = useMemo(() => studyCalendar(days, today), [days, today]);
+const LAST = "last";
+
+export function StudyDays({ days, today, years = [], mine = true }: { days: StudyDay[]; today: Day; years?: readonly number[]; mine?: boolean }) {
+  const [view, setView] = useState(LAST);
+  const year = view === LAST ? undefined : Number(view);
+  const earlier = useStudyDaysQuery(year ?? 0, { skip: year == null });
+  const shown = year == null ? days : earlier.currentData?.days;
+  const calendar = useMemo(() => studyCalendar(shown ?? [], today, year), [shown, today, year]);
   const [picked, setPicked] = useState<Studied | null>(null);
-  const summary = calendar.daysStudied ? `${plural(calendar.daysStudied, "day")} in the last year, ${calendar.lastSevenDays} of the last 7.` : "A class today fills in today's square.";
+  const coming = year != null && !shown;
+  const summary =
+    year == null
+      ? calendar.daysStudied
+        ? `${plural(calendar.daysStudied, "day")} in the last year, ${calendar.lastSevenDays} of the last 7.`
+        : mine
+          ? "A class today fills in today's square."
+          : "No days studied in the last year."
+      : earlier.isError
+        ? (
+            <>
+              The days in {year} didn't load.{" "}
+              <button type="button" className="font-semibold text-brand-ink hover:underline" onClick={() => void earlier.refetch()}>
+                Try again
+              </button>
+            </>
+          )
+        : coming
+          ? <SkeletonText className="w-40" />
+          : calendar.daysStudied
+            ? `${plural(calendar.daysStudied, "day")} in ${year}.`
+            : `No days studied in ${year}.`;
+  const pick = (next: string) => {
+    setView(next);
+    setPicked(null);
+  };
+  const views = years.length ? (
+    <Segmented label="Which days" variant="row" className="max-w-full" items={[{ value: LAST, label: "Last 12 months" }, ...years.map((y) => ({ value: String(y), label: String(y) }))]} value={view} onChange={pick} />
+  ) : null;
   return (
     <StudyDaysFrame
+      title={mine ? "Days you studied" : "Days studied"}
       summary={summary}
-      weeks={<Weeks calendar={calendar} picked={picked?.day ?? null} onPick={setPicked} />}
+      views={views}
+      weeks={
+        coming && !earlier.isError ? (
+          <Loading label={`Loading the days in ${year}`} className="min-w-0">
+            <SkeletonBlock className={cx("w-[calc(53*0.75rem+52*3px)] max-w-full rounded-md", STUDY_WEEKS_HEIGHT)} />
+          </Loading>
+        ) : (
+          <Weeks calendar={calendar} picked={picked?.day ?? null} onPick={setPicked} />
+        )
+      }
       readout={picked ? `${longDay(picked.day)}: ${picked.answers ? plural(picked.answers, "answer") : "nothing studied"}` : STUDY_HINT}
       months={<ByMonth months={calendar.byMonth} />}
     />

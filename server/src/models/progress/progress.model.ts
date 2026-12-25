@@ -4,8 +4,8 @@ import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import Progress from "#models/progress/progress.mongo.ts";
 import type { ProgressDoc } from "#models/progress/progress.mongo.ts";
-import { applyAnswers, dayKey } from "@retainlearn/core";
-import type { ClassInProgress, ClassMode, FlashcardProgress, GivenAnswer, ProgressView, QuestionProgress, ReportCardSet, SaveAnswers } from "@retainlearn/core";
+import { applyAnswers, dayKey, isFadingFlashcard } from "@retainlearn/core";
+import type { ClassInProgress, ClassMode, FlashcardProgress, GivenAnswer, ProgressView, QuestionProgress, ReportCardSet, SaveAnswers, When } from "@retainlearn/core";
 import type { StudySetOutline } from "#models/studySets/studySets.model.ts";
 import { isDuplicateKey, oid } from "#models/db.ts";
 
@@ -90,10 +90,11 @@ export type ProgressForRules = {
 
 // Your progress in every set you've started, as the report card shows it: its copied titles and counts (so no set is
 // read), what you've seen and answered, and the quizzes you've taken. Matched on the userId + setId index, then
-// reshaped by the database: each flashcard comes as when you saw it and when you missed it, without its recall-point
-// marks (up to 30 each), which the report card doesn't read and which would be most of the bytes.
-type ReportCardRow = Pick<ProgressDoc, "setId" | "setInfo" | "questions" | "quiz" | "lastAt"> & { flashcards: ReportCardSet["flashcards"] };
-export async function reportCardSets(userId: string): Promise<ReportCardSet[]> {
+// reshaped by the database: each flashcard as when you saw it, when you missed it and its recall-point marks. The marks
+// (up to 60 each) only count the flashcards fading on your day (when), and are left out of the answer: the report card
+// doesn't read them, and they'd be most of its bytes.
+type ReportCardRow = Pick<ProgressDoc, "setId" | "setInfo" | "questions" | "quiz" | "lastAt"> & { flashcards: Record<string, Pick<FlashcardProgress, "seenAt" | "missedOn" | "points">> };
+export async function reportCardSets(userId: string, when: When): Promise<ReportCardSet[]> {
   const docs = await Progress.aggregate<ReportCardRow>([
     // Sets you've studied: they carry the set's details (a progress made only to keep your order doesn't).
     { $match: { userId: oid(userId), "setInfo.category": { $exists: true } } },
@@ -106,7 +107,7 @@ export async function reportCardSets(userId: string): Promise<ReportCardSet[]> {
         lastAt: 1,
         flashcards: {
           $arrayToObject: {
-            $map: { input: { $objectToArray: { $ifNull: ["$flashcards", {}] } }, in: { k: "$$this.k", v: { seenAt: "$$this.v.seenAt", missedOn: "$$this.v.missedOn" } } },
+            $map: { input: { $objectToArray: { $ifNull: ["$flashcards", {}] } }, in: { k: "$$this.k", v: { seenAt: "$$this.v.seenAt", missedOn: "$$this.v.missedOn", points: "$$this.v.points" } } },
           },
         },
       },
@@ -119,11 +120,20 @@ export async function reportCardSets(userId: string): Promise<ReportCardSet[]> {
     subtopic: p.setInfo?.subtopic ?? "",
     flashcardCount: p.setInfo?.flashcards ?? 0,
     questionCount: p.setInfo?.questions ?? 0,
-    flashcards: p.flashcards ?? {},
+    flashcards: Object.fromEntries(Object.entries(p.flashcards ?? {}).map(([id, f]) => [id, { seenAt: f.seenAt, missedOn: f.missedOn }])),
+    fadingFlashcards: Object.values(p.flashcards ?? {}).filter((f) => isFadingFlashcard(f, when)).length,
     questions: p.questions ?? {},
     quiz: { started: p.quiz?.started ?? 0, finished: p.quiz?.finished ?? 0 },
     lastAt: p.lastAt ? new Date(p.lastAt).toISOString() : null,
   }));
+}
+
+// Flashcards deleted from a set leave everyone's progress in it, so none stays fading or missed (or counted) after:
+// one update. lean-ctx: it reads progress by setId, which no index leads with (deletions are rare, and production has
+// dozens of progress documents); index setId once there are many thousands.
+export async function forgetFlashcards(setId: string, ids: readonly string[]): Promise<void> {
+  if (!ids.length) return;
+  await Progress.updateMany({ setId: oid(setId) }, { $unset: Object.fromEntries(ids.map((id) => [`flashcards.${id}`, ""])) });
 }
 
 const FOR_RULES = { setId: 1, setInfo: 1, flashcards: 1, questions: 1, lastAt: 1 } as const;

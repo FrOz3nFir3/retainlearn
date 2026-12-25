@@ -86,3 +86,14 @@ test("a batch that arrives after its class's last one counts, without reopening 
   assert.equal((await progressOf(js)).classInProgress, null);
   assert.equal((await player())?.classLeft, null, "the coach won't mention a class left halfway");
 });
+
+test("a review saves each point's step, and drops the marks for points its card no longer has", async () => {
+  const cell = String(ids.cellCard);
+  const review = (seq: number, points: object[], keys?: string[]) =>
+    save(bio, { classKey: `review:steps${seq}`, mode: "review", seq: 1, finished: true, answers: [{ kind: "flashcard", itemId: cell, knew: true, ms: 1000, points, ...(keys ? { keys } : {}) }] });
+  await review(1, [{ key: "Cell›a", knew: true }, { key: "Cell›b", knew: false }]);
+  const first = (await progressOf(bio)).flashcards[cell]?.points ?? [];
+  assert.deepEqual(first.map((m) => [m.key, m.knew, m.level]), [["Cell›a", true, 1], ["Cell›b", false, 0]]);
+  await review(2, [{ key: "Cell›a", knew: true }], ["Cell›a"]);
+  assert.deepEqual((await progressOf(bio)).flashcards[cell]?.points?.map((m) => m.key), ["Cell›a"], "Cell›b was edited away");
+});

@@ -1,5 +1,6 @@
-// Someone's public profile (/profile/:username): who they are, the subjects they make study sets in, and the study sets
-// they made, a page at a time. Your own shows how others see it, with the way to edit it. A username that isn't
+// Someone's public profile (/profile/:username): who they are, the days they studied when they show them (asked afresh
+// each visit, so turning it off hides them at once; the page waits for it, so it doesn't push the rest down), the
+// subjects they make study sets in, and the study sets they made, a page at a time. Your own shows how others see it, with the way to edit it. A username that isn't
 // anyone's (changed, or the account deleted) says so.
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "#app/hooks.ts";
@@ -11,7 +12,8 @@ import { SkeletonText } from "#components/ui/Skeleton.tsx";
 import { selectCurrentUser } from "#app/authSlice.ts";
 import { subjectPath } from "#features/campus/subjects.ts";
 import { plural } from "#utils/format.ts";
-import { useGetAuthoredSetsQuery, useGetPublicProfileQuery } from "./profileApi.ts";
+import { StudyDays } from "#features/report-card/StudyDays.tsx";
+import { useGetAuthoredSetsQuery, useGetPublicProfileQuery, useGetPublicStudyDaysQuery } from "./profileApi.ts";
 import { AuthoredSetCard, AuthoredSetsSkeleton, IdentityCard, SETS_GRID } from "./ProfileSkeleton.tsx";
 import { PUBLIC_SETS_HEADING, PublicProfileSkeleton } from "./PublicProfileSkeleton.tsx";
 
@@ -22,6 +24,7 @@ export default function PublicProfile() {
   const page = Math.max(1, Math.floor(Number(params.get("page"))) || 1);
   const profile = useGetPublicProfileQuery(username);
   const sets = useGetAuthoredSetsQuery({ username, page }, { skip: !profile.data });
+  const days = useGetPublicStudyDaysQuery(username, { refetchOnMountOrArgChange: true });
   const me = useAppSelector(selectCurrentUser);
   if (profile.isError) {
     const missing = (profile.error as { status?: unknown }).status === 404;
@@ -46,7 +49,7 @@ export default function PublicProfile() {
       </Page>
     );
   }
-  if (!profile.data) return <PublicProfileSkeleton />;
+  if (!profile.data || days.isLoading) return <PublicProfileSkeleton />;
   const { name } = profile.data;
   const isMe = me?.username === profile.data.username;
   const base = `/profile/${encodeURIComponent(profile.data.username)}`;
@@ -65,6 +68,7 @@ export default function PublicProfile() {
         }
       />
       {isMe && <p className="mt-2 text-sm text-ink/65">This is how other people see your profile.</p>}
+      {days.data && "today" in days.data && <StudyDays days={days.data.days} today={days.data.today} mine={false} />}
       {(profile.data.subjects?.length ?? 0) > 0 && (
         <section aria-labelledby="subjects-title">
           <h2 id="subjects-title" className={PUBLIC_SETS_HEADING}>

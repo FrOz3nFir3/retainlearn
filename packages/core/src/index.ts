@@ -3,6 +3,7 @@
 export * from "./types.ts";
 export * from "./days.ts";
 export * from "./playerCards.ts";
+export * from "./recallGaps.ts";
 export * from "./answers.ts";
 export * from "./progress.ts";
 export * from "./timetable.ts";

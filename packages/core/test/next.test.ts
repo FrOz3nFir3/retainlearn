@@ -115,3 +115,22 @@ test("a set of questions only shows quizzes, whatever the view", () => {
   assert.equal(p.view, "quiz");
   assert.equal(p.next?.label, "Quiz round 1");
 });
+
+// The first n flashcards known once, 10 days ago: each is due back (3 days at the first step).
+const fadingFirst = (n: number) =>
+  Object.fromEntries(set.flashcards.slice(0, n).map((f) => [f._id, { seenAt: noon("2026-11-14"), missedOn: null, points: [{ key: "s›a", knew: true, at: noon("2026-11-14"), level: 1 }] }]));
+
+test("fading flashcards come after what you missed and before the next round, a class's worth at a time", () => {
+  const p = plan({ flashcards: fadingFirst(2) });
+  assert.equal(p.next?.kind, "fading");
+  assert.equal(p.next?.label, "Keep 2 flashcards fresh");
+  assert.equal(p.next?.note, "Before they fade");
+  assert.deepEqual(p.next?.action, { mode: "review", due: true });
+  assert.equal(p.currentTag, "Next round");
+  assert.equal(plan({ flashcards: fadingFirst(8) }).next?.label, "Keep 4 flashcards fresh", "what one class takes, not the pile");
+
+  const missedToo = plan({ flashcards: { ...fadingFirst(2), "s-f5": { seenAt: noon("2026-11-20"), missedOn: "2026-11-20" } } });
+  assert.equal(missedToo.next?.kind, "missed");
+  assert.equal(missedToo.others[0]?.kind, "fading");
+  assert.notEqual(plan({ flashcards: fadingFirst(2) }, "quiz").next?.kind, "fading", "Quiz only: no reviews");
+});

@@ -103,3 +103,64 @@ test(`never more than ${CLASSES_A_DAY} classes a day`, () => {
   const progress = Object.fromEntries(sets.map((s) => [s._id, { flashcards: reviewedFirst(s, 2, "2026-11-19"), lastAt: noon(today) }]));
   assert.equal(plan(sets, progress, ["Programming", "Physics", "Chemistry"]).length, CLASSES_A_DAY);
 });
+
+// A set's first n flashcards known once, 10 days ago: each is due back (3 days at the first step).
+const fadingFirst = (set: ReturnType<typeof makeSet>, n: number) =>
+  Object.fromEntries(set.flashcards.slice(0, n).map((f) => [f._id, { seenAt: noon("2026-11-11"), missedOn: null, points: [{ key: "s›a", knew: true, at: noon("2026-11-11"), level: 1 }] }]));
+
+test("fading flashcards count 2 each and bring back a short review of them", () => {
+  assert.deepEqual(briefly(plan([js1], { js1: { flashcards: fadingFirst(js1, 3) } }, ["Programming"])), [["js1", "review", { kind: "fadingFlashcards", n: 3 }]]);
+});
+
+test("a backlog of fading flashcards says what one class takes, never the whole pile", () => {
+  const big = makeSet("big", "Programming", 200, 0);
+  assert.deepEqual(plan([big], { big: { flashcards: fadingFirst(big, 200) } }, ["Programming"])[0]?.why, { kind: "fadingFlashcards", n: 4 });
+});
+
+test("a backlog of fading flashcards weighs only what one class takes, so what you missed still gets its class", () => {
+  // big: 30 fading, but one class takes 4 (8); js1: 5 missed (15); chem: 2 of 6 seen, to carry on. All studied yesterday.
+  const big = makeSet("big", "Programming", 30, 0);
+  const yesterday = noon("2026-11-20");
+  const progress = {
+    big: { flashcards: fadingFirst(big, 30), lastAt: yesterday },
+    js1: { flashcards: { ...reviewedFirst(js1, 10), ...reviewedFirst(js1, 5, "2026-11-19") }, lastAt: yesterday },
+    chem: { flashcards: reviewedFirst(chem, 2), lastAt: yesterday },
+  };
+  assert.deepEqual(briefly(plan([big, js1, chem], progress, ["Programming", "Chemistry"]))[0], ["js1", "reviewMissed", { kind: "missed", n: 5 }]);
+});
+
+test("one class a day moves you forward while there's something to move on to", () => {
+  const progress = { js1: { flashcards: reviewedFirst(js1, 2, "2026-11-19") }, phy: { flashcards: reviewedFirst(phy, 2, "2026-11-19") }, chem: { flashcards: reviewedFirst(chem, 2) } };
+  assert.deepEqual(briefly(plan([js1, phy, chem], progress, ["Programming", "Physics", "Chemistry"])), [
+    ["js1", "reviewMissed", { kind: "missed", n: 2 }],
+    ["chem", "review", { kind: "continue", n: 2, of: 6 }],
+  ]);
+});
+
+test("with nothing to move on to, both classes may keep things fresh", () => {
+  const progress = { js1: { flashcards: reviewedFirst(js1, 2, "2026-11-19") }, phy: { flashcards: reviewedFirst(phy, 2, "2026-11-19") } };
+  const done = (set: ReturnType<typeof makeSet>) => ({ ...set, flashcards: set.flashcards.slice(0, 2), questions: [] });
+  assert.deepEqual(briefly(plan([done(js1), done(phy)], progress, ["Programming", "Physics"])).map(([id, mode]) => [id, mode]), [
+    ["js1", "reviewMissed"],
+    ["phy", "reviewMissed"],
+  ]);
+});
+
+test("your path's step moves you forward, so the other class can keep things fresh", () => {
+  const path = { setId: "chem", category: "Chemistry", mode: "review" as const, n: 1, of: 3, title: "Basics", step: null };
+  const progress = { js1: { flashcards: reviewedFirst(js1, 2, "2026-11-19") }, phy: { flashcards: reviewedFirst(phy, 2) } };
+  const periods = planDay({ sets: [js1, phy, chem], progress, subjects: ["Programming", "Physics", "Chemistry"], today, timeZone: IST, path });
+  assert.deepEqual(briefly(periods).map(([id, mode]) => [id, mode]), [
+    ["chem", "review"],
+    ["js1", "reviewMissed"],
+  ]);
+});
+
+test("the class that moves you forward says why it's there, not the reason it set aside", () => {
+  // phy: 5 misses (15) and 3 days quiet (6); js1: 10 misses (30) goes first, so phy's class is for being quiet.
+  const progress = { js1: { flashcards: reviewedFirst(js1, 10, "2026-11-19") }, phy: { flashcards: reviewedFirst(phy, 5, "2026-11-19"), lastAt: noon("2026-11-18") } };
+  assert.deepEqual(briefly(plan([js1, phy], progress, ["Programming", "Physics"])), [
+    ["js1", "reviewMissed", { kind: "missed", n: 10 }],
+    ["phy", "review", { kind: "cold", n: 3 }],
+  ]);
+});

@@ -9,7 +9,7 @@ const SET = "0".repeat(23) + "1";
 const campus = (over: { player?: Partial<Campus["player"]>; timetable?: Campus["timetable"]; fading?: Campus["fading"]; subjects?: Campus["subjects"] } = {}): Campus => ({
   day: DAY,
   player: {
-    settings: { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, timeZone: "Asia/Kolkata" },
+    settings: { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, showStudyDays: false, timeZone: "Asia/Kolkata" },
     coach: { heard: null, quiet: null, toured: true, days: null, awayUntil: null, pick: null },
     xp: 0,
     level: 1,
@@ -91,6 +91,12 @@ test("a class left halfway today: carried on in its round", () => {
   const lines = coachLines(campus({ player: { classLeft: { setId: SET, key: "quiz:2:abc", day: DAY, mode: "quiz", category: "Programming", subtopic: "Fundamentals", index: 2, of: 5 } } }), "lee");
   assert.equal(lines[0]?.text, "You left Fundamentals halfway, at 2 of 5 answered. Pick it up where you were?");
   assert.deepEqual(lines[0]?.act, { label: "Carry on", to: `/study-sets/${SET}/quiz?round=2`, category: "Programming" });
+});
+
+test("fading flashcards left halfway: carried on in the same short class", () => {
+  const left = { setId: SET, key: "review:due:abc", day: DAY, mode: "review" as const, category: "Programming", subtopic: "Fundamentals", index: 1, of: 3 };
+  const act = coachLines(campus({ player: { classLeft: left } }), "lee")[0]?.act;
+  assert.deepEqual(act, { label: "Carry on", to: `/study-sets/${SET}/review?due=1`, category: "Programming" });
 });
 
 test("a path step's class left halfway: carried on in the step, when it's your path's current step on that set", () => {

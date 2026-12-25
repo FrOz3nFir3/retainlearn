@@ -45,6 +45,7 @@ const CHECKS = [
   { check: "class-progress", fresh: true },
   { check: "class-formats", fresh: true },
   { check: "study-days", fresh: true },
+  { check: "fading-flashcards", fresh: true },
   { check: "up-next", fresh: true },
   { check: "editor", fresh: true },
   { check: "suggestions-and-profiles", fresh: true },

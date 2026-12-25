@@ -88,6 +88,8 @@ export function whySaid(why: Why, category: string | undefined): string {
       return `${why.n === 1 ? "Something you missed is" : `${why.n} things you missed are`} due back.`;
     case "fading":
       return `${why.n === 1 ? "One of its player cards is" : `${why.n} of its player cards are`} fading.`;
+    case "fadingFlashcards":
+      return "A few of its flashcards are fading.";
     case "cold":
       return `You haven't been in for ${plural(why.n, "day")}.`;
     case "continue":
@@ -134,12 +136,14 @@ function periodLine(p: Campus["timetable"][number], i: number, campus: Campus): 
   };
 }
 
-// A class left halfway today, as its address carries it on: its round, a mixed quiz, or a step of the path you follow
-// (a step's picked flashcards, or testing out of it), when it's the path's current step, on that set: the class's key
-// doesn't say which step. One of picked items (a retry, say) isn't offered: its items are named in its own address.
+// A class left halfway today, as its address carries it on: its round, a mixed quiz, the fading flashcards, or a step
+// of the path you follow (a step's picked flashcards, or testing out of it), when it's the path's current step, on that
+// set: the class's key doesn't say which step. One of picked items (a retry, say) isn't offered: its items are named in
+// its own address.
 const carryOnPath = (left: NonNullable<Campus["player"]["classLeft"]>, mode: ClassMode, path: Campus["player"]["path"]): string | null => {
   const round = left.key.split(":")[1] ?? "";
   if (round === "mix") return `${classPath(left.setId, mode)}?mix=1`;
+  if (round === "due") return `${classPath(left.setId, mode)}?due=1`;
   const current = path?.current?.setId === left.setId ? path.current : null;
   if (round === "step") return current?.step ? periodPath({ setId: left.setId, mode, step: current.step }) : null;
   if (round === "testout") return path && current ? testOutHref(path._id, left.setId, current.stepId) : null;

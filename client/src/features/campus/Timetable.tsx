@@ -33,6 +33,8 @@ function whyText(why: Why): string {
       return `${why.n} missed, due back`;
     case "fading":
       return `${plural(why.n, "player card")} fading`;
+    case "fadingFlashcards":
+      return `Keep ${plural(why.n, "flashcard")} fresh`;
     case "cold":
       return `${plural(why.n, "day")} since you studied it`;
     case "continue":

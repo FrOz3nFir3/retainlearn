@@ -2,6 +2,7 @@
 // section's box, and a study set someone made; and your Display and coach sections' rows. Loaded with the app, so
 // /profile shows it the moment it's opened; your details come with the session, so the page itself only waits for the
 // sets you made (their list's placeholder is here too) and your campus (Display's campus and sky, and your coach).
+import { useId } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { Sky } from "@retainlearn/core";
@@ -38,6 +39,25 @@ const row = (title: string, hint: string, choice: ReactNode) => (
     {choice}
   </div>
 );
+
+// Showing the days you studied on your public profile (Data and privacy): a checkbox (guide: switch, without the switch
+// attribute most browsers don't have yet), saved as it's ticked. The skeleton's is unticked, and can't be used.
+export function StudyDaysChoice({ checked, disabled = false, onChange }: { checked: boolean; disabled?: boolean; onChange?: (on: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="mt-3 flex items-start gap-3">
+      <input id={id} type="checkbox" aria-describedby={`${id}-hint`} className="mt-0.5 size-4 shrink-0 accent-brand" checked={checked} disabled={disabled} onChange={(e) => onChange?.(e.target.checked)} />
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-semibold">
+          Show the days I studied on my public profile
+        </label>
+        <p id={`${id}-hint`} className="text-xs text-pretty text-ink/65">
+          Shows which days you studied in the last year and how many answers, not what you studied.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 // Display's rows: the campus in 3D or as the 2D map, the theme, and the 3D campus's sky. Where WebGL doesn't run, the
 // campus is the 2D map, with no switch on it and no sky, so only the theme's row shows.
@@ -202,6 +222,7 @@ export function ProfileSkeleton() {
             <SkeletonText className="w-full" />
             <SkeletonText className="w-2/3" />
           </p>
+          <StudyDaysChoice checked={false} disabled />
           <p className="mt-3 text-xs">
             <SkeletonText className="w-56" />
           </p>

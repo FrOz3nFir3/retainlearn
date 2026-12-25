@@ -1,11 +1,12 @@
 // A subject's study sets as its page shows them, with your progress in each taken from your report card (no request of
 // its own), worked out with the shared rules so the page agrees with the report card, the campus and the classroom. A
-// set is counted with its live counts, as the campus counts it.
+// set is counted with its live counts, as the campus counts it. fadingFlashcards: counted on the server, from marks the
+// report card doesn't send.
 import { fadingCount, groupsTopics, largestFirst, sameTopic, studiesTopic, studySetStats, studySetStatus, subjectStats, topicKey, topicsOf } from "@retainlearn/core";
 import type { ReportCard, StudySet, StudySetStats, StudySetStatus, Subject, SubjectSet, SubjectStats, TopicCount, When } from "@retainlearn/core";
 import { ROOMS_PER_FLOOR } from "#features/campus/scene/layout.ts";
 
-export type Room = { set: SubjectSet; stats: StudySetStats; status: StudySetStatus; fading: number };
+export type Room = { set: SubjectSet; stats: StudySetStats; status: StudySetStatus; fading: number; fadingFlashcards: number };
 export type SubjectProgress = { rooms: Room[]; stats: SubjectStats };
 
 const counted = (category: string, set: SubjectSet): StudySet => ({ _id: set._id, category, flashcards: set.flashcards, questions: set.questions });
@@ -18,7 +19,8 @@ export function subjectProgress(subject: Subject, card: ReportCard | null, when:
     const counts = sets[i] ?? counted(subject.name, set);
     const stats = studySetStats(counts, progress[set._id], when);
     const fading = fadingCount(counts, progress[set._id], when);
-    return { set, stats, status: studySetStatus(stats, fading), fading };
+    const fadingFlashcards = progress[set._id]?.fadingFlashcards ?? 0;
+    return { set, stats, status: studySetStatus(stats, fading, fadingFlashcards), fading, fadingFlashcards };
   });
   return { rooms, stats: subjectStats(sets, progress, when) };
 }
@@ -28,13 +30,13 @@ const missedIn = (r: Room) => r.stats.missedFlashcards + r.stats.missedQuestions
 const mostOf = (rooms: readonly Room[], count: (r: Room) => number): Room | undefined =>
   rooms.reduce<Room | undefined>((best, r) => (!best || count(r) > count(best) ? r : best), undefined);
 
-// Which set is next in this subject (paths aside): the one with the most missed, then the most fading, then the one
-// you're furthest into that still has flashcards to see, then the first not started. null when there's nothing to go
-// back to and nothing new. Its Up next says what the class is (classroom/UpNext.tsx).
+// Which set is next in this subject (paths aside): the one with the most missed, then the most fading (player cards and
+// flashcards), then the one you're furthest into that still has flashcards to see, then the first not started. null
+// when there's nothing to go back to and nothing new. Its Up next says what the class is (classroom/UpNext.tsx).
 export function upNextHere(rooms: readonly Room[]): Room | null {
   return (
     mostOf(rooms.filter((r) => r.status.key === "missed"), missedIn) ??
-    mostOf(rooms.filter((r) => r.status.key === "fading"), (r) => r.fading) ??
+    mostOf(rooms.filter((r) => r.status.key === "fading"), (r) => r.fading + r.fadingFlashcards) ??
     mostOf(rooms.filter((r) => r.stats.started && r.stats.unreviewed > 0), (r) => r.stats.explored) ??
     rooms.find((r) => !r.stats.started && !r.stats.empty) ??
     null

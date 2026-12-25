@@ -52,12 +52,14 @@ export type Theme = (typeof THEMES)[number];
 export const SKIES = ["auto", "morning", "afternoon", "evening", "night"] as const;
 export type Sky = (typeof SKIES)[number];
 // extraTime: x1.5 on every answer clock in the stadium (the daily penalties still score speed against the standard time).
+// showStudyDays: the days you studied on your public profile (off unless you turn it on).
 export const SettingsPatch = z.object({
   studyView: z.enum(STUDY_VIEWS).optional(),
   theme: z.enum(THEMES).optional(),
   view3d: z.boolean().nullable().optional(),
   sky: z.enum(SKIES).optional(),
   extraTime: z.boolean().optional(),
+  showStudyDays: z.boolean().optional(),
 });
 export type SettingsPatchBody = z.input<typeof SettingsPatch>;
 
@@ -89,11 +91,12 @@ export type CoachPatchBody = z.input<typeof CoachPatch>;
 
 const ms = z.number().int().min(0).max(3_600_000); // how long it took to answer, up to an hour
 // A recall point's key comes from the answer's text (its section and first words), under 150 characters. format: how
-// a class asked it, when not the usual way (answers.ts), on a question and on each recall point.
+// a class asked it, when not the usual way (answers.ts), on a question and on each recall point. A flashcard's keys:
+// all its points as they are now, so marks for points edited away are dropped.
 const RecallPoint = z.object({ key: z.string().min(1).max(160), knew: z.boolean(), format: z.enum(POINT_FORMATS).optional() });
 export const ClassAnswer = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("question"), itemId: ObjectIdHex, correct: z.boolean(), ms, format: z.enum(QUESTION_FORMATS).optional() }),
-  z.object({ kind: z.literal("flashcard"), itemId: ObjectIdHex, knew: z.boolean(), points: z.array(RecallPoint).max(MAX_RECALL_POINTS).default([]), ms }),
+  z.object({ kind: z.literal("flashcard"), itemId: ObjectIdHex, knew: z.boolean(), points: z.array(RecallPoint).max(MAX_RECALL_POINTS).default([]), keys: z.array(z.string().min(1).max(160)).max(MAX_RECALL_POINTS).optional(), ms }),
 ]);
 
 // POST /api/study-sets/:id/answers: a class's answers, sent a few at a time as the class goes, so leaving halfway
@@ -198,6 +201,7 @@ export type ReportCardSet = {
   flashcardCount: number;
   questionCount: number;
   flashcards: Record<string, Pick<FlashcardProgress, "seenAt" | "missedOn">>; // without the recall-point marks, which it doesn't read
+  fadingFlashcards: number; // the flashcards with a point due back (recallGaps.ts), counted from those marks
   questions: Record<string, QuestionProgress>;
   quiz: { started: number; finished: number };
   lastAt: string | null;
@@ -210,6 +214,8 @@ export const STUDY_DAYS = 53 * 7;
 // skills: the paths' skills you've earned, each with its path's title as it was, the earliest first.
 // trophies: from timed matches against bots, in every topic of the stadium.
 // days: the days you studied in the last STUDY_DAYS (today the last of them), the oldest first.
+// years: each year before this one that you studied in (from your first day), the newest first, for the days in it
+// (StudyDaysQuery).
 export type ReportCard = {
   xp: number;
   level: number;
@@ -219,7 +225,18 @@ export type ReportCard = {
   sets: ReportCardSet[];
   skills: { pathId: string; title: string; at: string }[];
   days: StudyDay[];
+  years: number[];
 };
+
+// GET /api/report-card/days?year=2025: the days you studied in a year (1 January to 31 December, on your own calendar
+// as each day was saved), the oldest first, for the report card's earlier years.
+export const StudyDaysQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
+export type StudyDaysReply = { days: StudyDay[] };
+
+// GET /api/users/:username/days: the days someone studied in the last STUDY_DAYS, on their public profile, when they
+// show them (showStudyDays), with their today (their own calendar); days null when they don't. Which days and how many
+// answers, never what was studied.
+export type PublicStudyDays = { days: null } | { days: StudyDay[]; today: Day };
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
 // first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any
@@ -445,7 +462,7 @@ export type CampusSubject = {
 export type Campus = {
   day: Day;
   player: {
-    settings: { view3d: boolean | null; look: string; sky: string; theme: string; studyView: string; extraTime: boolean; timeZone: string };
+    settings: { view3d: boolean | null; look: string; sky: string; theme: string; studyView: string; extraTime: boolean; showStudyDays: boolean; timeZone: string };
     coach: { heard: string | null; quiet: string | null; toured: boolean; days: number[] | null; awayUntil: Day | null; pick: CoachPick | null };
     xp: number;
     level: number;

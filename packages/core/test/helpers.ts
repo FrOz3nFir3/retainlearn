@@ -22,8 +22,9 @@ type MadeSet = ReturnType<typeof makeSet>;
 // The same set as counted in progress.setInfo and the category list.
 export const counted = (set: MadeSet) => ({ _id: set._id, category: set.category, flashcards: set.flashcards.length, questions: set.questions.length });
 
-// A flashcard reviewed on the 15th, and missed on a day, or not.
-export const seen = (missedOn: string | null = null) => ({ seenAt: noon("2026-11-15"), missedOn, points: [] });
+// A flashcard reviewed on the 15th, and missed on a day, or not. Known whole at the last step, so it isn't back for months
+// (recallGaps.ts): a test about fading flashcards makes its own.
+export const seen = (missedOn: string | null = null) => ({ seenAt: noon("2026-11-15"), missedOn, points: [{ key: "(whole)", knew: missedOn == null, at: noon("2026-11-15"), level: 6 }] });
 
 // The set's first n flashcards reviewed, each missed on a day, or not.
 export const reviewedFirst = (set: MadeSet, n: number, missedOn: string | null = null) =>

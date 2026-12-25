@@ -114,7 +114,7 @@ function ReportCardView({ card }: { card: ReportCardData }) {
   return (
     <Page title="Report card" eyebrow="Your progress" back={false}>
       <Overview values={tileValues(card, totals)} />
-      <StudyDays days={card.days} today={when.today} />
+      <StudyDays days={card.days} today={when.today} years={card.years} />
       <StudySets sets={sets} notice={notice} onQuizReport={setReportFor} />
       <SkillsSection skills={card.skills} path={campus.data?.player.path ?? null} />
       {reporting && (

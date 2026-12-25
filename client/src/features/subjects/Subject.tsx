@@ -146,11 +146,11 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   const stepRoom = step ? rooms.find((r) => r.set._id === step.set._id) : undefined;
   // Up next here: your path's current step when it's here, else this subject's most pressing set. What it starts, as
   // the classroom's Up next button: a picked step's own class, Training for a set whose player cards are fading, else
-  // the class its classroom would start, worked out from its content and your progress, fetched as the page opens
-  // (useUpNext: its skeleton until then).
+  // the class its classroom would start (for flashcards fading, the short class that keeps them fresh), worked out from
+  // its content and your progress, fetched as the page opens (useUpNext: its skeleton until then).
   const nextRoom = signedIn ? (stepRoom ?? upNextHere(yours)) : null;
   const stepClass = path && step && stepRoom && step.step.flashcardIds != null ? pickedClass(path._id, step) : null;
-  const own: UpNextView | null = !nextRoom ? null : stepClass ? { to: stepClass.href, icon: stepClass.icon, label: stepClass.label, note: stepClass.note } : nextRoom.status.key === "fading" ? trainingFor(subject.name, nextRoom) : null;
+  const own: UpNextView | null = !nextRoom ? null : stepClass ? { to: stepClass.href, icon: stepClass.icon, label: stepClass.label, note: stepClass.note } : nextRoom.fading > 0 ? trainingFor(subject.name, nextRoom) : null;
   const upNext = useUpNext(nextRoom && !own ? nextRoom.set._id : null);
   const upNextButton = own ?? upNext.next;
   const attention = signedIn ? alsoNeedsAttention(yours, nextRoom) : [];
@@ -572,7 +572,7 @@ const trainingFor = (subject: string, room: Room): UpNextView => ({
 const ROW = "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left hover:bg-ink/3 focus-visible:outline-2 focus-visible:outline-brand-ink disabled:cursor-default";
 function AttentionRow({ room, title, subject, classes }: { room: Room; title: string; subject: string; classes: ReturnType<typeof useNextClass> }) {
   const { set, status } = room;
-  const training = status.key === "fading";
+  const training = room.fading > 0; // player cards fading (flashcards fading only: its next class keeps them fresh)
   const inside = (
     <>
       <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand/8 text-brand-ink">
@@ -639,7 +639,7 @@ function RoomCard({ room, subject, signedIn, classes, badge, grouped = false }: 
       )}
       {signedIn && !stats.empty && (
         <div className={cx("pt-3", !stats.started && "mt-auto")}>
-          {status.key === "fading" ? (
+          {room.fading > 0 ? (
             <Link to={trainingFor(subject, room).to} aria-label={`Training for ${set.subtopic}: ${status.label}`} className={cx(buttonClass("quiet", "sm"), "relative z-1 w-full justify-start!")}>
               <Icon name="clock" className="size-4 shrink-0" />
               Training

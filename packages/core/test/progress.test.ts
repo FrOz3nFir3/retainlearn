@@ -141,6 +141,9 @@ test("a study set shows one status, the most useful first", () => {
   assert.deepEqual(studySetStatus(with_({ mastery: 0.9 }), 2), { key: "fading", label: "2 fading" }, "fading comes before mastered");
   assert.deepEqual(studySetStatus(with_({ mastery: MASTERED })), { key: "mastered", label: "Mastered" });
   assert.deepEqual(studySetStatus(with_({})), { key: "inProgress", label: "In progress" });
+  assert.deepEqual(studySetStatus(with_({ mastery: 0.9 }), 0, 5), { key: "fading", label: "Fading" }, "fading flashcards: no number, never a pile");
+  assert.deepEqual(studySetStatus(with_({}), 3, 5), { key: "fading", label: "3 fading" }, "player cards keep their count");
+  assert.deepEqual(studySetStatus(with_({ missedFlashcards: 1 }), 0, 5), { key: "missed", label: "1 missed" });
 });
 
 test("fading player cards are counted per set, and per topic as today's activity keeps them", () => {

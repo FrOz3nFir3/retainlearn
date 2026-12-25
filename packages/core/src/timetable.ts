@@ -5,17 +5,22 @@
 // The rule, as spaced repetition does it (what's about to be forgotten first, wherever it is), with every subject
 // getting its turn. Each study set is scored:
 // - what you missed that's due back (missed before today: today's misses wait a day), 3 each;
-// - fading player cards, 2 each;
+// - fading player cards, 2 each, and fading flashcards (a recall point due back: recallGaps.ts), 2 each up to what one
+//   class takes (4);
 // - a set you haven't been in for 3 days or more, 2 a day, up to 40 (so a quiet subject climbs back);
 // - a subject you added but never started, 10 for each of its sets (so it gets introduced);
 // - a subject already on today's timetable counts for less (x0.6), so the others get their turn.
 // With nothing scoring, it carries on where you're furthest through (in another subject first), or starts something
-// new. Each period says why it's there, for the timetable bar and the coach.
+// new. One class a day moves you forward: once a class keeps things fresh (what you missed, fading cards or
+// flashcards), the next goes to a quiet set, carrying on or something new, and only with none of those to go to may it
+// keep things fresh too (your path's step moves you forward). Each period says why it's there, for the timetable bar
+// and the coach.
 //
 // Your path's current step is the first period (paths), and a match the last (the stadium: two classes and a
 // match): a match in your stadium topic once you hold enough of your player cards there, else that topic's daily
 // penalties. Any match or the penalties ticks it off.
 import { fadingCount, studySetStats } from "./progress.ts";
+import { COMEBACK_CARDS, fadingFlashcardCount } from "./recallGaps.ts";
 import type { ProgressBySet, StudySetStats } from "./progress.ts";
 import type { Day, StudySet } from "./types.ts";
 
@@ -27,6 +32,7 @@ export const CLASS_MODES = ["review", "quiz", "reviewMissed", "retryMissed"] as 
 export type ClassMode = (typeof CLASS_MODES)[number];
 export type Why =
   | { kind: "missed" | "fading" | "cold"; n: number } // n: items due back, player cards fading, or days away
+  | { kind: "fadingFlashcards"; n: number } // n: the fading flashcards its class takes (never the whole pile)
   | { kind: "continue"; n: number; of: number } // n of the set's flashcards reviewed
   | { kind: "new" }
   | { kind: "path"; n: number; of: number; title: string } // step n of your path's of, in the path titled so
@@ -46,20 +52,28 @@ export type PathPeriod = { setId: string; category: string; mode: ClassMode; n: 
 
 type Reason = { score: number; mode: ClassMode; why: Why };
 
-// How much a study set needs you today, and the main reason.
-function need(st: StudySetStats, fading: number, subjectStarted: boolean): { score: number; main: Reason } {
+// The reasons that keep things fresh rather than move you forward.
+const KEEP_FRESH = new Set<Why["kind"]>(["missed", "fading", "fadingFlashcards"]);
+
+// How much a study set needs you today, and the main reason. forwardOnly: only the reasons that move you forward.
+function need(st: StudySetStats, fading: number, fadingFlashcards: number, subjectStarted: boolean, forwardOnly: boolean): { score: number; main: Reason } {
   const due = st.dueFlashcards + st.dueQuestions;
   const daysAgo = st.daysAgo ?? 0;
   const cold = st.started && daysAgo >= W.coldFrom ? Math.min(W.coldMax, W.coldPerDay * daysAgo) : 0;
   const fresh = !st.started && !st.empty && !subjectStarted ? W.unstarted : 0;
   const first: ClassMode = st.flashcards ? "review" : "quiz";
-  const reasons: [Reason, ...Reason[]] = [
+  // Fading flashcards weigh what one class takes (up to COMEBACK_CARDS), never the whole backlog: after time away (or
+  // marks saved before steps were kept) a big pile would otherwise keep what you missed off the timetable for weeks.
+  const comeback = Math.min(fadingFlashcards, COMEBACK_CARDS);
+  const all: [Reason, ...Reason[]] = [
     { score: W.missed * due, mode: st.dueFlashcards ? "reviewMissed" : "retryMissed", why: { kind: "missed", n: due } },
     { score: W.fading * fading, mode: "quiz", why: { kind: "fading", n: fading } },
+    { score: W.fading * comeback, mode: "review", why: { kind: "fadingFlashcards", n: comeback } },
     { score: cold, mode: first, why: { kind: "cold", n: daysAgo } },
     { score: fresh, mode: first, why: { kind: "new" } },
   ];
-  const main = reasons.reduce((a, b) => (b.score > a.score ? b : a));
+  const reasons = all.map((r) => (forwardOnly && KEEP_FRESH.has(r.why.kind) ? { ...r, score: 0 } : r));
+  const main = reasons.reduce((a, b) => (b.score > a.score ? b : a), reasons[0] as Reason);
   return { score: reasons.reduce((n, r) => n + r.score, 0), main };
 }
 
@@ -110,7 +124,7 @@ function planClasses({
     .filter((set) => subjects.includes(set.category))
     .map((set) => {
       const p = progress[String(set._id)];
-      return { st: studySetStats(set, p, when), fading: fadingCount(set, p, when) };
+      return { st: studySetStats(set, p, when), fading: fadingCount(set, p, when), fadingFlashcards: fadingFlashcardCount(set, p, when) };
     });
   const startedSubjects = new Set(rooms.filter(({ st }) => st.started).map(({ st }) => st.category));
   const periods: ClassPeriod[] = [];
@@ -129,12 +143,18 @@ function planClasses({
 
   while (periods.length < CLASSES_A_DAY) {
     const open = rooms.filter(({ st }) => !usedSets.has(st.setId) && !st.empty);
-    let best: { st: StudySetStats; weighted: number; main: Reason } | null = null;
-    for (const { st, fading } of open) {
-      const { score, main } = need(st, fading, startedSubjects.has(st.category));
-      const weighted = score * (usedSubjects.has(st.category) ? W.sameSubject : 1);
-      if (weighted > 0 && (!best || weighted > best.weighted)) best = { st, weighted, main };
-    }
+    const bestOf = (forwardOnly: boolean) => {
+      let best: { st: StudySetStats; weighted: number; main: Reason } | null = null;
+      for (const { st, fading, fadingFlashcards } of open) {
+        const { score, main } = need(st, fading, fadingFlashcards, startedSubjects.has(st.category), forwardOnly);
+        const weighted = score * (usedSubjects.has(st.category) ? W.sameSubject : 1);
+        if (weighted > 0 && (!best || weighted > best.weighted)) best = { st, weighted, main };
+      }
+      return best;
+    };
+    // Once a class keeps things fresh, the next moves you forward if anything can.
+    const freshTaken = periods.some((p) => KEEP_FRESH.has(p.why.kind));
+    const best = bestOf(freshTaken);
     if (best) {
       add(best.st, best.main.mode, best.main.why);
       continue;
@@ -146,8 +166,14 @@ function planClasses({
       .sort((a, b) => Number(usedSubjects.has(a.category)) - Number(usedSubjects.has(b.category)) || b.explored - a.explored)[0];
     const fresh = open.find(({ st }) => !st.started)?.st;
     const pick = going ?? fresh;
-    if (!pick) break;
-    add(pick, pick.flashcards ? "review" : "quiz", going ? { kind: "continue", n: going.reviewed, of: going.flashcards } : { kind: "new" });
+    if (pick) {
+      add(pick, pick.flashcards ? "review" : "quiz", going ? { kind: "continue", n: going.reviewed, of: going.flashcards } : { kind: "new" });
+      continue;
+    }
+    // Nothing to move on to: another class may keep things fresh.
+    const again = freshTaken ? bestOf(false) : null;
+    if (!again) break;
+    add(again.st, again.main.mode, again.main.why);
   }
   return periods;
 }
