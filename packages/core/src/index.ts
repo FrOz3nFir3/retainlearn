@@ -22,4 +22,5 @@ export * from "./coaches.ts";
 export * from "./rewards.ts";
 export * from "./schemas.ts";
 export * from "./studySetChanges.ts";
+export * from "./pageHeads.ts";
 export * from "./api.ts";

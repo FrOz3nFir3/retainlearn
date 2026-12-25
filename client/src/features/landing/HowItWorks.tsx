@@ -22,7 +22,7 @@ const STEPS: { title: string; body: string; picture: ReactNode }[] = [
   },
   {
     title: "What you miss comes back",
-    body: "Your timetable picks two short classes and a match each day: what you missed comes back the next day, and what you're starting to forget, before it's gone.",
+    body: "Your timetable picks two short classes and a match each day. What you missed comes back the next day; what you knew, three days later, then a week, and further apart each time you remember.",
     picture: <TimetablePicture />,
   },
 ];
@@ -84,8 +84,8 @@ function MarkPicture() {
   return (
     <div className="w-full max-w-72">
       <div className="rounded-2xl border border-brand bg-surface px-4 py-3 shadow-[0_8px_24px_-14px_rgb(79_70_229/0.6)]">
-        <p className="text-sm font-semibold">Microtasks first</p>
-        <p className="mt-1 text-[0.8125rem] leading-snug text-ink/70">A resolved promise's callback runs before the next timer.</p>
+        <p className="text-sm font-semibold">Blue scatters more than red</p>
+        <p className="mt-1 text-[0.8125rem] leading-snug text-ink/70">Of the colours in sunlight, blue scatters off the air the most.</p>
       </div>
       <div className="mt-2.5 flex gap-2">
         <span className={cx(button, "border border-ink/10 bg-surface")}>
@@ -112,8 +112,8 @@ function CardPicture() {
           <span className="text-[0.6875rem] font-bold">Captain</span>
         </span>
         <span className="flex flex-1 flex-col px-2 pt-1 pb-1.5">
-          <span className="text-[0.625rem] font-semibold text-brand-ink">JavaScript</span>
-          <span className="mt-0.5 text-[0.6875rem] leading-snug text-ink/85">Which runs first after the current script?</span>
+          <span className="text-[0.625rem] font-semibold text-brand-ink">Science</span>
+          <span className="mt-0.5 text-[0.6875rem] leading-snug text-ink/85">Which scatters more in the air, blue light or red?</span>
           <span className="mt-auto flex items-center justify-between pt-1">
             <span className="flex items-center gap-0.5 text-[0.6875rem] font-bold text-bell-ink">
               <Icon name="ball" className="size-3.5" />6
@@ -137,7 +137,7 @@ function CardPicture() {
 // Step 3: the next day's timetable, the point missed first.
 function TimetablePicture() {
   const periods: [IconName, string, string | null][] = [
-    ["review", "Go over what you missed", "Microtasks first"],
+    ["review", "Go over what you missed", "Blue scatters more than red"],
     ["quiz", "Quiz, round 2", null],
     ["swords", "A match in the stadium", null],
   ];

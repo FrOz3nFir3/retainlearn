@@ -1,6 +1,6 @@
 // The home page for a visitor: no errors, the class demo moves on by itself and stops on Pause, its step buttons work,
-// the footer is there, and nothing is wider than the screen at phone width. The campus picture in the closing band:
-// lazy (on this short page the browser asks for it straight away: a note, not a check), its box the picture's shape
+// the footer is there, and nothing is wider than the screen at phone width. The campus picture in the band under the
+// hero: lazy (on this short page the browser asks for it straight away: a note, not a check), its box the picture's shape
 // before it arrives so nothing moves, the right size picked for the screen (light and dark shots of the band at three
 // widths). Try, clicked before the class is known (the subjects held back): it waits, then opens that class; with no
 // class to try or the subjects failing, the list of subjects; a Cmd-click still opens the link's own place in a new
@@ -47,9 +47,87 @@ try {
   check((await demo.getByRole("button", { name: "Pause" }).count()) === 0, "less motion: no Pause button (nothing moves)");
   await page.close();
 
-  // The campus picture: the smallest that covers its box's pixels. A desktop at 1x the 640 one (it shows at 576px); a
-  // laptop at 125% and a phone at 2x the 960 one; a phone at 3x the 1280 one.
-  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [1536, 864, 1.25, 960], [390, 844, 2, 960], [390, 844, 3, 1280]]) {
+  // The head: a title and description that say what it is (the science by name), and the picture link previews show.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(`${BASE}/`);
+    await page.getByRole("region", { name: "A class, step by step" }).waitFor({ timeout: 20000 });
+    const head = await page.evaluate(() => {
+      const meta = (selector) => document.head.querySelector(selector)?.getAttribute("content") ?? null;
+      return {
+        title: document.title,
+        description: meta('meta[name="description"]'),
+        image: meta('meta[property="og:image"]'),
+        imageWidth: meta('meta[property="og:image:width"]'),
+        imageHeight: meta('meta[property="og:image:height"]'),
+        imageAlt: meta('meta[property="og:image:alt"]'),
+        card: meta('meta[name="twitter:card"]'),
+      };
+    });
+    check(head.title === "RetainLearn: spaced repetition flashcards, free and open source", `the title says what it is (${head.title})`);
+    check(/spaced repetition/.test(head.description ?? "") && /active recall/i.test(head.description ?? "") && (head.description ?? "").length <= 160, `the description names the science, in 160 characters or fewer (${head.description?.length})`);
+    check(head.image === "https://retainlearn.com/images/og-campus.jpg" && head.imageWidth === "1200" && head.imageHeight === "630" && (head.imageAlt ?? "").length > 20, "link previews get the campus picture, its size and what it shows");
+    check(head.card === "summary_large_image", "and show it large");
+    // The example is one anyone knows (why the sky is blue), in the demo's three steps and the pictures under How it
+    // works: nothing about code.
+    const demo = page.getByRole("region", { name: "A class, step by step" });
+    await demo.getByRole("button", { name: "Pause" }).click().catch(() => {});
+    // The demo and How it works only: the class to try is real content (whatever the most-written subject is).
+    let text = (await demo.innerText()) + "\n" + (await page.locator('section[aria-labelledby="how-heading"]').innerText());
+    for (const step of ["Answer", "Quiz"]) {
+      await demo.getByRole("button", { name: step }).click();
+      await page.waitForTimeout(400);
+      text += "\n" + (await demo.innerText());
+    }
+    check(text.includes("Why is the sky blue?") && text.includes("blue scatters more than red") && text.includes("Which scatters more in the air, blue light or red?"), "the example: why the sky is blue, its answer's points and its quiz");
+    const technical = ["event loop", "microtask", "call stack", "JavaScript", "promise", "callback", "timer"].filter((word) => text.toLowerCase().includes(word.toLowerCase()));
+    check(technical.length === 0, `nothing about code in the example (${technical.join(", ") || "none"})`);
+    const picture = await page.request.get(`${BASE}/images/og-campus.jpg`);
+    check(picture.ok() && picture.headers()["content-type"] === "image/jpeg", `the preview picture is there, a JPEG (${picture.status()} ${picture.headers()["content-type"]})`);
+    // The science by name, and how far apart what you knew comes back.
+    check((await page.locator("main").innerText()).includes("That's active recall and spaced repetition."), "the hero names active recall and spaced repetition");
+    check((await page.locator('section[aria-labelledby="how-heading"]').innerText()).includes("the next day; what you knew, three days later, then a week"), "How it works says how far apart things come back");
+    await page.close();
+  }
+
+  // Under the hero, what it looks like: the campus, a class and a match, each a real screenshot with its heading and
+  // what it shows; further down, six more things you get; the closing is just its words and its button now.
+  for (const w of [1280, 360]) {
+    const page = await browser.newPage({ viewport: { width: w, height: 900 } });
+    const errors = collectErrors(page);
+    await page.goto(`${BASE}/`);
+    await page.getByRole("region", { name: "A class, step by step" }).waitFor({ timeout: 20000 });
+    for (const name of ["Your campus", "A class", "A match"]) {
+      const figure = page.locator("figure", { has: page.getByRole("heading", { name, exact: true }) });
+      if ((await figure.count()) !== 1) {
+        check(false, `${w}px: "${name}" is there, with its picture`);
+        continue;
+      }
+      const img = figure.locator("img");
+      await img.scrollIntoViewIfNeeded();
+      const shot = await img.evaluate(async (el) => {
+        if (!el.complete) await new Promise((resolve) => ["load", "error"].forEach((type) => el.addEventListener(type, resolve, { once: true })));
+        return { loaded: el.naturalWidth > 0, alt: el.alt, loading: el.loading, decoding: el.decoding, fp: el.getAttribute("fetchpriority"), width: el.getAttribute("width"), height: el.getAttribute("height"), srcset: el.srcset, sizes: el.sizes };
+      });
+      check(shot.loaded && shot.alt.length > 20, `${w}px: "${name}": its picture loads and says what it shows`);
+      const sized = shot.width === "1280" && shot.height === "720" && !!shot.sizes && ["640w", "960w", "1280w"].every((size) => shot.srcset.includes(size));
+      check(shot.loading === "lazy" && shot.decoding === "async" && shot.fp === null && sized, `${w}px: "${name}": lazy, sized, in three widths, no fetchpriority`);
+    }
+    const extras = page.locator("section", { has: page.getByRole("heading", { name: "What else you get", exact: true }) });
+    check((await extras.count()) === 1 && (await extras.getByRole("listitem").count()) === 6, `${w}px: "What else you get": six things`);
+    const closing = page.locator("section.bg-night");
+    const closed = (await closing.getByRole("heading", { name: "Start with one class." }).count()) === 1 && (await closing.locator("img").count()) === 0;
+    check(closed, `${w}px: the closing: its words and its button, no picture`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    check(wide <= 0, `${w}px: nothing wider than the screen (${wide}px over)`);
+    check(errors.length === 0, `${w}px: no errors ${errors.join(" / ").slice(0, 200)}`);
+    await page.close();
+  }
+
+  // The campus picture: the smallest that covers its box's pixels. A desktop at 1x the 640 one (three side by side,
+  // it shows at about 350px); a tablet at 1.5x (beside its words, about 490px) and a phone at 2x the 960 one; a phone at
+  // 3x the 1280 one.
+  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [900, 1200, 1.5, 960], [390, 844, 2, 960], [390, 844, 3, 1280]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
     const errors = collectErrors(page);
     const asked = [];
@@ -91,7 +169,7 @@ try {
     check((await shifts) < 0.01, `${w}px: no layout shift while scrolling down to it`);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(wide <= 0, `${w}px: still nothing wider than the screen (${wide}px over)`);
-    const band = page.locator("section.bg-night");
+    const band = page.locator('section[aria-labelledby="screens-heading"]');
     await band.screenshot({ path: `${SHOTS}landing-band-${w}.png` });
     await page.emulateMedia({ colorScheme: "dark" });
     await page.waitForTimeout(300);

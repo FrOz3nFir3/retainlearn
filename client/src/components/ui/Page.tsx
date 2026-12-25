@@ -14,6 +14,7 @@
 import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Helmet } from "@dr.pogodin/react-helmet";
+import { tabTitle } from "@retainlearn/core";
 import { cx } from "#utils/cx.ts";
 import { Icon } from "./Icon.tsx";
 import { IconButton } from "./IconButton.tsx";
@@ -60,12 +61,12 @@ export function Page({ title, eyebrow, back, onBack, actions, children, width = 
   const navigate = useNavigate();
   const firstPage = useLocation().key === "default"; // the router's first entry: no page of the app before it
   const goBack = () => (onBack ? onBack() : back ? navigate(back) : firstPage ? navigate("/") : navigate(-1));
-  const tabTitle = `${headTitle ?? title} - RetainLearn`;
+  const tab = tabTitle(headTitle ?? title);
   return (
     <div className={frameOf(panel)}>
       <Helmet>
-        <title>{tabTitle}</title>
-        <meta property="og:title" content={tabTitle} />
+        <title>{tab}</title>
+        <meta property="og:title" content={tab} />
         {description && <meta name="description" content={description} />}
         {description && <meta property="og:description" content={description} />}
         {noindex && <meta name="robots" content="noindex" />}
