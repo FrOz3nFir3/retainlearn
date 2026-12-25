@@ -47,6 +47,32 @@ try {
   check((await demo.getByRole("button", { name: "Pause" }).count()) === 0, "less motion: no Pause button (nothing moves)");
   await page.close();
 
+  // The head: a title and description that say what it is (the science by name), and the picture link previews show.
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(`${BASE}/`);
+    await page.getByRole("region", { name: "A class, step by step" }).waitFor({ timeout: 20000 });
+    const head = await page.evaluate(() => {
+      const meta = (selector) => document.head.querySelector(selector)?.getAttribute("content") ?? null;
+      return {
+        title: document.title,
+        description: meta('meta[name="description"]'),
+        image: meta('meta[property="og:image"]'),
+        imageWidth: meta('meta[property="og:image:width"]'),
+        imageHeight: meta('meta[property="og:image:height"]'),
+        imageAlt: meta('meta[property="og:image:alt"]'),
+        card: meta('meta[name="twitter:card"]'),
+      };
+    });
+    check(head.title === "RetainLearn: spaced repetition flashcards, free and open source", `the title says what it is (${head.title})`);
+    check(/spaced repetition/.test(head.description ?? "") && /active recall/i.test(head.description ?? "") && (head.description ?? "").length <= 160, `the description names the science, in 160 characters or fewer (${head.description?.length})`);
+    check(head.image === "https://retainlearn.com/images/og-campus.jpg" && head.imageWidth === "1200" && head.imageHeight === "630" && (head.imageAlt ?? "").length > 20, "link previews get the campus picture, its size and what it shows");
+    check(head.card === "summary_large_image", "and show it large");
+    const picture = await page.request.get(`${BASE}/images/og-campus.jpg`);
+    check(picture.ok() && picture.headers()["content-type"] === "image/jpeg", `the preview picture is there, a JPEG (${picture.status()} ${picture.headers()["content-type"]})`);
+    await page.close();
+  }
+
   // The campus picture: the smallest that covers its box's pixels. A desktop at 1x the 640 one (it shows at 576px); a
   // laptop at 125% and a phone at 2x the 960 one; a phone at 3x the 1280 one.
   for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [1536, 864, 1.25, 960], [390, 844, 2, 960], [390, 844, 3, 1280]]) {

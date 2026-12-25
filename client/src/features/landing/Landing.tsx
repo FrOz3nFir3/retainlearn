@@ -22,9 +22,9 @@ import { plural } from "#utils/format.ts";
 import { ClassDemo } from "./ClassDemo.tsx";
 import { HowItWorks } from "./HowItWorks.tsx";
 
-const TITLE = "RetainLearn - Master Your Learning with Smart Flashcards";
+const TITLE = "RetainLearn: spaced repetition flashcards, free and open source";
 const DESCRIPTION =
-  "Five minutes a day, and you remember it: short classes of flashcards and quizzes, a daily timetable picked for you, and player cards that fade if you forget. Free and open source.";
+  "Short classes that make you recall each answer, then bring it back just before you'd forget: active recall and spaced repetition. Free and open source.";
 
 // The subject with the most flashcards on the first page of subjects, and its first set with some: the class to try.
 // pending: not known yet (the subjects, then that subject, still loading).
