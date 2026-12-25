@@ -30,7 +30,7 @@ export function studiedSets(card: ReportCard, when: When): StudiedSet[] {
     .map((set) => {
       const stats = studySetStats(counted(set), set, when);
       const fading = fadingCount(counted(set), set, when);
-      return { set, stats, status: studySetStatus(stats, fading), playerCards: Object.values(set.questions).filter((q) => isPlayerCard(q)).length, fading };
+      return { set, stats, status: studySetStatus(stats, fading, set.fadingFlashcards), playerCards: Object.values(set.questions).filter((q) => isPlayerCard(q)).length, fading };
     })
     .toSorted((a, b) => (b.set.lastAt ?? "").localeCompare(a.set.lastAt ?? "") || a.set.subtopic.localeCompare(b.set.subtopic));
 }

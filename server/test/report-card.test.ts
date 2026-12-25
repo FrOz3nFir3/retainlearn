@@ -8,6 +8,7 @@ import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
 import Activity from "#models/activity/activity.mongo.ts";
 import Player from "#models/players/players.mongo.ts";
+import Progress from "#models/progress/progress.mongo.ts";
 
 const IST = "Asia/Kolkata";
 const js = String(ids.js);
@@ -71,6 +72,20 @@ test("each flashcard comes as when you saw it and when you missed it, without it
   assert.deepEqual(Object.keys(flashcard).sort(), ["missedOn", "seenAt"], "no recall-point marks");
   const progress = (await (await t.api(`/api/study-sets/${js}/progress`, { headers: lee })).json()) as { flashcards: Record<string, { points?: unknown[] }> };
   assert.equal(progress.flashcards[flashcardId]?.points?.length, 1, "the classroom still gets them");
+});
+
+test("each set says how many of its flashcards are fading, counted from their marks, which stay off the wire", async () => {
+  const set = (await (await t.api(`/api/study-sets/${js}`)).json()) as StudySetContent;
+  const [old, fresh] = set.flashcards.map((f) => f._id);
+  const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000);
+  const mark = (at: Date) => ({ key: "Scope›let", knew: true, at, level: 1 }); // known once: back after 3 days
+  await Progress.updateOne(
+    { userId: ids.learner, setId: ids.js },
+    { $set: { [`flashcards.${old}`]: { seenAt: tenDaysAgo, missedOn: null, points: [mark(tenDaysAgo)] }, [`flashcards.${fresh}`]: { seenAt: new Date(), missedOn: null, points: [mark(new Date())] } } },
+  );
+  const studied = (await reportCard()).sets.find((s) => s.setId === js);
+  assert.equal(studied?.fadingFlashcards, 1);
+  assert.deepEqual(Object.keys(studied?.flashcards[String(old)] ?? {}).sort(), ["missedOn", "seenAt"], "no recall-point marks");
 });
 
 test("the days you studied: the last 53 weeks' days with answers, the oldest first, and only yours", async () => {

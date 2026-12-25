@@ -23,6 +23,7 @@ const studied = (over: Partial<ReportCardSet>): ReportCardSet => ({
   flashcardCount: 4,
   questionCount: 2,
   flashcards: {},
+  fadingFlashcards: 0,
   questions: {},
   quiz: { started: 0, finished: 0 },
   lastAt: "2026-11-23T10:00:00.000Z",
@@ -63,6 +64,16 @@ test("up next here: the most missed first, then what you're part way through, th
     studied({ setId: "go", flashcards: seenAll }),
   ];
   assert.equal(next(done), null, "nothing missed, nothing left to see, nothing new: all caught up");
+});
+
+test("flashcards fading make a set fading, and up next counts them with its fading player cards", () => {
+  const seen = { f1: { seenAt: "2026-11-10T10:00:00Z" }, f2: { seenAt: "2026-11-10T10:00:00Z" }, f3: { seenAt: "2026-11-10T10:00:00Z" } };
+  const go = studied({ setId: "go", topic: "Go", subtopic: "Channels", flashcards: seen, fadingFlashcards: 2 });
+  const cssOne = studied({ setId: "css", topic: "CSS", subtopic: "Grid layout", flashcards: { ...seen, f4: { seenAt: "2026-11-10T10:00:00Z" } }, fadingFlashcards: 1 });
+  const { rooms } = subjectProgress(subject, card([go, cssOne]), when);
+  const room = rooms.find((r) => r.set._id === "go");
+  assert.deepEqual([room?.status, room?.fadingFlashcards], [{ key: "fading", label: "Fading" }, 2], "no player cards fading: no number");
+  assert.equal(upNextHere(rooms)?.set._id, "go", "2 fading before 1");
 });
 
 test("needs attention puts missed sets first and empty ones last; building order keeps the order they were added", () => {

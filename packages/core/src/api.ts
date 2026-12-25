@@ -199,6 +199,7 @@ export type ReportCardSet = {
   flashcardCount: number;
   questionCount: number;
   flashcards: Record<string, Pick<FlashcardProgress, "seenAt" | "missedOn">>; // without the recall-point marks, which it doesn't read
+  fadingFlashcards: number; // the flashcards with a point due back (recallGaps.ts), counted from those marks
   questions: Record<string, QuestionProgress>;
   quiz: { started: number; finished: number };
   lastAt: string | null;

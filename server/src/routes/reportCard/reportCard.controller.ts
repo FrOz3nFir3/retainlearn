@@ -17,7 +17,7 @@ export async function getReportCard(req: Request, res: Response) {
   const { query } = inputOf<typeof reportCardInput>(res);
   const userId = userIdOf(req);
   const today = dayKey(new Date(), query.tz);
-  const [totals, sets, paths, days] = await Promise.all([playerTotals(userId, today), reportCardSets(userId), pathsOf(userId), studyDays(userId, dayAfter(today, 1 - STUDY_DAYS))]);
+  const [totals, sets, paths, days] = await Promise.all([playerTotals(userId, today), reportCardSets(userId, { today, timeZone: query.tz }), pathsOf(userId), studyDays(userId, dayAfter(today, 1 - STUDY_DAYS))]);
   const skills = paths.skills.map((s) => ({ pathId: s.pathId, title: s.title, at: s.at.toISOString() }));
   res.json({ ...totals, sets, skills, days } satisfies ReportCard);
 }
