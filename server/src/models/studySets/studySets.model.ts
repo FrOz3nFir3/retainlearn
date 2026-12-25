@@ -198,6 +198,14 @@ export async function studySetOutline(id: string): Promise<StudySetOutline | nul
 
 export const studySetExists = async (id: string): Promise<boolean> => (await StudySet.exists({ _id: id })) !== null;
 
+// What a set's page is called (its link preview's title and description): its names, its description as kept (HTML)
+// and whether it's listed now. One read of those fields only.
+export async function setForHead(id: string): Promise<{ topic: string; subtopic: string; category: string; description: string; listed: boolean } | null> {
+  const set = await StudySet.findById(id, { category: 1, topic: 1, subtopic: 1, description: 1, listed: 1, listAt: 1 }).lean<StoredSet>();
+  if (!set) return null;
+  return { topic: set.topic ?? "", subtopic: set.subtopic ?? "", category: set.category, description: set.description ?? "", listed: isListed(set) };
+}
+
 // Study sets with their counts, as the timetable and the campus's subjects take them: the listed ones in some
 // categories (as the category pages show them), plus any given by id (the sets you've studied, listed or not). In a
 // stable order, category then id, since the timetable's ties go to the first.
