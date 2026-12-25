@@ -68,6 +68,20 @@ try {
     check(/spaced repetition/.test(head.description ?? "") && /active recall/i.test(head.description ?? "") && (head.description ?? "").length <= 160, `the description names the science, in 160 characters or fewer (${head.description?.length})`);
     check(head.image === "https://retainlearn.com/images/og-campus.jpg" && head.imageWidth === "1200" && head.imageHeight === "630" && (head.imageAlt ?? "").length > 20, "link previews get the campus picture, its size and what it shows");
     check(head.card === "summary_large_image", "and show it large");
+    // The example is one anyone knows (why the sky is blue), in the demo's three steps and the pictures under How it
+    // works: nothing about code.
+    const demo = page.getByRole("region", { name: "A class, step by step" });
+    await demo.getByRole("button", { name: "Pause" }).click().catch(() => {});
+    // The demo and How it works only: the class to try is real content (whatever the most-written subject is).
+    let text = (await demo.innerText()) + "\n" + (await page.locator('section[aria-labelledby="how-heading"]').innerText());
+    for (const step of ["Answer", "Quiz"]) {
+      await demo.getByRole("button", { name: step }).click();
+      await page.waitForTimeout(400);
+      text += "\n" + (await demo.innerText());
+    }
+    check(text.includes("Why is the sky blue?") && text.includes("blue scatters more than red") && text.includes("Which scatters more in the air, blue light or red?"), "the example: why the sky is blue, its answer's points and its quiz");
+    const technical = ["event loop", "microtask", "call stack", "JavaScript", "promise", "callback", "timer"].filter((word) => text.toLowerCase().includes(word.toLowerCase()));
+    check(technical.length === 0, `nothing about code in the example (${technical.join(", ") || "none"})`);
     const picture = await page.request.get(`${BASE}/images/og-campus.jpg`);
     check(picture.ok() && picture.headers()["content-type"] === "image/jpeg", `the preview picture is there, a JPEG (${picture.status()} ${picture.headers()["content-type"]})`);
     await page.close();
