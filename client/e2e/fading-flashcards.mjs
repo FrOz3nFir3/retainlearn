@@ -1,7 +1,8 @@
 // Flashcards that come back as they fade, as Lee: a flashcard of four points added to JavaScript and reviewed (all
 // known), then its marks put back in time in the e2e database (three known once, 10 days ago, so due; one known three
 // times, yesterday, so not yet), then:
-// - the subject page marks JavaScript "Fading", and the campus's timetable has "Keep 1 flashcard fresh";
+// - the subject page marks JavaScript "Fading" and its Up next keeps the flashcard fresh (not Training: no player
+//   card is fading), and the campus's timetable has "Keep 1 flashcard fresh";
 // - its Start opens the short class (?due=1), which asks only the three fading points, and ends "Kept fresh";
 // - each of those points steps up (to 2, dated today), the other stays as it was, and the subject page drops "Fading";
 // - on a phone the class fits; nothing logged as an error. Screenshots: fading-flashcards-*.png.
@@ -66,6 +67,8 @@ try {
   await page.goto(`${BASE}/subjects/Programming`);
   await page.getByText("Fundamentals").first().waitFor({ timeout: 20000 });
   check(await until(async () => (await page.getByText("Fading", { exact: true }).count()) > 0), "the subject page marks JavaScript Fading");
+  check(await until(async () => (await page.locator(`a[href="/study-sets/${JS}/review?due=1"]`).count()) > 0), "its Up next here is the short class that keeps the flashcard fresh");
+  check((await page.locator('a[href^="/stadium/training"]').count()) === 0, "and nothing offers Training: no player card is fading");
 
   // The timetable: the short class, with its reason.
   const campus = await (await lee(`/campus?tz=${encodeURIComponent(TIME_ZONE)}`)).json();
