@@ -27,6 +27,7 @@ import { escapeRegex } from "#utils/textNormalization.js";
 import { EDITABLE_FIELDS, contentVersionOf, editableOf, insertStudySet, isNameTakenError, nameTaken, storedOf } from "./studySets.model.ts";
 import type { SetName, StoredSet } from "./studySets.model.ts";
 import { isDuplicateKey, oid } from "#models/db.ts";
+import { forgetFlashcards } from "#models/progress/progress.model.ts";
 
 const TRIES = 3;
 
@@ -104,6 +105,7 @@ async function write(setId: string, changes: readonly Change[], entry: Entry): P
     if (!result.matchedCount) continue; // something wrote the set meanwhile: again, from the set as it is now
     const history = await StudySetHistory.create({ setId: stored._id, at, by: oid(entry.by), kind: entry.kind, summary: summarizeChanges(made), changes: made, v: 2, ...(entry.suggestion ? { suggestion: entry.suggestion } : {}), ...(entry.undoes ? { undoes: entry.undoes } : {}) });
     await cacheService.invalidateByTags(["Card"]);
+    await forgetFlashcards(String(stored._id), made.flatMap((c) => (c.kind === "deleteFlashcard" ? [c.id] : [])));
     return { status: "saved", version: at.getTime(), applied: made.length, clashes, made, entryId: history._id };
   }
   return { status: "busy" };

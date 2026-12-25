@@ -2,8 +2,8 @@
 // (answers.ts changes it), from the new progress documents.
 //
 // A study set comes either with its content or counted (types.ts). With content, only items still in the set count.
-// Counted, progress is taken as it is: items deleted from a set leave its progress when the progress's setInfo is
-// refreshed.
+// Counted, progress is taken as it is: a flashcard deleted from a set leaves everyone's progress in it as it's deleted
+// (the server's forgetFlashcards); a deleted question's entry stays.
 import { isFading } from "./playerCards.ts";
 import { daysSince } from "./days.ts";
 import type { DateLike, Id, ItemMap, Progress, StudySet, When } from "./types.ts";

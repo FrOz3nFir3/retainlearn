@@ -128,6 +128,14 @@ export async function reportCardSets(userId: string, when: When): Promise<Report
   }));
 }
 
+// Flashcards deleted from a set leave everyone's progress in it, so none stays fading or missed (or counted) after:
+// one update. lean-ctx: it reads progress by setId, which no index leads with (deletions are rare, and production has
+// dozens of progress documents); index setId once there are many thousands.
+export async function forgetFlashcards(setId: string, ids: readonly string[]): Promise<void> {
+  if (!ids.length) return;
+  await Progress.updateMany({ setId: oid(setId) }, { $unset: Object.fromEntries(ids.map((id) => [`flashcards.${id}`, ""])) });
+}
+
 const FOR_RULES = { setId: 1, setInfo: 1, flashcards: 1, questions: 1, lastAt: 1 } as const;
 const forRules = (p: ProgressDoc): ProgressForRules => ({
   setId: String(p.setId),

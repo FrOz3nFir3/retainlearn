@@ -351,3 +351,15 @@ test("a flashcard's recall overrides keep their keys as the answer names its par
   const tooLong = { mode: "auto", points: { [`main›${"x".repeat(160)}`]: { hidden: true } } };
   assert.equal((await send("POST", `/api/study-sets/${js}/changes`, ada, { version, changes: [{ kind: "editFlashcard", id, before: { recall }, after: { recall: tooLong } }] })).status, 400);
 });
+
+test("a flashcard deleted from a set leaves its learners' progress, so it never stays fading or missed", async () => {
+  const card = newId();
+  await save(ada, [{ kind: "addFlashcard", id: card, flashcard: newCard("What is a closure") }]);
+  const answers = { timeZone: "UTC", classKey: "review:pick:gone", mode: "review", seq: 1, finished: true, answers: [{ kind: "flashcard", itemId: card, knew: true, ms: 1000 }] };
+  assert.equal((await send("POST", `/api/study-sets/${js}/answers`, lee, answers)).status, 200);
+  const progress = async () => read<{ flashcards: Record<string, unknown> }>(await send("GET", `/api/study-sets/${js}/progress`, lee));
+  assert.ok((await progress()).flashcards[card], "seen");
+  const added = (await contentOf()).flashcards.find((f) => f._id === card) as Flashcard;
+  await save(ada, [{ kind: "deleteFlashcard", id: card, before: cardFields(added) }]);
+  assert.equal((await progress()).flashcards[card], undefined, "gone from Lee's progress");
+});
