@@ -88,6 +88,8 @@ export function whySaid(why: Why, category: string | undefined): string {
       return `${why.n === 1 ? "Something you missed is" : `${why.n} things you missed are`} due back.`;
     case "fading":
       return `${why.n === 1 ? "One of its player cards is" : `${why.n} of its player cards are`} fading.`;
+    case "fadingFlashcards":
+      return "A few of its flashcards are fading.";
     case "cold":
       return `You haven't been in for ${plural(why.n, "day")}.`;
     case "continue":

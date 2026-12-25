@@ -22,8 +22,9 @@ import type { FlashcardProgress, ItemMap, QuestionProgress, When } from "./types
 export const STUDY_VIEWS = ["both", "review", "quiz"] as const;
 export type StudyView = (typeof STUDY_VIEWS)[number];
 
-// A class to start: its kind, and which of the set's items (a round, the ones named, or a mixed quiz).
-export type StepAction = { mode: ClassMode; round?: number; ids?: string[]; mix?: boolean };
+// A class to start: its kind, and which of the set's items (a round, the ones named, a mixed quiz, or the fading
+// flashcards' points that are due).
+export type StepAction = { mode: ClassMode; round?: number; ids?: string[]; mix?: boolean; due?: boolean };
 // Or the stadium: a match on this study set alone (set), or on its whole topic.
 export type StadiumAction = { stadium: { set: boolean } };
 export const isClassStep = (action: StepAction | StadiumAction): action is StepAction => "mode" in action;
