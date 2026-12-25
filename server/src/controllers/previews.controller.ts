@@ -1,7 +1,9 @@
 // A public page's link preview (/api/previews?path=…): what a study set's, a subject's or a path's page is called, as a
 // signed-out visitor sees it, for link previews and crawlers that don't run the app (the site's edge worker writes it
 // into the page). The same wording as the pages themselves (core's pageHeads). Kept by caches for an hour: a renamed
-// set's preview catches up within it. 404 for any other page, an unknown one, or a private path.
+// set's preview catches up within it. 404 for any other page, an unknown one, a private path, or a set or path not
+// listed yet: a new account's waits a while before it is (against spam), and till then its link shows the site's own
+// preview, not its title under the site's name.
 import type { Request, Response } from "express";
 import { PreviewQuery, SubjectName, pathHead, plainText, setHead, subjectHead, tabTitle } from "@retainlearn/core";
 import type { PageHead, Preview } from "@retainlearn/core";
@@ -52,7 +54,7 @@ async function headOf(path: string): Promise<PageHead | null> {
 export async function getPreview(_req: Request, res: Response) {
   const { query } = inputOf<typeof previewInput>(res);
   const head = await headOf(query.path);
-  if (!head) return res.status(404).json({ error: "There's no preview for that page" });
+  if (!head || head.noindex) return res.status(404).json({ error: "There's no preview for that page" });
   res.set("Cache-Control", "public, max-age=3600");
-  res.json({ title: tabTitle(head.title), description: head.description, noindex: head.noindex } satisfies Preview);
+  res.json({ title: tabTitle(head.title), description: head.description } satisfies Preview);
 }

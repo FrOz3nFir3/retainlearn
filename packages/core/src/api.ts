@@ -242,7 +242,7 @@ export type PublicStudyDays = { days: null } | { days: StudyDay[]; today: Day };
 // visitor sees it, for link previews and crawlers that don't run the app: its tab title (with the site's name), its
 // description and whether search engines may list it (pageHeads). 404 for any other page, or one a visitor can't see.
 export const PreviewQuery = z.object({ path: z.string().max(300) });
-export type Preview = { title: string; description: string; noindex: boolean };
+export type Preview = { title: string; description: string };
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
 // first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any

@@ -1,5 +1,6 @@
 // Link previews and crawlers that don't run the app ask what a public page is called: a study set's, a subject's or a
-// path's title, description and whether search engines may list it, as a signed-out visitor would see it.
+// path's title and description, as a signed-out visitor would see it. Only once it's listed: a new account's set or
+// path waits a while before it is (against spam), and until then its link shows the site's own preview.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { ObjectId } from "mongodb";
@@ -14,6 +15,7 @@ const unlisted = new ObjectId("000000000000000000000f01");
 const science = new ObjectId("000000000000000000000f02");
 const openPath = new ObjectId("000000000000000000000f03");
 const secretPath = new ObjectId("000000000000000000000f04");
+const newPath = new ObjectId("000000000000000000000f05");
 
 let t: Awaited<ReturnType<typeof startApi>>;
 before(async () => {
@@ -29,6 +31,7 @@ before(async () => {
   await Path.collection.insertMany([
     { _id: openPath, title: "Web basics", category: "Programming", description: "", visibility: "public", steps: [step("s1"), step("s2")], authorId: ids.author, editorIds: [], deletedAt: null, contentAt: new Date() },
     { _id: secretPath, title: "My notes", category: "Programming", description: "", visibility: "private", steps: [step("s1")], authorId: ids.author, editorIds: [], deletedAt: null, contentAt: new Date() },
+    { _id: newPath, title: "Brand new", category: "Programming", description: "", visibility: "public", steps: [step("s1")], authorId: ids.author, editorIds: [], deletedAt: null, contentAt: new Date(), listed: false, listAt: new Date("2099-01-01") },
   ]);
 });
 after(async () => {
@@ -47,28 +50,27 @@ test("a listed set's preview is its page's title and description, kept by caches
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "public, max-age=3600");
   const head = setHead({ topic: "JavaScript", subtopic: "Fundamentals", category: "Programming", description: "Variables, scope and the event loop.", listed: true });
-  assert.deepEqual(await res.json(), { title: tabTitle(head.title), description: head.description, noindex: false });
+  assert.deepEqual(await res.json(), { title: tabTitle(head.title), description: head.description });
   assert.deepEqual(await read(`/study-sets/${ids.js}/`), await read(`/study-sets/${ids.js}`));
 });
 
-test("a set's HTML description comes as plain text, and an unlisted set is kept out of search", async () => {
+test("a set's HTML description comes as plain text; a set not listed yet has no preview", async () => {
   assert.equal((await read(`/study-sets/${science}`)).description, "Dijkstra & friends");
-  const hidden = await read(`/study-sets/${unlisted}`);
-  assert.equal(hidden.title, "JavaScript: Not listed yet - RetainLearn");
-  assert.equal(hidden.noindex, true);
+  assert.equal((await preview(`/study-sets/${unlisted}`)).status, 404);
 });
 
 test("a subject's preview counts its listed sets, with its name read from the link", async () => {
   const head = subjectHead({ name: "Computer Science", sets: 1, flashcards: 0, questions: 0 });
-  assert.deepEqual(await read("/subjects/Computer%20Science"), { title: tabTitle(head.title), description: head.description, noindex: false });
+  assert.deepEqual(await read("/subjects/Computer%20Science"), { title: tabTitle(head.title), description: head.description });
   assert.equal((await preview("/subjects/Underwater%20Basketry")).status, 404);
   assert.equal((await preview("/subjects/%E0%A4%A")).status, 404);
 });
 
-test("a public path's preview says how many steps it has; a private one is as unknown as no path", async () => {
+test("a public path's preview says how many steps it has; a private one, or one not listed yet, has none", async () => {
   const head = pathHead({ title: "Web basics", category: "Programming", description: "", steps: 2, visible: true, listed: true });
-  assert.deepEqual(await read(`/paths/${openPath}`), { title: tabTitle(head.title), description: head.description, noindex: false });
+  assert.deepEqual(await read(`/paths/${openPath}`), { title: tabTitle(head.title), description: head.description });
   assert.equal((await preview(`/paths/${secretPath}`)).status, 404);
+  assert.equal((await preview(`/paths/${newPath}`)).status, 404);
 });
 
 test("anything else has no preview: unknown sets, other pages, a class inside a set", async () => {

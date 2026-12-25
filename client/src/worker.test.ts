@@ -30,7 +30,7 @@ const SHELL = `<!DOCTYPE html>
   <body><div id="root"></div></body>
 </html>
 `;
-const PREVIEW = { title: "JavaScript: Fundamentals - RetainLearn", description: "Variables, scope and the event loop.", noindex: false };
+const PREVIEW = { title: "JavaScript: Fundamentals - RetainLearn", description: "Variables, scope and the event loop." };
 
 // The site's files: index.html for "/", with the headers _headers gives it; each request kept.
 function assets() {
@@ -51,12 +51,13 @@ const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
-// The API, answering what `answer` gives for each preview asked; the paths asked kept.
-function api(answer: (signal: AbortSignal) => Promise<Response>) {
+// The API, answering what `answer` gives for each preview asked (and, as a real fetch, giving up once its signal
+// aborts, if it has one); the paths asked kept.
+function api(answer: (signal?: AbortSignal) => Promise<Response>) {
   const asked: string[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     asked.push(String(input));
-    return answer(init!.signal!);
+    return answer(init?.signal ?? undefined);
   }) as typeof fetch;
   return asked;
 }
@@ -72,14 +73,12 @@ test("only a set's, a subject's or a path's own page gets a preview, not the pag
 });
 
 test("the page's own tags are escaped, link to its address, and are the head manager's to replace", () => {
-  const tags = headTags({ title: 'Tom & "Jerry" <b>', description: "a < b & c", noindex: true }, "https://retainlearn.com/study-sets/x");
+  const tags = headTags({ title: 'Tom & "Jerry" <b>', description: "a < b & c" }, "https://retainlearn.com/study-sets/x");
   assert.match(tags, /<title>Tom &amp; &quot;Jerry&quot; &lt;b&gt;<\/title>/);
   assert.match(tags, /<meta name="description" content="a &lt; b &amp; c" data-rh="true" \/>/);
   assert.match(tags, /<meta property="og:title" content="Tom &amp; &quot;Jerry&quot; &lt;b&gt;" data-rh="true" \/>/);
   assert.match(tags, /<link rel="canonical" href="https:\/\/retainlearn.com\/study-sets\/x" data-rh="true" \/>/);
   assert.match(tags, /<meta property="og:url" content="https:\/\/retainlearn.com\/study-sets\/x" data-rh="true" \/>/);
-  assert.match(tags, /<meta name="robots" content="noindex" data-rh="true" \/>/);
-  assert.doesNotMatch(headTags(PREVIEW, "https://retainlearn.com/"), /robots/);
 });
 
 test("the generic title and description come out of the head, the rest stays", () => {
@@ -132,11 +131,27 @@ for (const [why, answer] of [
 }
 
 test("an API that doesn't answer within a second leaves the page as it always was", async () => {
-  api((signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
+  api(() => new Promise(() => {}));
   const started = Date.now();
   const html = await (await worker.fetch(page(SET), ENV(), ctx())).text();
   assert.ok(Date.now() - started < 1500, `${Date.now() - started} ms`);
   assert.match(html, /<title>RetainLearn - generic<\/title>/);
+});
+
+test("an answer slower than a second is still read to the end after the page has gone, so the edge keeps it", async () => {
+  const answer = Response.json(PREVIEW);
+  api(
+    (signal) =>
+      new Promise((resolve, reject) => {
+        const timer = setTimeout(() => resolve(answer), 1300);
+        signal?.addEventListener("abort", () => (clearTimeout(timer), reject(signal.reason)));
+      }),
+  );
+  const later = ctx();
+  const html = await (await worker.fetch(page(SET), ENV(), later)).text();
+  assert.match(html, /<title>RetainLearn - generic<\/title>/);
+  await Promise.all(later.pending);
+  assert.equal(answer.bodyUsed, true, "the slow answer was read, not given up on");
 });
 
 test("the head up to the app's files is sent before the API answers", async () => {
