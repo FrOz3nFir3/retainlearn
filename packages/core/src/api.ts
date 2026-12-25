@@ -202,9 +202,24 @@ export type ReportCardSet = {
   quiz: { started: number; finished: number };
   lastAt: string | null;
 };
+// A day you studied: the answers you saved that day (in classes, matches, the daily penalties and training), on your
+// own calendar (the day as your time zone had it).
+export type StudyDay = { day: Day; answers: number };
+// How far back the report card's days go: 53 weeks, so a year's grid of weeks fills whatever day of the week today is.
+export const STUDY_DAYS = 53 * 7;
 // skills: the paths' skills you've earned, each with its path's title as it was, the earliest first.
 // trophies: from timed matches against bots, in every topic of the stadium.
-export type ReportCard = { xp: number; level: number; streak: { count: number; freezes: number }; subjects: number; trophies: number; sets: ReportCardSet[]; skills: { pathId: string; title: string; at: string }[] };
+// days: the days you studied in the last STUDY_DAYS (today the last of them), the oldest first.
+export type ReportCard = {
+  xp: number;
+  level: number;
+  streak: { count: number; freezes: number };
+  subjects: number;
+  trophies: number;
+  sets: ReportCardSet[];
+  skills: { pathId: string; title: string; at: string }[];
+  days: StudyDay[];
+};
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
 // first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any

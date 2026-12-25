@@ -18,6 +18,7 @@
     "db:copy": "node scripts/copy-db.js",
     "db:seed": "node scripts/seed.js",
     "reports": "node scripts/reports.js",
+    "returns": "node scripts/returns.js",
     "check:data": "node scripts/check-data.js"
   },
   "keywords": [],

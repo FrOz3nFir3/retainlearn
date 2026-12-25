@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ReportCard, ReportCardSet } from "@retainlearn/core";
-import { hasQuizRecord, matchesSearch, overview, quizStanding, quizTotals, studiedSets } from "./reportCardStats.ts";
+import { hasQuizRecord, matchesSearch, overview, quizStanding, quizTotals, studiedSets, studyCalendar } from "./reportCardStats.ts";
 
 const when = { today: "2026-11-24", timeZone: "UTC" };
 const set = (over: Partial<ReportCardSet>): ReportCardSet => ({
@@ -18,7 +18,7 @@ const set = (over: Partial<ReportCardSet>): ReportCardSet => ({
   lastAt: null,
   ...over,
 });
-const card = (sets: ReportCardSet[]): ReportCard => ({ xp: 120, level: 2, streak: { count: 3, freezes: 0 }, subjects: 2, trophies: 0, sets, skills: [] });
+const card = (sets: ReportCardSet[]): ReportCard => ({ xp: 120, level: 2, streak: { count: 3, freezes: 0 }, subjects: 2, trophies: 0, sets, skills: [], days: [] });
 
 const js = set({
   setId: "js",
@@ -90,4 +90,65 @@ test("a quiz report's questions: a player card you missed is one to retry too, a
     { card: false, retry: false },
   ]);
   assert.deepEqual(quizTotals(standings), { cards: 2, retry: 2, open: 1 });
+});
+
+// The days you studied, as weeks: today is Thursday 24 December 2026.
+const TODAY = "2026-12-24";
+
+test("the calendar is 53 weeks of Monday to Sunday, this week the last, with the days after today left blank", () => {
+  const { weeks } = studyCalendar([], TODAY);
+  assert.equal(weeks.length, 53);
+  assert.ok(weeks.every((week) => week.length === 7));
+  assert.equal(weeks[0]?.[0]?.day, "2025-12-22", "a Monday, 52 weeks before this week's");
+  assert.deepEqual(
+    weeks.at(-1)?.map((cell) => cell?.day ?? null),
+    ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", null, null, null],
+  );
+});
+
+test("a day's square gets darker with its answers: from 1, 10, 30 and 60 answers", () => {
+  const days = [
+    { day: "2026-12-14", answers: 1 },
+    { day: "2026-12-15", answers: 9 },
+    { day: "2026-12-16", answers: 10 },
+    { day: "2026-12-17", answers: 29 },
+    { day: "2026-12-18", answers: 30 },
+    { day: "2026-12-19", answers: 60 },
+  ];
+  const week = studyCalendar(days, TODAY).weeks.at(-2);
+  assert.deepEqual(
+    week?.map((cell) => cell?.level),
+    [1, 1, 2, 2, 3, 4, 0],
+  );
+});
+
+test("the totals count the calendar's days only: days studied, answers, and days studied in the last 7", () => {
+  const days = [
+    { day: "2025-12-21", answers: 50 }, // the Sunday before the calendar starts
+    { day: "2026-03-10", answers: 12 },
+    { day: "2026-12-17", answers: 4 }, // a week before today: not one of the last 7 days, today among them
+    { day: "2026-12-18", answers: 6 },
+    { day: "2026-12-24", answers: 20 },
+  ];
+  const calendar = studyCalendar(days, TODAY);
+  assert.deepEqual({ daysStudied: calendar.daysStudied, answers: calendar.answers, lastSevenDays: calendar.lastSevenDays }, { daysStudied: 4, answers: 42, lastSevenDays: 2 });
+});
+
+test("each month's short name sits over the week its first day falls in", () => {
+  const { months } = studyCalendar([], TODAY);
+  assert.equal(months.length, 12);
+  assert.deepEqual(months[0], { week: 1, label: "Jan" }, "Thursday 1 January 2026, in the week from Monday 29 December");
+  assert.deepEqual(months.at(-1), { week: 49, label: "Dec" }, "Tuesday 1 December, in the week from Monday 30 November");
+});
+
+test("by month, the newest first: only months with a day studied, each with its days and answers", () => {
+  const days = [
+    { day: "2026-03-10", answers: 12 },
+    { day: "2026-12-17", answers: 4 },
+    { day: "2026-12-24", answers: 20 },
+  ];
+  assert.deepEqual(studyCalendar(days, TODAY).byMonth, [
+    { month: "2026-12", label: "December 2026", days: 2, answers: 24 },
+    { month: "2026-03", label: "March 2026", days: 1, answers: 12 },
+  ]);
 });

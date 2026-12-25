@@ -4,7 +4,7 @@ import { Types } from "mongoose";
 import Activity from "#models/activity/activity.mongo.ts";
 import type { ActivityDoc } from "#models/activity/activity.mongo.ts";
 import { XP } from "@retainlearn/core";
-import type { Campus, ClassMode, Day } from "@retainlearn/core";
+import type { Campus, ClassMode, Day, StudyDay } from "@retainlearn/core";
 import { isDuplicateKey, oid } from "#models/db.ts";
 
 export type PlannedPeriod = Campus["timetable"][number];
@@ -58,6 +58,14 @@ export async function activityOf(userId: string, day: Day, plan: () => Promise<P
 // period; unless a period is done already today, which keeps today as it is (the path's step comes from tomorrow).
 export async function replanToday(userId: string, day: Day): Promise<void> {
   await Activity.updateOne({ userId: oid(userId), day, "timetable.done": { $ne: true } }, { $set: { timetable: [] } });
+}
+
+// The days you studied from a day on, the oldest first: one read on the userId + day index. A day whose document a
+// campus visit made, with nothing answered, isn't one.
+export async function studyDays(userId: string, from: Day): Promise<StudyDay[]> {
+  return Activity.find({ userId: oid(userId), day: { $gte: from }, answers: { $gt: 0 } }, { _id: 0, day: 1, answers: 1 })
+    .sort({ day: 1 })
+    .lean<StudyDay[]>();
 }
 
 // Answers and XP from a saved batch, added to the day.

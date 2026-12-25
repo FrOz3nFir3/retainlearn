@@ -51,6 +51,51 @@ export function Overview({ values }: { values: Record<TileKey, TileValue> }) {
   );
 }
 
+// The days you studied (StudyDays): the heading and the frame round the calendar (the weekdays down its side, the key
+// under it, and the way to the months' table), here so the skeleton has the same; the summary, the weeks, the line
+// saying the day pointed at, and the months' table come in. A day's square, by how much you answered that day
+// (studyCalendar's levels): the kit's study steps, one hue, stronger for more, from an empty square.
+export const STUDY_LEVEL_CLASS = ["bg-study-0", "bg-study-1", "bg-study-2", "bg-study-3", "bg-study-4"] as const;
+export const STUDY_DAY_CLASS = "size-3 rounded-[3px]";
+// The weeks' height: a month's name (1rem, then 0.25rem), then 7 days of 0.75rem with 3px between them.
+export const STUDY_WEEKS_HEIGHT = "h-[calc(1.25rem+7*0.75rem+6*3px)]";
+export const STUDY_HINT = "Point at a day, or tap it, to see it.";
+const STUDY_ROWS = ["Mon", "", "Wed", "", "Fri", "", ""];
+
+export function StudyDaysFrame({ summary, weeks, readout, months }: { summary: ReactNode; weeks: ReactNode; readout: ReactNode; months: ReactNode }) {
+  return (
+    <section aria-labelledby="days-title" className="mt-8">
+      <h2 id="days-title" className="font-display text-xl font-semibold">
+        Days you studied
+      </h2>
+      <p className="text-sm text-pretty text-ink/65">{summary}</p>
+      <div className="mt-3 rounded-2xl border border-ink/7 bg-surface p-4">
+        <div className="flex gap-2">
+          <div aria-hidden="true" className="grid shrink-0 grid-rows-7 gap-0.75 pt-5 text-[0.625rem] leading-3 text-ink/65">
+            {STUDY_ROWS.map((label, i) => (
+              <span key={i}>{label}</span>
+            ))}
+          </div>
+          {weeks}
+        </div>
+        <div aria-hidden="true" className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-ink/65">
+          <p>{readout}</p>
+          <p className="flex items-center gap-1">
+            Less
+            {STUDY_LEVEL_CLASS.map((level) => (
+              <span key={level} className={cx(STUDY_DAY_CLASS, level)} />
+            ))}
+            More
+          </p>
+        </div>
+        {months}
+      </div>
+    </section>
+  );
+}
+export const STUDY_MONTHS_LABEL = "Days by month";
+export const studyMonthsLabelClass = "cursor-pointer text-sm font-semibold text-brand-ink hover:underline";
+
 // The study sets' heading, with the search beside it (or its placeholder).
 export function StudySetsHeading({ search }: { search: ReactNode }) {
   return (
@@ -75,6 +120,12 @@ export function ReportCardSkeleton() {
     <Page title="Report card" eyebrow="Your progress" back={false}>
       <Loading label="Loading your report card">
         <Overview values={coming} />
+        <StudyDaysFrame
+          summary={<SkeletonText className="w-64" />}
+          weeks={<SkeletonBlock className={cx("w-[calc(53*0.75rem+52*3px)] max-w-full rounded-md", STUDY_WEEKS_HEIGHT)} />}
+          readout={STUDY_HINT}
+          months={<p className={cx("mt-3", studyMonthsLabelClass)}>{STUDY_MONTHS_LABEL}</p>}
+        />
         <div className="mt-8">
           <StudySetsHeading search={<SkeletonBlock className="h-10 w-full rounded-xl sm:w-72" />} />
           <div className="space-y-3">
