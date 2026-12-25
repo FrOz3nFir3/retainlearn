@@ -5,7 +5,8 @@
 // The rule, as spaced repetition does it (what's about to be forgotten first, wherever it is), with every subject
 // getting its turn. Each study set is scored:
 // - what you missed that's due back (missed before today: today's misses wait a day), 3 each;
-// - fading player cards, 2 each, and fading flashcards (a recall point due back: recallGaps.ts), 2 each;
+// - fading player cards, 2 each, and fading flashcards (a recall point due back: recallGaps.ts), 2 each up to what one
+//   class takes (4);
 // - a set you haven't been in for 3 days or more, 2 a day, up to 40 (so a quiet subject climbs back);
 // - a subject you added but never started, 10 for each of its sets (so it gets introduced);
 // - a subject already on today's timetable counts for less (x0.6), so the others get their turn.
@@ -61,10 +62,13 @@ function need(st: StudySetStats, fading: number, fadingFlashcards: number, subje
   const cold = st.started && daysAgo >= W.coldFrom ? Math.min(W.coldMax, W.coldPerDay * daysAgo) : 0;
   const fresh = !st.started && !st.empty && !subjectStarted ? W.unstarted : 0;
   const first: ClassMode = st.flashcards ? "review" : "quiz";
+  // Fading flashcards weigh what one class takes (up to COMEBACK_CARDS), never the whole backlog: after time away (or
+  // marks saved before steps were kept) a big pile would otherwise keep what you missed off the timetable for weeks.
+  const comeback = Math.min(fadingFlashcards, COMEBACK_CARDS);
   const all: [Reason, ...Reason[]] = [
     { score: W.missed * due, mode: st.dueFlashcards ? "reviewMissed" : "retryMissed", why: { kind: "missed", n: due } },
     { score: W.fading * fading, mode: "quiz", why: { kind: "fading", n: fading } },
-    { score: W.fading * fadingFlashcards, mode: "review", why: { kind: "fadingFlashcards", n: Math.min(fadingFlashcards, COMEBACK_CARDS) } },
+    { score: W.fading * comeback, mode: "review", why: { kind: "fadingFlashcards", n: comeback } },
     { score: cold, mode: first, why: { kind: "cold", n: daysAgo } },
     { score: fresh, mode: first, why: { kind: "new" } },
   ];

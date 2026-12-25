@@ -117,6 +117,18 @@ test("a backlog of fading flashcards says what one class takes, never the whole 
   assert.deepEqual(plan([big], { big: { flashcards: fadingFirst(big, 200) } }, ["Programming"])[0]?.why, { kind: "fadingFlashcards", n: 4 });
 });
 
+test("a backlog of fading flashcards weighs only what one class takes, so what you missed still gets its class", () => {
+  // big: 30 fading, but one class takes 4 (8); js1: 5 missed (15); chem: 2 of 6 seen, to carry on. All studied yesterday.
+  const big = makeSet("big", "Programming", 30, 0);
+  const yesterday = noon("2026-11-20");
+  const progress = {
+    big: { flashcards: fadingFirst(big, 30), lastAt: yesterday },
+    js1: { flashcards: { ...reviewedFirst(js1, 10), ...reviewedFirst(js1, 5, "2026-11-19") }, lastAt: yesterday },
+    chem: { flashcards: reviewedFirst(chem, 2), lastAt: yesterday },
+  };
+  assert.deepEqual(briefly(plan([big, js1, chem], progress, ["Programming", "Chemistry"]))[0], ["js1", "reviewMissed", { kind: "missed", n: 5 }]);
+});
+
 test("one class a day moves you forward while there's something to move on to", () => {
   const progress = { js1: { flashcards: reviewedFirst(js1, 2, "2026-11-19") }, phy: { flashcards: reviewedFirst(phy, 2, "2026-11-19") }, chem: { flashcards: reviewedFirst(chem, 2) } };
   assert.deepEqual(briefly(plan([js1, phy, chem], progress, ["Programming", "Physics", "Chemistry"])), [
