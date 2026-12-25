@@ -204,13 +204,15 @@ export function subjectStats(sets: readonly StudySet[], progress: ProgressBySet,
 export type StudySetStatus = { key: "empty" | "new" | "missed" | "fading" | "mastered" | "inProgress"; label: string };
 
 // A study set's one status, in priority order, so it never shows two badges that disagree (such as a finished path
-// step's tick next to "11 to focus"). fading: how many of its player cards are fading (fadingCount).
-export function studySetStatus(st: StudySetStats, fading = 0): StudySetStatus {
+// step's tick next to "11 to focus"). fading: how many of its player cards are fading (fadingCount); fadingFlashcards:
+// how many of its flashcards are (recallGaps.ts), shown without a number, as a backlog of them is no debt to show.
+export function studySetStatus(st: StudySetStats, fading = 0, fadingFlashcards = 0): StudySetStatus {
   if (st.empty) return { key: "empty", label: "Nothing to study yet" };
   if (!st.started) return { key: "new", label: "Not started" };
   const missed = st.missedFlashcards + st.missedQuestions;
   if (missed) return { key: "missed", label: `${missed} missed` };
   if (fading) return { key: "fading", label: `${fading} fading` };
+  if (fadingFlashcards) return { key: "fading", label: "Fading" };
   if (st.mastery >= MASTERED) return { key: "mastered", label: "Mastered" };
   return { key: "inProgress", label: "In progress" };
 }

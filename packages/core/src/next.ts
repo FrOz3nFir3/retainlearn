@@ -4,13 +4,15 @@
 // One next step, so nothing suggests two things at once:
 // 1. a class you left halfway today, carried on;
 // 2. what you missed before today (spaced repetition: what's due comes first; today's misses wait a little, since
-//    going over a miss after a gap is what makes it stick);
+//    going over a miss after a gap is what makes it stick), then the flashcards that are fading (a recall point due
+//    back: recallGaps.ts), a class's worth at a time;
 // 3. the rounds in order (in Both: review a round, then quiz it, then the next round);
 // 4. once every round is done: what you missed today, a mixed quiz to keep it all fresh, a match in the stadium, then
 //    round 1 again.
 // view: what the classroom shows of each round (its review and quiz, or one of them); a set with only flashcards, or
 // only questions, shows what it has.
 import { isPlayerCard } from "./playerCards.ts";
+import { COMEBACK_CARDS, fadingFlashcardIds } from "./recallGaps.ts";
 import { MIX_READY, mixableCount, nextReview, nextRound, quizDone, upNext } from "./rounds.ts";
 import type { Round, RoundState } from "./rounds.ts";
 import type { ClassInProgress } from "./api.ts";
@@ -29,8 +31,8 @@ export type StepAction = { mode: ClassMode; round?: number; ids?: string[]; mix?
 export type StadiumAction = { stadium: { set: boolean } };
 export const isClassStep = (action: StepAction | StadiumAction): action is StepAction => "mode" in action;
 export type NextStep = {
-  kind: "continue" | "missed" | "round" | "mixed" | "again" | "stadium";
-  icon: "review" | "quiz" | "focus" | "layers" | "swords";
+  kind: "continue" | "missed" | "fading" | "round" | "mixed" | "again" | "stadium";
+  icon: "review" | "quiz" | "focus" | "clock" | "layers" | "swords";
   label: string;
   note: string;
   // A round in Both: its review and its quiz, the done one ticked, the one it starts lit.
@@ -96,6 +98,8 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
   const dueCards = missedCards.filter((id) => missedOn(progress?.flashcards, id) !== when.today);
   const dueQuestions = missedQuestions.filter((id) => missedOn(progress?.questions, id) !== when.today);
   const mixOpen = withQuiz && mixableCount(rounds, progress, when) >= MIX_READY;
+  const fadingCards = withReview ? fadingFlashcardIds({ _id: "", category: "", flashcards: flashcardIds.map((_id) => ({ _id })), questions: [] }, progress, when).length : 0;
+  const fadingStep: NextStep = { kind: "fading", icon: "clock", label: `Keep ${plural(Math.min(fadingCards, COMEBACK_CARDS), "flashcard")} fresh`, note: "Before they fade", action: { mode: "review", due: true } };
 
   const left = leftToday(progress?.classInProgress, when);
   const continued = left && (left.mode === "review" ? withReview : withQuiz) ? left : null;
@@ -141,6 +145,8 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
       // Just those (today's wait); the questions follow from the review's end.
       action: dueCards.length ? { mode: "reviewMissed", ids: dueCards } : { mode: "retryMissed", ids: dueQuestions },
     };
+  } else if (fadingCards) {
+    next = fadingStep;
   } else if (path && view === "both") {
     next = { kind: "round", icon: path.mode, label: `Round ${path.round.n}`, note: "", steps: stepsOf(path.round, path.mode), round: path.round.n, action: { mode: path.mode, round: path.round.n } };
   } else if (path?.mode === "review") {
@@ -165,6 +171,7 @@ export function studyPlan<C extends Flashcard, Q extends Question>(input: {
 
   const others = [
     ...(misses && next?.kind !== "missed" ? [missedStep(missedNote)] : []),
+    ...(fadingCards && next?.kind !== "fading" ? [fadingStep] : []),
     ...(mixOpen && next?.kind !== "mixed" ? [mixedStep("Questions you've got right before, from every round")] : []),
     ...(stadium && next?.kind !== "stadium" ? [stadiumStep(`Matches on ${matchesOn}`)] : []),
   ].slice(0, 2);
