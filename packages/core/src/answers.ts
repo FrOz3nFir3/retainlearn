@@ -4,6 +4,7 @@
 // straight away.
 import { dayKey, daysSince } from "./days.ts";
 import { MAX_LEVEL, isPlayerCard } from "./playerCards.ts";
+import { WHOLE_KEY, marksOf, nextLevel } from "./recallGaps.ts";
 import { knewFlashcard, xpForFlashcard, xpForQuestion } from "./rewards.ts";
 import { itemOf } from "./types.ts";
 import type { DateLike, FlashcardProgress, Id, ItemMap, Progress, QuestionItem, QuestionProgress, RecallMark } from "./types.ts";
@@ -31,9 +32,9 @@ export function answerQuestion(q: QuestionProgress | null | undefined, correct: 
   return { ...was, level, wrong: (was.wrong ?? 0) + 1, missedOn: dayKey(time.at, time.timeZone) };
 }
 
-// The most recall points a review can mark, and a flashcard keeps: the latest marks. Editing an answer can leave keys
-// that no longer exist, and this stops them piling up.
-export const MAX_RECALL_POINTS = 30;
+// The most recall points a review can mark, and a flashcard keeps: the latest marks (as many as its editors can name,
+// EDITING.recallPoints). Editing an answer can leave keys that no longer exist, and this stops them piling up.
+export const MAX_RECALL_POINTS = 60;
 
 // The other ways a class asks something you've seen before, kept with each answer so what reads the answers later
 // (measured difficulty, answer times) can tell them apart: a question you hold asked as true or false (with the right
@@ -45,21 +46,31 @@ export type QuestionFormat = (typeof QUESTION_FORMATS)[number];
 export const POINT_FORMATS = ["gap", "gapfits", "match", "dontknow"] as const;
 export type PointFormat = (typeof POINT_FORMATS)[number];
 
-// A flashcard reviewed. knew: you recalled all of it; anything less puts it on what you missed, from today. points:
-// the recall points you marked, kept one per key, the latest mark winning (and moving to the end, as the newest).
+// A flashcard reviewed. points: the recall points you marked, kept one per key, the latest mark winning (and moving to
+// the end, as the newest), each with its step on the way back (recallGaps.ts). keys: the card's points as they are now,
+// when the review knows them: marks for points edited away go. Reviewed by points, it goes on what you missed, from
+// today, when fewer than 80% of its points' latest marks are known (all of them, not just the ones this review
+// asked: a short class of two points mustn't put a 13-point card back on the list). Reviewed whole (no points), it
+// keeps one mark of its own, and knew decides.
 export function reviewFlashcard(
   f: FlashcardProgress | null | undefined,
   knew: boolean,
-  time: AnswerTime & { points?: readonly { key: string; knew: boolean }[] },
+  time: AnswerTime & { points?: readonly { key: string; knew: boolean }[]; keys?: readonly string[] },
 ): FlashcardProgress {
   const was = f ?? {};
-  const byKey = new Map<string, RecallMark>((was.points ?? []).map((p) => [p.key, p]));
-  for (const p of time.points ?? []) {
+  const whole = !time.points?.length;
+  const current = time.keys ? new Set(time.keys) : null;
+  const keep = (key: string) => (whole ? key === WHOLE_KEY : key !== WHOLE_KEY && (!current || current.has(key)));
+  const byKey = new Map<string, RecallMark>((was.points ?? []).filter((p) => keep(p.key)).map((p) => [p.key, p]));
+  for (const p of whole ? [{ key: WHOLE_KEY, knew }] : (time.points ?? [])) {
+    // A card seen whole before marks were kept counts as known once, the day you saw it (marksOf).
+    const before = byKey.get(p.key) ?? (whole ? marksOf(was).find((m) => m.key === WHOLE_KEY) : undefined);
     byKey.delete(p.key);
-    byKey.set(p.key, { key: p.key, knew: p.knew, at: new Date(time.at) });
+    byKey.set(p.key, { key: p.key, knew: p.knew, at: new Date(time.at), level: nextLevel(before, p.knew, time.at, time.timeZone) });
   }
   const points = [...byKey.values()].slice(-MAX_RECALL_POINTS);
-  return { ...was, seenAt: new Date(time.at), missedOn: knew ? null : dayKey(time.at, time.timeZone), points };
+  const missed = whole ? !knew : !knewFlashcard(points, false);
+  return { ...was, seenAt: new Date(time.at), missedOn: missed ? dayKey(time.at, time.timeZone) : null, points };
 }
 
 // Recalling a flashcard whole also refreshes the player cards of the questions linked to it, as remembering them
@@ -75,11 +86,12 @@ export const linkedQuestionIds = (set: { questions: readonly QuestionItem[] }, f
 // API accepts, ClassAnswer in api.ts, fits this.)
 export type GivenAnswer =
   | { kind: "question"; itemId: string; correct: boolean }
-  | { kind: "flashcard"; itemId: string; knew: boolean; points?: readonly { key: string; knew: boolean }[] };
+  | { kind: "flashcard"; itemId: string; knew: boolean; points?: readonly { key: string; knew: boolean }[]; keys?: readonly string[] };
 
 // A batch of a class's answers applied to a set's progress, in order. Returns only the items it changed (so the server
-// can $set just those), how many player cards it earned, and the XP it earned. A flashcard counts as known from 80%
-// of its recall points (knewFlashcard), and then also refreshes the player cards of its linked questions.
+// can $set just those), how many player cards it earned, and the XP it earned. A flashcard whose review knew 80% of
+// the points it asked (knewFlashcard) also refreshes the player cards of its linked questions; a short class that
+// missed its points doesn't, even when the card as a whole stays off what you missed.
 export function applyAnswers(
   p: Progress | null | undefined,
   set: { questions: readonly QuestionItem[] },
@@ -102,7 +114,7 @@ export function applyAnswers(
     }
     const points = answer.points ?? [];
     const knew = knewFlashcard(points, answer.knew);
-    flashcards[answer.itemId] = reviewFlashcard(flashcards[answer.itemId] ?? itemOf(p?.flashcards, answer.itemId), knew, { ...time, points });
+    flashcards[answer.itemId] = reviewFlashcard(flashcards[answer.itemId] ?? itemOf(p?.flashcards, answer.itemId), knew, { ...time, points, ...(answer.keys ? { keys: answer.keys } : {}) });
     if (knew) {
       for (const id of linkedQuestionIds(set, answer.itemId)) {
         const was = question(id);

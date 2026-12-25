@@ -10,7 +10,7 @@ import type { Lean } from "#models/lean.ts";
 // text (they can hold dots), so they're stored as values, never as field names. The types the code reads come from
 // these schemas (InferSchemaType), so the two can't drift apart.
 
-const pointSchema = new Schema({ key: { type: String, required: true }, knew: { type: Boolean, required: true }, at: { type: Date, required: true } }, { _id: false });
+const pointSchema = new Schema({ key: { type: String, required: true }, knew: { type: Boolean, required: true }, at: { type: Date, required: true }, level: { type: Number } }, { _id: false });
 
 const flashcardSchema = new Schema(
   {

@@ -89,11 +89,12 @@ export type CoachPatchBody = z.input<typeof CoachPatch>;
 
 const ms = z.number().int().min(0).max(3_600_000); // how long it took to answer, up to an hour
 // A recall point's key comes from the answer's text (its section and first words), under 150 characters. format: how
-// a class asked it, when not the usual way (answers.ts), on a question and on each recall point.
+// a class asked it, when not the usual way (answers.ts), on a question and on each recall point. A flashcard's keys:
+// all its points as they are now, so marks for points edited away are dropped.
 const RecallPoint = z.object({ key: z.string().min(1).max(160), knew: z.boolean(), format: z.enum(POINT_FORMATS).optional() });
 export const ClassAnswer = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("question"), itemId: ObjectIdHex, correct: z.boolean(), ms, format: z.enum(QUESTION_FORMATS).optional() }),
-  z.object({ kind: z.literal("flashcard"), itemId: ObjectIdHex, knew: z.boolean(), points: z.array(RecallPoint).max(MAX_RECALL_POINTS).default([]), ms }),
+  z.object({ kind: z.literal("flashcard"), itemId: ObjectIdHex, knew: z.boolean(), points: z.array(RecallPoint).max(MAX_RECALL_POINTS).default([]), keys: z.array(z.string().min(1).max(160)).max(MAX_RECALL_POINTS).optional(), ms }),
 ]);
 
 // POST /api/study-sets/:id/answers: a class's answers, sent a few at a time as the class goes, so leaving halfway
