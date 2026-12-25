@@ -1,6 +1,14 @@
 name = "retainlearn"
+# The edge worker (src/worker.ts): only a study set's, a subject's and a path's pages run it (run_worker_first), to
+# give link previews their own title; every other address is the built files as they are.
+main = "src/worker.ts"
 compatibility_date = "2025-08-20"
 
 [assets]
 not_found_handling = "single-page-application"
 directory = "../server/public"
+binding = "ASSETS"
+run_worker_first = ["/study-sets/*", "/subjects/*", "/paths/*"]
+
+[vars]
+API = "https://api.retainlearn.com"
