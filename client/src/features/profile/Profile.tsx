@@ -47,6 +47,7 @@ import {
   SETS_GRID,
   SKY_CHOICES,
   SkyChoicesSkeleton,
+  StudyDaysChoice,
 } from "./ProfileSkeleton.tsx";
 import { useGetAuthoredSetsQuery, useUpdateProfileMutation } from "./profileApi.ts";
 import { ProfileSkills } from "#features/paths/Skills.tsx";
@@ -418,8 +419,13 @@ function SetsYouMade({ username }: { username: string }) {
   );
 }
 
-// What we keep and your rights over it (the Privacy Policy's), and how to ask for a copy or to delete your account.
+// What we keep and your rights over it (the Privacy Policy's), how to ask for a copy or to delete your account, and
+// whether your public profile shows the days you studied (off unless you turn it on; it waits for your campus's
+// settings).
 function DataAndPrivacy() {
+  const campus = useCampus();
+  const [save] = useSaveSettingsMutation();
+  const settings = campus.data?.player.settings;
   return (
     <section aria-labelledby="data-title" className={SECTION}>
       <h2 id="data-title" className={SECTION_TITLE}>
@@ -429,6 +435,7 @@ function DataAndPrivacy() {
         For a copy of everything we keep about you, or to delete your account, email <strong className="font-semibold text-ink">hello@retainlearn.com</strong> from your
         account's address.
       </p>
+      <StudyDaysChoice checked={settings?.showStudyDays ?? false} disabled={!settings} onChange={(showStudyDays) => void save({ showStudyDays })} />
       <p className="mt-3 text-xs text-ink/65">
         Read the{" "}
         <Link to="/privacy" className="font-medium text-brand-ink hover:underline">

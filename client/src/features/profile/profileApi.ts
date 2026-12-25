@@ -2,7 +2,7 @@
 // are today's endpoints (/api/users/:username, /api/users/:username/cards, PATCH /api/user), renamed with the rest of
 // the account's at the end; their answers are read into the new names here, so the screens use only those.
 import { AUTHORED_PER_PAGE } from "@retainlearn/core";
-import type { SessionUser } from "@retainlearn/core";
+import type { PublicStudyDays, SessionUser } from "@retainlearn/core";
 import { apiSlice } from "#api/apiSlice.ts";
 
 // subjects: of the study sets they made (older answers had none).
@@ -17,6 +17,10 @@ export const profileApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Profile", "
     getPublicProfile: build.query<PublicProfile, string>({
       query: (username) => `/users/${encodeURIComponent(username)}`,
       providesTags: (_profile, _error, username) => [{ type: "Profile", id: username }],
+    }),
+    // The days they studied, when they show them (not cached on the server, so turning it off hides them at once).
+    getPublicStudyDays: build.query<PublicStudyDays, string>({
+      query: (username) => `/users/${encodeURIComponent(username)}/days`,
     }),
     getAuthoredSets: build.query<AuthoredSets, { username: string; page: number }>({
       query: ({ username, page }) => ({ url: `/users/${encodeURIComponent(username)}/cards`, params: { page } }),
@@ -43,4 +47,4 @@ export const profileApi = apiSlice.enhanceEndpoints({ addTagTypes: ["Profile", "
   }),
 });
 
-export const { useGetPublicProfileQuery, useGetAuthoredSetsQuery, useUpdateProfileMutation } = profileApi;
+export const { useGetPublicProfileQuery, useGetPublicStudyDaysQuery, useGetAuthoredSetsQuery, useUpdateProfileMutation } = profileApi;

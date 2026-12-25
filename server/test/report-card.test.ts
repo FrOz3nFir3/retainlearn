@@ -131,3 +131,25 @@ test("earlier years: each year you studied in before this one, the newest first,
     await Activity.deleteMany({ day: { $lt: `${year}-01-01` } });
   }
 });
+
+test("your days on your public profile: hidden unless you show them, then the last 53 weeks' on your own calendar", async () => {
+  const today = dayKey(new Date(), IST);
+  const days = async (username: string) => t.api(`/api/users/${username}/days`);
+  assert.deepEqual(await (await days("lee_learner")).json(), { days: null }, "off unless you turn it on");
+  assert.equal((await days("nobody_here")).status, 404);
+  const patch = (body: object) => t.api(`/api/campus/settings?tz=${encodeURIComponent(IST)}`, { method: "PATCH", headers: lee, body: JSON.stringify(body) });
+  assert.equal((await patch({ showStudyDays: true })).status, 200);
+  await Activity.insertMany([
+    { userId: ids.learner, day: dayAfter(today, -2), answers: 3, xp: 30 },
+    { userId: ids.learner, day: dayAfter(today, -STUDY_DAYS), answers: 5, xp: 40 }, // a day too far back
+  ]);
+  try {
+    const shown = (await (await days("lee_learner")).json()) as { days: { day: string; answers: number }[]; today: string };
+    assert.equal(shown.today, today, "the owner's day, in the time zone the campus saved");
+    assert.deepEqual(shown.days.map((d) => d.day), [dayAfter(today, -2), today]);
+    assert.equal((await patch({ showStudyDays: false })).status, 200);
+    assert.deepEqual(await (await days("lee_learner")).json(), { days: null }, "and hidden again");
+  } finally {
+    await Activity.deleteMany({ day: { $ne: today } });
+  }
+});

@@ -52,12 +52,14 @@ export type Theme = (typeof THEMES)[number];
 export const SKIES = ["auto", "morning", "afternoon", "evening", "night"] as const;
 export type Sky = (typeof SKIES)[number];
 // extraTime: x1.5 on every answer clock in the stadium (the daily penalties still score speed against the standard time).
+// showStudyDays: the days you studied on your public profile (off unless you turn it on).
 export const SettingsPatch = z.object({
   studyView: z.enum(STUDY_VIEWS).optional(),
   theme: z.enum(THEMES).optional(),
   view3d: z.boolean().nullable().optional(),
   sky: z.enum(SKIES).optional(),
   extraTime: z.boolean().optional(),
+  showStudyDays: z.boolean().optional(),
 });
 export type SettingsPatchBody = z.input<typeof SettingsPatch>;
 
@@ -230,6 +232,11 @@ export type ReportCard = {
 // as each day was saved), the oldest first, for the report card's earlier years.
 export const StudyDaysQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
 export type StudyDaysReply = { days: StudyDay[] };
+
+// GET /api/users/:username/days: the days someone studied in the last STUDY_DAYS, on their public profile, when they
+// show them (showStudyDays), with their today (their own calendar); days null when they don't. Which days and how many
+// answers, never what was studied.
+export type PublicStudyDays = { days: null } | { days: StudyDay[]; today: Day };
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
 // first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any
@@ -455,7 +462,7 @@ export type CampusSubject = {
 export type Campus = {
   day: Day;
   player: {
-    settings: { view3d: boolean | null; look: string; sky: string; theme: string; studyView: string; extraTime: boolean; timeZone: string };
+    settings: { view3d: boolean | null; look: string; sky: string; theme: string; studyView: string; extraTime: boolean; showStudyDays: boolean; timeZone: string };
     coach: { heard: string | null; quiet: string | null; toured: boolean; days: number[] | null; awayUntil: Day | null; pick: CoachPick | null };
     xp: number;
     level: number;

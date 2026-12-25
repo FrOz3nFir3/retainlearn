@@ -4,7 +4,8 @@
 // Pointing at a day, or tapping it, says what you did that day under it. To a screen reader or a keyboard the
 // calendar is a picture: the same days come by month in a table, behind "Days by month" (a native disclosure).
 // years: the earlier years you studied in, each a calendar of its own beside the last 12 months (the kit's Segmented,
-// real radio buttons), its days fetched as it's picked; the weeks keep their room while they come.
+// real radio buttons), its days fetched as it's picked; the weeks keep their room while they come. mine: on your report
+// card; someone's public profile says "Days studied", and has no years.
 import { useMemo, useState } from "react";
 import type { Day, StudyDay } from "@retainlearn/core";
 import { Segmented } from "#components/ui/Segmented.tsx";
@@ -21,7 +22,7 @@ const longDay = (day: Day) => new Date(`${day}T00:00:00Z`).toLocaleDateString("e
 
 const LAST = "last";
 
-export function StudyDays({ days, today, years = [] }: { days: StudyDay[]; today: Day; years?: readonly number[] }) {
+export function StudyDays({ days, today, years = [], mine = true }: { days: StudyDay[]; today: Day; years?: readonly number[]; mine?: boolean }) {
   const [view, setView] = useState(LAST);
   const year = view === LAST ? undefined : Number(view);
   const earlier = useStudyDaysQuery(year ?? 0, { skip: year == null });
@@ -33,7 +34,9 @@ export function StudyDays({ days, today, years = [] }: { days: StudyDay[]; today
     year == null
       ? calendar.daysStudied
         ? `${plural(calendar.daysStudied, "day")} in the last year, ${calendar.lastSevenDays} of the last 7.`
-        : "A class today fills in today's square."
+        : mine
+          ? "A class today fills in today's square."
+          : "No days studied in the last year."
       : earlier.isError
         ? (
             <>
@@ -57,6 +60,7 @@ export function StudyDays({ days, today, years = [] }: { days: StudyDay[]; today
   ) : null;
   return (
     <StudyDaysFrame
+      title={mine ? "Days you studied" : "Days studied"}
       summary={summary}
       views={views}
       weeks={

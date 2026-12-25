@@ -43,6 +43,7 @@ export function campusPlayer(player: PlayerDoc, today: Day): Campus["player"] {
       theme: settings?.theme ?? SETTINGS_DEFAULTS.theme,
       studyView: settings?.studyView ?? SETTINGS_DEFAULTS.studyView,
       extraTime: settings?.extraTime ?? SETTINGS_DEFAULTS.extraTime,
+      showStudyDays: settings?.showStudyDays ?? SETTINGS_DEFAULTS.showStudyDays,
       timeZone: settings?.timeZone ?? SETTINGS_DEFAULTS.timeZone,
     },
     coach: {
@@ -105,6 +106,13 @@ export async function playerOf(userId: string, timeZone: string, subjects: () =>
 export async function updateSettings(userId: string, patch: SettingsPatchBody): Promise<void> {
   const changes = Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined).map(([key, value]) => [`settings.${key}`, value]));
   if (Object.keys(changes).length) await Player.updateOne({ _id: userId }, { $set: changes });
+}
+
+// Whether someone shows the days they studied on their public profile: their time zone (their days' calendar) when
+// they do, null when they don't (or have no player yet).
+export async function studyDaysShownIn(userId: string): Promise<string | null> {
+  const player = await Player.findById(userId, { "settings.showStudyDays": 1, "settings.timeZone": 1 }).lean<Pick<PlayerDoc, "settings">>();
+  return player?.settings?.showStudyDays ? (player.settings.timeZone ?? SETTINGS_DEFAULTS.timeZone) : null;
 }
 
 // What the coach has told you, and what you've told them (PATCH /api/campus/coach): the fields sent, each whole.

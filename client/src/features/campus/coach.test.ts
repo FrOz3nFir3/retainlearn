@@ -9,7 +9,7 @@ const SET = "0".repeat(23) + "1";
 const campus = (over: { player?: Partial<Campus["player"]>; timetable?: Campus["timetable"]; fading?: Campus["fading"]; subjects?: Campus["subjects"] } = {}): Campus => ({
   day: DAY,
   player: {
-    settings: { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, timeZone: "Asia/Kolkata" },
+    settings: { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, showStudyDays: false, timeZone: "Asia/Kolkata" },
     coach: { heard: null, quiet: null, toured: true, days: null, awayUntil: null, pick: null },
     xp: 0,
     level: 1,

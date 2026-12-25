@@ -37,7 +37,7 @@ const arenaSchema = new Schema(
 
 // What a new player starts with. Also what a missing field reads as: a lean read doesn't fill defaults in, and a field
 // added later isn't in older documents (players.model.ts, campusPlayer).
-export const SETTINGS_DEFAULTS = { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, timeZone: "UTC" } as const;
+export const SETTINGS_DEFAULTS = { view3d: null, look: "kit", sky: "auto", theme: "system", studyView: "both", extraTime: false, showStudyDays: false, timeZone: "UTC" } as const;
 
 const playerSchema = new Schema(
   {
@@ -49,6 +49,7 @@ const playerSchema = new Schema(
       theme: { type: String, enum: ["system", "light", "dark"], default: SETTINGS_DEFAULTS.theme },
       studyView: { type: String, enum: ["both", "review", "quiz"], default: SETTINGS_DEFAULTS.studyView },
       extraTime: { type: Boolean, default: SETTINGS_DEFAULTS.extraTime },
+      showStudyDays: { type: Boolean, default: SETTINGS_DEFAULTS.showStudyDays }, // the days you studied, on your public profile
       timeZone: { type: String, default: SETTINGS_DEFAULTS.timeZone },
     },
     coach: {
