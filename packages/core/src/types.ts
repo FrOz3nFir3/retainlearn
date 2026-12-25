@@ -25,7 +25,7 @@ export type QuestionProgress = {
 
 // A recall point you marked in a review. level: its step on the way back (recallGaps.ts), 0 when missed; marks saved
 // before steps were kept have none.
-export type RecallMark = { key: string; knew: boolean; at: DateLike; level?: number };
+export type RecallMark = { key: string; knew: boolean; at: DateLike; level?: number | null };
 
 // A flashcard you've reviewed: progress.flashcards[id]. A field the database left empty can be null.
 export type FlashcardProgress = {
