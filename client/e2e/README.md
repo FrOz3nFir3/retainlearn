@@ -86,8 +86,12 @@ After a seed (fresh for those marked \*); the API and the dev server:
 - `contrast.mjs`\*: every text's contrast (axe's color-contrast, WCAG AA) on the main screens, signed out and in, light
   and dark, desktop and phone; it adds a flashcard of points and a question to the biology set.
 - `class-progress.mjs`\*: a quiz finished with its last answer, the toasts going back, a review left partway carried on.
-- `study-days.mjs`\*: the report card's days you studied (three days put in the database): the summary, each day's
-  square, pointing at one, the months' table, a phone's calendar starting at this week, the dark theme.
+- `study-days.mjs`\*: the report card's days you studied (three days put in the database, and one two years back): the
+  summary, each day's square, pointing at one, the months' table, an earlier year's calendar and back, a phone's
+  calendar starting at this week, the dark theme, and the days on the public profile only while they're shown.
+- `fading-flashcards.mjs`\*: a flashcard of four points whose marks are put back in time: the subject page's "Fading",
+  the timetable's "Keep 1 flashcard fresh", the short class asking only the fading points, each one's step after it,
+  and a phone.
 - `account.mjs` (WebGL): signing in says so, the profile's Display saved to the account (only the theme without
   WebGL), signing out goes home.
 - `stadium-hub.mjs`\*: a topic short of questions: Up next adds quizzes, in the set's editor.
