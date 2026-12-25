@@ -22,7 +22,7 @@ const STEPS: { title: string; body: string; picture: ReactNode }[] = [
   },
   {
     title: "What you miss comes back",
-    body: "Your timetable picks two short classes and a match each day: what you missed comes back the next day, and what you're starting to forget, before it's gone.",
+    body: "Your timetable picks two short classes and a match each day. What you missed comes back the next day; what you knew, three days later, then a week, and further apart each time you remember.",
     picture: <TimetablePicture />,
   },
 ];

@@ -1,17 +1,17 @@
 // The home page for a visitor (/ signed out; with what the old home page did well): the promise beside a class
 // happening (ClassDemo), a class to try with no account (the most-written subject's first set, as a guest: kept on the
-// device till they sign in), free and open source said up front, today's numbers from the subjects, how it works
-// (HowItWorks: the loop, step by step), and one closing call beside a campus a few weeks in (a screenshot of the 3D
-// campus at night, from a local test account: public/images/campus-night-*). A round is built to about 16 recall
-// points, about four minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app (most visitors land
-// here), so it needs no skeleton of its own: its two live parts have a placeholder (today's numbers) and a way on
-// meanwhile (Browse subjects).
+// device till they sign in), free and open source said up front, what it looks like (Screens: the campus, a class and
+// a match), today's numbers from the subjects, how it works (HowItWorks: the loop, step by step), what else you get,
+// and one closing call. A round is built to about 16 recall points, about four minutes, and its quiz a minute more: so
+// a 5-minute class. Loaded with the app (most visitors land here), so it needs no skeleton of its own: its two live
+// parts have a placeholder (today's numbers) and a way on meanwhile (Browse subjects).
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Helmet } from "@dr.pogodin/react-helmet";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
+import type { IconName } from "#components/ui/Icon.tsx";
 import { SkeletonText } from "#components/ui/Skeleton.tsx";
 import { setPath } from "#features/classes/modes.ts";
 import { useGetSubjectQuery, useGetSubjectsQuery } from "#features/subjects/subjectsApi.ts";
@@ -68,8 +68,8 @@ export default function Landing() {
         <div>
           <h1 className="font-display text-[2.6rem] leading-[1.04] font-semibold tracking-tight text-balance sm:text-[3.4rem] lg:text-[4rem]">Five minutes a day, and you actually remember it.</h1>
           <p className="mt-5 max-w-xl text-[17px] leading-relaxed text-pretty text-ink/70">
-            Your subjects become buildings on a small campus. Short classes keep their lights on, every question you get right becomes a player card, and anything you're starting
-            to forget comes back before it's gone.
+            Each short class has you recall an answer before you see it. Then it comes back just before you'd forget, further apart each time you remember. That's active recall
+            and spaced repetition. Your subjects become buildings on a small campus that stay lit while you keep up.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to={trial} state={{ returnTo: "/" }} {...tryState} className={cx(buttonClass("primary"), "px-5 py-3 text-base data-waiting:cursor-progress data-waiting:opacity-60")}>
@@ -85,6 +85,8 @@ export default function Landing() {
         </div>
         <ClassDemo className="mx-auto w-full max-w-md md:mx-0 md:justify-self-end" />
       </section>
+
+      <Screens />
 
       <div className="border-y border-ink/6 bg-surface">
         <div className="mx-auto max-w-6xl px-4 py-5 text-center text-[15px] text-ink/70 sm:px-6">
@@ -105,44 +107,123 @@ export default function Landing() {
 
       <HowItWorks />
 
+      <WhatElse />
+
       <StartWithAPath />
 
       <section className="bg-night text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-14 sm:px-6 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
-          <div>
-            <h2 className="font-display text-3xl font-semibold tracking-tight">Start with one class.</h2>
-            <p className="mt-2 max-w-xl text-pretty text-white/70">
-              Five minutes on {set ? `${set.topic}: ${set.subtopic}` : "a study set"}. If you like it, sign in and your first building stays lit.
-            </p>
-            <Link
-              to={trial}
-              state={{ returnTo: "/" }}
-              {...tryState}
-              className="mt-6 inline-flex cursor-pointer items-center justify-center rounded-xl bg-bell px-5 py-3 text-base font-semibold text-night transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white data-waiting:cursor-progress data-waiting:opacity-60"
-            >
-              Try a 5-minute class
-            </Link>
-          </div>
-          {/* The last thing on the page, so it loads as you get near it; its size is known, so nothing moves when it does
-              (guides: optimize-image-priority, performance). */}
-          <figure>
-            <img
-              src="/images/campus-night-1280.webp"
-              srcSet="/images/campus-night-640.webp 640w, /images/campus-night-960.webp 960w, /images/campus-night-1280.webp 1280w"
-              sizes="(min-width: 72rem) 36rem, (min-width: 48rem) 55vw, 100vw"
-              width={1280}
-              height={720}
-              loading="lazy"
-              alt="A campus at night: six subject buildings with lit windows around a clock tower, and History under a rain cloud."
-              className="h-auto w-full rounded-2xl ring-1 ring-white/10"
-            />
-            <figcaption className="mt-3 text-sm text-pretty text-white/60">
-              A campus a few weeks in: the more of a subject you know, the more of its windows are lit. History hasn't had a class in days, so it's gone cold.
-            </figcaption>
-          </figure>
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+          <h2 className="font-display text-3xl font-semibold tracking-tight">Start with one class.</h2>
+          <p className="mt-2 max-w-xl text-pretty text-white/70">
+            Five minutes on {set ? `${set.topic}: ${set.subtopic}` : "a study set"}. If you like it, sign in and your first building stays lit.
+          </p>
+          <Link
+            to={trial}
+            state={{ returnTo: "/" }}
+            {...tryState}
+            className="mt-6 inline-flex cursor-pointer items-center justify-center rounded-xl bg-bell px-5 py-3 text-base font-semibold text-night transition-colors hover:bg-amber-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white data-waiting:cursor-progress data-waiting:opacity-60"
+          >
+            Try a 5-minute class
+          </Link>
         </div>
       </section>
     </div>
+  );
+}
+
+// What it looks like, right under the hero: three screenshots of the real thing, taken on a local test account
+// (public/images/*-{640,960,1280}.webp; nothing from live data), each with its heading and a line. Narrow: stacked;
+// wider: each picture beside its words; widest: side by side (a container query, guide: css-layout). sizes says how
+// wide each shows at those three layouts, so the smallest picture that covers it is fetched. Below the first screen,
+// so lazy and with no fetchpriority, and their size known so nothing moves when they arrive (guide:
+// optimize-image-priority).
+const SCREENS: { title: string; body: string; image: string; alt: string }[] = [
+  {
+    title: "Your campus",
+    body: "Each subject is a building. Its windows light up as you learn, and go cold when you stop.",
+    image: "campus-night",
+    alt: "A campus at night: six subject buildings with lit windows around a clock tower, and History under a rain cloud.",
+  },
+  {
+    title: "A class",
+    body: "Recall first, then reveal and tick what you knew. Things you've seen before come back other ways too: fill the gap, match the pairs, true or false.",
+    image: "class-sky",
+    alt: "A class on why the sky is blue: two of its three points revealed, the first ticked as known, and the buttons Didn't know and Knew it.",
+  },
+  {
+    title: "A match",
+    body: "Right answers become player cards you play in the stadium, against bots. Each day there are penalties too: the same five questions for everyone, and a table of scores.",
+    image: "match-sky",
+    alt: "A match in a 3D stadium: you answered Blue light, the bot picked a wrong answer, and your player scored.",
+  },
+];
+const SCREEN_SIZES = "(min-width: 72rem) 22rem, (min-width: 67rem) calc((100vw - 7rem) / 3), (min-width: 45rem) calc((100vw - 5rem) * 0.6), calc(100vw - 2rem)";
+
+function Screens() {
+  return (
+    <section aria-labelledby="screens-heading" className="mx-auto max-w-6xl px-4 pb-14 sm:px-6 md:pb-20">
+      <h2 id="screens-heading" className="sr-only">
+        What it looks like
+      </h2>
+      <div className="@container">
+        <div className="grid gap-10 @5xl:grid-cols-3 @5xl:gap-8">
+          {SCREENS.map((screen) => (
+            <figure key={screen.image} className="grid content-start items-center gap-4 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:gap-8 @5xl:grid-cols-1 @5xl:gap-4">
+              <img
+                src={`/images/${screen.image}-1280.webp`}
+                srcSet={[640, 960, 1280].map((w) => `/images/${screen.image}-${w}.webp ${w}w`).join(", ")}
+                sizes={SCREEN_SIZES}
+                width={1280}
+                height={720}
+                loading="lazy"
+                decoding="async"
+                alt={screen.alt}
+                className="h-auto w-full rounded-2xl ring-1 ring-ink/10"
+              />
+              <figcaption>
+                <h3 className="text-lg font-semibold text-balance">{screen.title}</h3>
+                <p className="mt-1.5 max-w-[60ch] text-[0.9375rem] leading-relaxed text-pretty text-ink/65">{screen.body}</p>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// What else you get: the live features the rest of the page doesn't show, an icon and a line each. Each line is what
+// the app does today (the top bar's search, for one, is there on wide screens only).
+const EXTRAS: { icon: IconName; title: string; body: string }[] = [
+  { icon: "edit", title: "Make your own sets", body: "Write flashcards and quiz questions, or paste them in from a spreadsheet, Quizlet or Anki." },
+  { icon: "user", title: "A coach", body: "They come over on the days you pick with what's worth doing next, and you can take a break." },
+  { icon: "calendar", title: "A daily timetable", body: "Two short classes and a match each day, picked from what you missed and what you're starting to forget." },
+  { icon: "search", title: "Search", body: "Find a subject or study set by name from the top bar on a wide screen, or search inside any subject." },
+  { icon: "path", title: "Paths", body: "Study sets in order, so you know what to learn next, ending with a skill you can show." },
+  { icon: "grid", title: "The days you studied", body: "A year at a glance on your report card, and on your public profile if you choose." },
+];
+
+function WhatElse() {
+  return (
+    <section aria-labelledby="extras-heading" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+      <h2 id="extras-heading" className="font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+        What else you get
+      </h2>
+      {/* A list styled as a grid loses its list semantics in Safari: role="list" gives them back (guide: accessibility). */}
+      <ul role="list" className="mt-8 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-3">
+        {EXTRAS.map((extra) => (
+          <li key={extra.title} className="flex gap-3.5">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-ink">
+              <Icon name={extra.icon} className="size-5" />
+            </span>
+            <span>
+              <span className="block font-semibold text-balance">{extra.title}</span>
+              <span className="mt-1 block text-[0.9375rem] leading-relaxed text-pretty text-ink/65">{extra.body}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
