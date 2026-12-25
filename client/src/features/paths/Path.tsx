@@ -6,7 +6,7 @@
 // by claiming it once every step is done.
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { TEST_OUT } from "@retainlearn/core";
+import { TEST_OUT, pathHead } from "@retainlearn/core";
 import type { PathSuggestion, PathView, StepProgress } from "@retainlearn/core";
 import { isGone, problemOf } from "#api/problem.ts";
 import { useSession } from "#app/session.ts";
@@ -99,14 +99,15 @@ function PathPage({ view, signedIn, overWorld }: { view: PathView; signedIn: boo
     }
   };
 
+  const head = pathHead({ title: view.title, category: view.category, description: view.description, steps: progress.total, visible: view.visibility !== "private", listed: view.listed });
   return (
     <Page
       title={view.title}
       eyebrow={`Skill path in ${view.category}`}
       back="/paths"
       width={PATH_WIDTH}
-      description={view.description || `A skill path in ${view.category} on RetainLearn: ${plural(progress.total, "step")}, in order.`}
-      noindex={view.visibility === "private" || !view.listed}
+      description={head.description}
+      noindex={head.noindex}
       panel={overWorld ? "side" : undefined}
       actions={
         canEdit && (

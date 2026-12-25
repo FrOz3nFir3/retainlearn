@@ -8,7 +8,7 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { isClassStep, isPlayerCard, reviewLoad, roundState, setRounds, studyPlan, studySetStats } from "@retainlearn/core";
+import { isClassStep, isPlayerCard, reviewLoad, roundState, setHead, setRounds, studyPlan, studySetStats } from "@retainlearn/core";
 import type { NextStep, PathView, ProgressView, StudySetContent, StudyView, When } from "@retainlearn/core";
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useGetPathQuery } from "#features/paths/pathsApi.ts";
@@ -154,6 +154,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
   const hrefOf = (action: NextStep["action"]) => (isClassStep(action) ? stepPath(set._id, action) : stadiumHref({ subject: set.category, topic: stadium?.topic ?? set.topic, set: action.stadium.set ? set._id : null }));
   const upNextButton = next && upNextView(next, rounds, view, hrefOf(next.action));
 
+  const head = setHead({ topic: set.topic, subtopic: set.subtopic, category: set.category, description: textOf(set.description), listed: set.listed });
   return (
     <Page
       title={set.subtopic}
@@ -171,9 +172,9 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
         </>
       }
       back={subjectPath(set.category)}
-      headTitle={`${set.topic}: ${set.subtopic}`}
-      description={textOf(set.description) || `Study ${set.topic}: ${set.subtopic}, in ${set.category}, with flashcards and quizzes.`}
-      noindex={!set.listed}
+      headTitle={head.title}
+      description={head.description}
+      noindex={head.noindex}
       width="max-w-3xl"
       panel={overRoom ? "side" : undefined}
       actions={
