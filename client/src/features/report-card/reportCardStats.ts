@@ -74,7 +74,9 @@ export const hasQuizRecord = (set: ReportCardSet): boolean =>
   set.quiz.started > 0 || Object.values(set.questions).some((q) => (q.right ?? 0) + (q.wrong ?? 0) > 0 || q.missedOn != null);
 
 // The days you studied, as weeks (the report card's calendar): 53 of them, Monday to Sunday as the coach's days are,
-// this week the last. A day's square gets a step darker at each of these answers; null is a day after today.
+// this week the last; or, for an earlier year, its weeks from the Monday on or before 1 January to the Sunday on or
+// after 31 December. A day's square gets a step darker at each of these answers; null is a day after today, or outside
+// the year.
 export const STUDY_STEPS = [1, 10, 30, 60] as const;
 export type StudyLevel = 0 | 1 | 2 | 3 | 4;
 export type StudyCell = { day: Day; answers: number; level: StudyLevel } | null;
@@ -84,7 +86,7 @@ export type StudyCalendar = {
   months: { week: number; label: string }[]; // each month's short name, over the week its first day falls in
   daysStudied: number;
   answers: number;
-  lastSevenDays: number; // days studied of the last 7, today among them
+  lastSevenDays: number; // days studied of the last 7, today among them (none in an earlier year)
   byMonth: StudyMonth[]; // the newest first, only months with a day studied
 };
 
@@ -92,14 +94,17 @@ const WEEKS = 53;
 const utc = (day: Day) => new Date(`${day}T00:00:00Z`);
 const monthName = (day: Day, month: "short" | "long") => utc(day).toLocaleDateString("en", { month, ...(month === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
 
-export function studyCalendar(days: readonly StudyDay[], today: Day): StudyCalendar {
+const mondayOf = (day: Day): Day => dayAfter(day, -((utc(day).getUTCDay() + 6) % 7));
+
+export function studyCalendar(days: readonly StudyDay[], today: Day, year?: number): StudyCalendar {
   const answersOn = new Map(days.map((d) => [d.day, d.answers]));
-  const weekday = (utc(today).getUTCDay() + 6) % 7; // Monday 0
-  const first = dayAfter(today, -weekday - 7 * (WEEKS - 1));
-  const weeks = Array.from({ length: WEEKS }, (_, w) =>
+  const [from, to] = year ? [`${year}-01-01`, `${year}-12-31`] : ["", today];
+  const first = year ? mondayOf(from) : dayAfter(mondayOf(today), -7 * (WEEKS - 1));
+  const count = year ? (utc(mondayOf(to)).getTime() - utc(first).getTime()) / (7 * 86_400_000) + 1 : WEEKS;
+  const weeks = Array.from({ length: count }, (_, w) =>
     Array.from({ length: 7 }, (_, d): StudyCell => {
       const day = dayAfter(first, 7 * w + d);
-      if (day > today) return null;
+      if (day > today || day < from || day > to) return null;
       const answers = answersOn.get(day) ?? 0;
       return { day, answers, level: STUDY_STEPS.filter((step) => answers >= step).length as StudyLevel };
     }),
@@ -118,7 +123,7 @@ export function studyCalendar(days: readonly StudyDay[], today: Day): StudyCalen
     months,
     daysStudied: studied.length,
     answers: studied.reduce((sum, cell) => sum + cell.answers, 0),
-    lastSevenDays: studied.filter((cell) => cell.day > dayAfter(today, -7)).length,
+    lastSevenDays: year ? 0 : studied.filter((cell) => cell.day > dayAfter(today, -7)).length,
     byMonth: [...byMonth.values()],
   };
 }

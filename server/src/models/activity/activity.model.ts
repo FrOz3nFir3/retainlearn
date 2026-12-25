@@ -60,12 +60,18 @@ export async function replanToday(userId: string, day: Day): Promise<void> {
   await Activity.updateOne({ userId: oid(userId), day, "timetable.done": { $ne: true } }, { $set: { timetable: [] } });
 }
 
-// The days you studied from a day on, the oldest first: one read on the userId + day index. A day whose document a
-// campus visit made, with nothing answered, isn't one.
-export async function studyDays(userId: string, from: Day): Promise<StudyDay[]> {
-  return Activity.find({ userId: oid(userId), day: { $gte: from }, answers: { $gt: 0 } }, { _id: 0, day: 1, answers: 1 })
+// The days you studied from a day on (up to another, when given), the oldest first: one read on the userId + day index.
+// A day whose document a campus visit made, with nothing answered, isn't one.
+export async function studyDays(userId: string, from: Day, to?: Day): Promise<StudyDay[]> {
+  return Activity.find({ userId: oid(userId), day: { $gte: from, ...(to ? { $lte: to } : {}) }, answers: { $gt: 0 } }, { _id: 0, day: 1, answers: 1 })
     .sort({ day: 1 })
     .lean<StudyDay[]>();
+}
+
+// The first day you studied, if any: the first on the userId + day index.
+export async function firstStudyDay(userId: string): Promise<Day | null> {
+  const first = await Activity.findOne({ userId: oid(userId), answers: { $gt: 0 } }, { _id: 0, day: 1 }).sort({ day: 1 }).lean<{ day: Day }>();
+  return first?.day ?? null;
 }
 
 // Answers and XP from a saved batch, added to the day.

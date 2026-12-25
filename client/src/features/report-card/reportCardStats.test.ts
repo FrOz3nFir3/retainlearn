@@ -19,7 +19,7 @@ const set = (over: Partial<ReportCardSet>): ReportCardSet => ({
   lastAt: null,
   ...over,
 });
-const card = (sets: ReportCardSet[]): ReportCard => ({ xp: 120, level: 2, streak: { count: 3, freezes: 0 }, subjects: 2, trophies: 0, sets, skills: [], days: [] });
+const card = (sets: ReportCardSet[]): ReportCard => ({ xp: 120, level: 2, streak: { count: 3, freezes: 0 }, subjects: 2, trophies: 0, sets, skills: [], days: [], years: [] });
 
 const js = set({
   setId: "js",
@@ -154,4 +154,15 @@ test("by month, the newest first: only months with a day studied, each with its 
     { month: "2026-12", label: "December 2026", days: 2, answers: 24 },
     { month: "2026-03", label: "March 2026", days: 1, answers: 12 },
   ]);
+});
+
+test("a year's calendar: Monday on or before 1 January to Sunday on or after 31 December, the days outside it blank", () => {
+  const calendar = studyCalendar([{ day: "2025-03-04", answers: 12 }, { day: "2026-01-02", answers: 5 }], "2026-12-24", 2025);
+  assert.equal(calendar.weeks.length, 53);
+  assert.deepEqual(calendar.weeks[0]?.slice(0, 3).map((cell) => cell?.day ?? null), [null, null, "2025-01-01"], "Monday 30 and Tuesday 31 December 2024 blank");
+  const days = calendar.weeks.flat().flatMap((cell) => (cell ? [cell.day] : []));
+  assert.deepEqual([days[0], days.at(-1), days.length], ["2025-01-01", "2025-12-31", 365]);
+  assert.deepEqual({ daysStudied: calendar.daysStudied, answers: calendar.answers, lastSevenDays: calendar.lastSevenDays }, { daysStudied: 1, answers: 12, lastSevenDays: 0 });
+  assert.deepEqual(calendar.byMonth, [{ month: "2025-03", label: "March 2025", days: 1, answers: 12 }]);
+  assert.deepEqual([calendar.months.length, calendar.months[0]], [12, { week: 0, label: "Jan" }]);
 });

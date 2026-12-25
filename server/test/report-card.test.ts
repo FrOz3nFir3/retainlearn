@@ -31,7 +31,7 @@ test("the report card is for signed-in players, with the browser's time zone", a
 });
 
 test("before any class it's empty, and reading it makes no player", async () => {
-  assert.deepEqual(await reportCard(), { xp: 0, level: 1, streak: { count: 0, freezes: 0 }, subjects: 0, trophies: 0, sets: [], skills: [], days: [] });
+  assert.deepEqual(await reportCard(), { xp: 0, level: 1, streak: { count: 0, freezes: 0 }, subjects: 0, trophies: 0, sets: [], skills: [], days: [], years: [] });
   assert.equal(await Player.exists({ _id: ids.learner }), null);
 });
 
@@ -109,5 +109,25 @@ test("the days you studied: the last 53 weeks' days with answers, the oldest fir
     ]);
   } finally {
     await Activity.deleteMany({ day: { $ne: today } });
+  }
+});
+
+test("earlier years: each year you studied in before this one, the newest first, and a year's days on their own", async () => {
+  const year = Number(dayKey(new Date(), IST).slice(0, 4));
+  await Activity.insertMany([
+    { userId: ids.learner, day: `${year - 2}-03-01`, answers: 4, xp: 30 },
+    { userId: ids.learner, day: `${year - 1}-06-01`, answers: 6, xp: 50 },
+    { userId: ids.learner, day: `${year - 1}-07-01`, answers: 0, xp: 0 }, // a campus visit, nothing answered
+    { userId: ids.author, day: `${year - 3}-01-01`, answers: 9, xp: 80 }, // someone else's
+  ]);
+  try {
+    assert.deepEqual((await reportCard()).years, [year - 1, year - 2]);
+    const daysIn = async (y: number) => (await t.api(`/api/report-card/days?year=${y}`, { headers: lee })).json();
+    assert.deepEqual(await daysIn(year - 1), { days: [{ day: `${year - 1}-06-01`, answers: 6 }] });
+    assert.deepEqual(await daysIn(year - 3), { days: [] }, "only yours");
+    assert.equal((await t.api("/api/report-card/days?year=1999", { headers: lee })).status, 400);
+    assert.equal((await t.api(`/api/report-card/days?year=${year - 1}`)).status, 401);
+  } finally {
+    await Activity.deleteMany({ day: { $lt: `${year}-01-01` } });
   }
 });

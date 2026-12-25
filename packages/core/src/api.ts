@@ -212,6 +212,8 @@ export const STUDY_DAYS = 53 * 7;
 // skills: the paths' skills you've earned, each with its path's title as it was, the earliest first.
 // trophies: from timed matches against bots, in every topic of the stadium.
 // days: the days you studied in the last STUDY_DAYS (today the last of them), the oldest first.
+// years: each year before this one that you studied in (from your first day), the newest first, for the days in it
+// (StudyDaysQuery).
 export type ReportCard = {
   xp: number;
   level: number;
@@ -221,7 +223,13 @@ export type ReportCard = {
   sets: ReportCardSet[];
   skills: { pathId: string; title: string; at: string }[];
   days: StudyDay[];
+  years: number[];
 };
+
+// GET /api/report-card/days?year=2025: the days you studied in a year (1 January to 31 December, on your own calendar
+// as each day was saved), the oldest first, for the report card's earlier years.
+export const StudyDaysQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100) });
+export type StudyDaysReply = { days: StudyDay[] };
 
 // GET /api/subjects?search=…&page=…: every subject with a listed study set, 12 a page, the most recently updated
 // first. search finds the subjects with a word in their name, or in one of their topics, that starts with it, in any
