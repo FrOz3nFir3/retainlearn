@@ -1,4 +1,5 @@
-// The report card (/report-card): how you stand overall, then every study set you've started, with search. A set's row
+// The report card (/report-card): how you stand overall, the days you studied, then every study set you've started,
+// with search. A set's row
 // opens its classroom, where "Up next" is (working that out needs the set's content, which the report card doesn't
 // read), and its quiz report lists each question as you stand on it, with a reset. Someone signed out is asked to sign
 // in, and comes back here after; while the session is being checked, the skeleton.
@@ -23,6 +24,7 @@ import { cx } from "#utils/cx.ts";
 import { browserTimeZone, daysAgoInWords, pct, plural } from "#utils/format.ts";
 import { setPath } from "#features/classes/modes.ts";
 import { QuizReport } from "./QuizReport.tsx";
+import { StudyDays } from "./StudyDays.tsx";
 import { Overview, ReportCardSkeleton, StudySetsHeading } from "./ReportCardSkeleton.tsx";
 import type { TileKey, TileValue } from "./ReportCardSkeleton.tsx";
 import { useReportCard, useResetQuizMutation } from "./reportCardApi.ts";
@@ -112,6 +114,7 @@ function ReportCardView({ card }: { card: ReportCardData }) {
   return (
     <Page title="Report card" eyebrow="Your progress" back={false}>
       <Overview values={tileValues(card, totals)} />
+      <StudyDays days={card.days} today={when.today} />
       <StudySets sets={sets} notice={notice} onQuizReport={setReportFor} />
       <SkillsSection skills={card.skills} path={campus.data?.player.path ?? null} />
       {reporting && (

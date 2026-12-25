@@ -54,6 +54,15 @@
   --color-danger: #e11d48;
   --color-danger-deep: #be123c;
 
+  /* The days you studied (the report card's calendar): an empty day, then four steps of the accent for more answers,
+     on surface. The dark theme has steps of its own, brighter for more and ending at brand-ink, so that its first
+     step still shows against an empty day (dataviz: sequential, dark mode chosen rather than flipped). */
+  --color-study-0: light-dark(rgb(30 27 75 / 0.07), rgb(231 232 246 / 0.08));
+  --color-study-1: light-dark(color-mix(in oklab, #4f46e5 25%, #ffffff), color-mix(in oklab, #675ff5 40%, #1f2242));
+  --color-study-2: light-dark(color-mix(in oklab, #4f46e5 50%, #ffffff), color-mix(in oklab, #675ff5 65%, #1f2242));
+  --color-study-3: light-dark(color-mix(in oklab, #4f46e5 75%, #ffffff), #675ff5);
+  --color-study-4: light-dark(#4f46e5, #a39eff);
+
   --font-display: "Fraunces Variable", "Fraunces Fallback", ui-serif, Georgia, serif;
 }
 

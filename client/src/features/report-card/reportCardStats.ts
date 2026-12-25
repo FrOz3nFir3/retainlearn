@@ -1,8 +1,8 @@
 // The report card's numbers, worked out with the shared rules, so they agree with the campus and the
 // classroom: each set you've started, as its row shows it, and the overview across them. A set here is counted (its
 // titles and counts are copied onto your progress), so no set's content is read.
-import { fadingCount, isPlayerCard, studySetStats, studySetStatus } from "@retainlearn/core";
-import type { QuestionProgress, ReportCard, ReportCardSet, StudySet, StudySetStats, StudySetStatus, When } from "@retainlearn/core";
+import { dayAfter, fadingCount, isPlayerCard, studySetStats, studySetStatus } from "@retainlearn/core";
+import type { Day, QuestionProgress, ReportCard, ReportCardSet, StudyDay, StudySet, StudySetStats, StudySetStatus, When } from "@retainlearn/core";
 
 export type StudiedSet = {
   set: ReportCardSet;
@@ -72,3 +72,53 @@ export function quizTotals(standings: readonly QuizStanding[]): { cards: number;
 // Whether there's anything to reset in a set's quizzes: an answer recorded, something missed, or a quiz counted.
 export const hasQuizRecord = (set: ReportCardSet): boolean =>
   set.quiz.started > 0 || Object.values(set.questions).some((q) => (q.right ?? 0) + (q.wrong ?? 0) > 0 || q.missedOn != null);
+
+// The days you studied, as weeks (the report card's calendar): 53 of them, Monday to Sunday as the coach's days are,
+// this week the last. A day's square gets a step darker at each of these answers; null is a day after today.
+export const STUDY_STEPS = [1, 10, 30, 60] as const;
+export type StudyLevel = 0 | 1 | 2 | 3 | 4;
+export type StudyCell = { day: Day; answers: number; level: StudyLevel } | null;
+export type StudyMonth = { month: string; label: string; days: number; answers: number };
+export type StudyCalendar = {
+  weeks: StudyCell[][];
+  months: { week: number; label: string }[]; // each month's short name, over the week its first day falls in
+  daysStudied: number;
+  answers: number;
+  lastSevenDays: number; // days studied of the last 7, today among them
+  byMonth: StudyMonth[]; // the newest first, only months with a day studied
+};
+
+const WEEKS = 53;
+const utc = (day: Day) => new Date(`${day}T00:00:00Z`);
+const monthName = (day: Day, month: "short" | "long") => utc(day).toLocaleDateString("en", { month, ...(month === "long" ? { year: "numeric" } : {}), timeZone: "UTC" });
+
+export function studyCalendar(days: readonly StudyDay[], today: Day): StudyCalendar {
+  const answersOn = new Map(days.map((d) => [d.day, d.answers]));
+  const weekday = (utc(today).getUTCDay() + 6) % 7; // Monday 0
+  const first = dayAfter(today, -weekday - 7 * (WEEKS - 1));
+  const weeks = Array.from({ length: WEEKS }, (_, w) =>
+    Array.from({ length: 7 }, (_, d): StudyCell => {
+      const day = dayAfter(first, 7 * w + d);
+      if (day > today) return null;
+      const answers = answersOn.get(day) ?? 0;
+      return { day, answers, level: STUDY_STEPS.filter((step) => answers >= step).length as StudyLevel };
+    }),
+  );
+  const cells = weeks.flat().filter((cell): cell is NonNullable<StudyCell> => cell != null);
+  const studied = cells.filter((cell) => cell.answers > 0);
+  const months = weeks.flatMap((week, w) => week.filter((cell) => cell?.day.endsWith("-01")).map((cell) => ({ week: w, label: monthName(cell!.day, "short") })));
+  const byMonth = new Map<string, StudyMonth>();
+  for (const cell of studied.toReversed()) {
+    const month = cell.day.slice(0, 7);
+    const entry = byMonth.get(month) ?? { month, label: monthName(cell.day, "long"), days: 0, answers: 0 };
+    byMonth.set(month, { ...entry, days: entry.days + 1, answers: entry.answers + cell.answers });
+  }
+  return {
+    weeks,
+    months,
+    daysStudied: studied.length,
+    answers: studied.reduce((sum, cell) => sum + cell.answers, 0),
+    lastSevenDays: studied.filter((cell) => cell.day > dayAfter(today, -7)).length,
+    byMonth: [...byMonth.values()],
+  };
+}

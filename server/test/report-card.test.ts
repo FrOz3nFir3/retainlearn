@@ -2,9 +2,11 @@
 // signed-in players. Reading it never makes a player.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { STUDY_DAYS, dayAfter, dayKey } from "@retainlearn/core";
 import type { ReportCard, StudySetContent } from "@retainlearn/core";
 import { startApi } from "./helpers.js";
 import { ids } from "./fixtures.js";
+import Activity from "#models/activity/activity.mongo.ts";
 import Player from "#models/players/players.mongo.ts";
 
 const IST = "Asia/Kolkata";
@@ -28,7 +30,7 @@ test("the report card is for signed-in players, with the browser's time zone", a
 });
 
 test("before any class it's empty, and reading it makes no player", async () => {
-  assert.deepEqual(await reportCard(), { xp: 0, level: 1, streak: { count: 0, freezes: 0 }, subjects: 0, trophies: 0, sets: [], skills: [] });
+  assert.deepEqual(await reportCard(), { xp: 0, level: 1, streak: { count: 0, freezes: 0 }, subjects: 0, trophies: 0, sets: [], skills: [], days: [] });
   assert.equal(await Player.exists({ _id: ids.learner }), null);
 });
 
@@ -69,4 +71,28 @@ test("each flashcard comes as when you saw it and when you missed it, without it
   assert.deepEqual(Object.keys(flashcard).sort(), ["missedOn", "seenAt"], "no recall-point marks");
   const progress = (await (await t.api(`/api/study-sets/${js}/progress`, { headers: lee })).json()) as { flashcards: Record<string, { points?: unknown[] }> };
   assert.equal(progress.flashcards[flashcardId]?.points?.length, 1, "the classroom still gets them");
+});
+
+test("the days you studied: the last 53 weeks' days with answers, the oldest first, and only yours", async () => {
+  const today = dayKey(new Date(), IST);
+  const day = (n: number) => dayAfter(today, -n);
+  await Activity.insertMany([
+    { userId: ids.learner, day: day(3), answers: 7, xp: 60 },
+    { userId: ids.learner, day: day(10), answers: 0, xp: 0 }, // a campus visit, nothing answered
+    { userId: ids.learner, day: day(STUDY_DAYS - 1), answers: 2, xp: 20 }, // the first day the report card goes back to
+    { userId: ids.learner, day: day(STUDY_DAYS), answers: 5, xp: 40 }, // a day too far back
+    { userId: ids.author, day: day(2), answers: 9, xp: 80 }, // someone else's
+  ]);
+  try {
+    const { days } = await reportCard();
+    const answersToday = days.find((d) => d.day === today)?.answers ?? 0;
+    assert.ok(answersToday >= 2, "today's classes, from the tests above");
+    assert.deepEqual(days, [
+      { day: day(STUDY_DAYS - 1), answers: 2 },
+      { day: day(3), answers: 7 },
+      { day: today, answers: answersToday },
+    ]);
+  } finally {
+    await Activity.deleteMany({ day: { $ne: today } });
+  }
 });
