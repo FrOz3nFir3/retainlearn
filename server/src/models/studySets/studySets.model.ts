@@ -4,7 +4,7 @@ import { Types } from "mongoose";
 import StudySet from "#models/studySets/studySets.mongo.ts";
 import { isDuplicateKey } from "#models/db.ts";
 import { escapeRegex } from "#utils/textNormalization.js";
-import { SEARCH_FOUND_MAX, SETS_FOUND_MAX, SUBJECTS_PER_PAGE, plainText, sameTopic, topicsOf } from "@retainlearn/core";
+import { MIN_SET_ITEMS, SEARCH_FOUND_MAX, SETS_FOUND_MAX, SUBJECTS_PER_PAGE, plainText, sameTopic, topicsOf } from "@retainlearn/core";
 import type { Difficulty, EditableSet, FoundStudySet, RecallOverrides, StepSet, StudySetContent, SubjectListing, SubjectSearch, SubjectSet, TopicCount } from "@retainlearn/core";
 
 // The sets shown in the subjects, on a subject's page, in the sitemap and in paths: every set except unlisted
@@ -15,6 +15,9 @@ export const isListed = (set: { listed?: boolean | null; listAt?: Date | null },
 
 // How many flashcards or questions a set has, in an aggregation.
 const sizeOf = (list: "flashcards" | "questions") => ({ $size: { $ifNull: [`$${list}`, []] } });
+// The sets worth a search engine's visitors (core's worthFinding), as a query: at least MIN_SET_ITEMS flashcards and
+// questions together.
+export const findableFilter = () => ({ $expr: { $gte: [{ $add: [sizeOf("flashcards"), sizeOf("questions")] }, MIN_SET_ITEMS] } });
 
 // ---------- A set's name ----------
 
@@ -200,10 +203,16 @@ export const studySetExists = async (id: string): Promise<boolean> => (await Stu
 
 // What a set's page is called (its link preview's title and description): its names, its description as kept (HTML)
 // and whether it's listed now. One read of those fields only.
-export async function setForHead(id: string): Promise<{ topic: string; subtopic: string; category: string; description: string; listed: boolean } | null> {
-  const set = await StudySet.findById(id, { category: 1, topic: 1, subtopic: 1, description: 1, listed: 1, listAt: 1 }).lean<StoredSet>();
+export async function setForHead(id: string): Promise<{ topic: string; subtopic: string; category: string; description: string; listed: boolean; flashcards: number; questions: number } | null> {
+  if (!Types.ObjectId.isValid(id)) return null;
+  type Head = Pick<StoredSet, "category" | "topic" | "subtopic" | "description" | "listed" | "listAt"> & { flashcards: number; questions: number };
+  const [set] = await StudySet.aggregate<Head>([
+    { $match: { _id: new Types.ObjectId(id) } },
+    { $project: { category: 1, topic: 1, subtopic: 1, description: 1, listed: 1, listAt: 1, flashcards: sizeOf("flashcards"), questions: sizeOf("questions") } },
+  ]);
   if (!set) return null;
-  return { topic: set.topic ?? "", subtopic: set.subtopic ?? "", category: set.category, description: set.description ?? "", listed: isListed(set) };
+  const { flashcards, questions } = set;
+  return { topic: set.topic ?? "", subtopic: set.subtopic ?? "", category: set.category, description: set.description ?? "", listed: isListed(set), flashcards, questions };
 }
 
 // Study sets with their counts, as the timetable and the campus's subjects take them: the listed ones in some

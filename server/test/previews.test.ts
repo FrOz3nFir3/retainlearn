@@ -16,16 +16,22 @@ const science = new ObjectId("000000000000000000000f02");
 const openPath = new ObjectId("000000000000000000000f03");
 const secretPath = new ObjectId("000000000000000000000f04");
 const newPath = new ObjectId("000000000000000000000f05");
+const listedSet = new ObjectId("000000000000000000000f06");
+const thinSet = new ObjectId("000000000000000000000f07");
 
 let t: Awaited<ReturnType<typeof startApi>>;
 before(async () => {
   t = await startApi();
+  // Five flashcards each, but the thin one's: fewer and a set stays out of search (and has no preview).
+  const five = [1, 2, 3, 4, 5].map((n) => ({ _id: new ObjectId(), question: `<p>Q${n}?</p>`, answer: `<p>A${n}.</p>` }));
   const set = (_id: ObjectId, category: string, topic: string, subtopic: string, more: object = {}) => ({
-    _id, category, topic, subtopic, description: "", author: ids.author, contentAt: new Date(), reviewers: [ids.author], flashcards: [], questions: [], ...more,
+    _id, category, topic, subtopic, description: "", author: ids.author, contentAt: new Date(), reviewers: [ids.author], flashcards: five, questions: [], ...more,
   });
   await StudySet.collection.insertMany([
     set(unlisted, "Programming", "JavaScript", "Not listed yet", { listed: false, listAt: new Date("2099-01-01") }),
     set(science, "Computer Science", "Graphs", "Shortest paths", { description: "<p>Dijkstra &amp; friends</p>" }),
+    set(listedSet, "Programming", "JavaScript", "Closures", { description: "Functions that remember." }),
+    set(thinSet, "Astronomy", "Planets", "Rocky ones", { flashcards: five.slice(0, 2), questions: [] }),
   ]);
   const step = (id: string) => ({ id, setId: String(ids.js), flashcardIds: null, title: "" });
   await Path.collection.insertMany([
@@ -46,12 +52,17 @@ const read = async (path: string): Promise<Preview> => {
 };
 
 test("a listed set's preview is its page's title and description, kept by caches for an hour", async () => {
-  const res = await preview(`/study-sets/${ids.js}`);
+  const res = await preview(`/study-sets/${listedSet}`);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("cache-control"), "public, max-age=3600");
-  const head = setHead({ topic: "JavaScript", subtopic: "Fundamentals", category: "Programming", description: "Variables, scope and the event loop.", listed: true });
+  const head = setHead({ topic: "JavaScript", subtopic: "Closures", category: "Programming", description: "Functions that remember.", listed: true, flashcards: 5, questions: 0 });
   assert.deepEqual(await res.json(), { title: tabTitle(head.title), description: head.description });
-  assert.deepEqual(await read(`/study-sets/${ids.js}/`), await read(`/study-sets/${ids.js}`));
+  assert.deepEqual(await read(`/study-sets/${listedSet}/`), await read(`/study-sets/${listedSet}`));
+});
+
+test("a set with fewer than five flashcards and questions, and a subject with only such sets, have no preview", async () => {
+  assert.equal((await preview(`/study-sets/${thinSet}`)).status, 404);
+  assert.equal((await preview("/subjects/Astronomy")).status, 404);
 });
 
 test("a set's HTML description comes as plain text; a set not listed yet has no preview", async () => {
@@ -60,7 +71,7 @@ test("a set's HTML description comes as plain text; a set not listed yet has no 
 });
 
 test("a subject's preview counts its listed sets, with its name read from the link", async () => {
-  const head = subjectHead({ name: "Computer Science", sets: 1, flashcards: 0, questions: 0 });
+  const head = subjectHead({ name: "Computer Science", sets: 1, flashcards: 5, questions: 0, findable: 1 });
   assert.deepEqual(await read("/subjects/Computer%20Science"), { title: tabTitle(head.title), description: head.description });
   assert.equal((await preview("/subjects/Underwater%20Basketry")).status, 404);
   assert.equal((await preview("/subjects/%E0%A4%A")).status, 404);

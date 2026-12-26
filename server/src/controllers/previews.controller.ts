@@ -3,9 +3,10 @@
 // into the page). The same wording as the pages themselves (core's pageHeads). Kept by caches for an hour: a renamed
 // set's preview catches up within it. 404 for any other page, an unknown one, a private path, or a set or path not
 // listed yet: a new account's waits a while before it is (against spam), and till then its link shows the site's own
-// preview, not its title under the site's name.
+// preview, not its title under the site's name. Likewise a set too thin to be found (core's worthFinding), and a
+// subject with no set that isn't.
 import type { Request, Response } from "express";
-import { PreviewQuery, SubjectName, pathHead, plainText, setHead, subjectHead, tabTitle } from "@retainlearn/core";
+import { PreviewQuery, SubjectName, pathHead, plainText, setHead, subjectHead, tabTitle, worthFinding } from "@retainlearn/core";
 import type { PageHead, Preview } from "@retainlearn/core";
 import { inputOf } from "#middleware/validate.ts";
 import { setForHead, subjectSets } from "#models/studySets/studySets.model.ts";
@@ -39,7 +40,7 @@ async function headOf(path: string): Promise<PageHead | null> {
     const sets = name ? await subjectSets(name) : [];
     if (!name || sets.length === 0) return null;
     const sum = (pick: (s: (typeof sets)[number]) => number) => sets.reduce((n, s) => n + pick(s), 0);
-    return subjectHead({ name, sets: sets.length, flashcards: sum((s) => s.flashcards), questions: sum((s) => s.questions) });
+    return subjectHead({ name, sets: sets.length, flashcards: sum((s) => s.flashcards), questions: sum((s) => s.questions), findable: sets.filter(worthFinding).length });
   }
   const route = PATH.exec(path);
   if (route) {

@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { largestFirst, sameTopic, setTitle, studiesTopic, subjectHead, topicsOf } from "@retainlearn/core";
+import { largestFirst, sameTopic, setTitle, studiesTopic, subjectHead, topicsOf, worthFinding } from "@retainlearn/core";
 import type { CampusSubject, ReportCard, Subject as SubjectData } from "@retainlearn/core";
 import { useSession } from "#app/session.ts";
 import { Bar } from "#components/ui/Bar.tsx";
@@ -280,7 +280,7 @@ function SubjectView({ subject, card, onCampus, signedIn, overWorld, in3d, path 
   };
 
   const counts = `${plural(subject.sets.length, "study set")}, ${plural(stats.flashcards, "flashcard")}, ${plural(stats.questions, "question")}`;
-  const head = subjectHead({ name: subject.name, sets: subject.sets.length, flashcards: stats.flashcards, questions: stats.questions });
+  const head = subjectHead({ name: subject.name, sets: subject.sets.length, flashcards: stats.flashcards, questions: stats.questions, findable: subject.sets.filter(worthFinding).length });
   return (
     <Page
       title={subject.name}

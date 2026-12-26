@@ -36,6 +36,8 @@ const categories = async () => (await (await t.api("/api/subjects?page=1")).json
 const setsIn = async (category) => (await (await t.api(`/api/subjects/${category}`)).json()).sets.length;
 const sitemap = async () => (await t.api("/api/sitemap.xml")).text();
 const overview = async (id) => (await t.api(`/api/study-sets/${id}`)).json();
+// Five flashcards, so the sitemap would name the set if it's listed (it leaves out sets with fewer).
+const fill = (id) => StudySet.updateOne({ _id: id }, { $set: { flashcards: [1, 2, 3, 4, 5].map((n) => ({ question: `<p>Q${n}?</p>`, answer: `<p>A${n}.</p>` })) } });
 const reportSet = (id, who, body) => t.api(`/api/study-sets/${id}/report`, { method: "POST", headers: who, body: JSON.stringify(body) });
 
 let freshSetId;
@@ -46,6 +48,7 @@ test("a new account's set starts unlisted: not in the lists or the sitemap, and 
   freshSetId = (await res.json())._id;
   const created = await StudySet.findById(freshSetId).lean();
   assert.equal(created.listed, false);
+  await fill(freshSetId);
   const days = (new Date(created.listAt) - Date.now()) / (24 * 60 * 60 * 1000);
   assert.ok(days > TRUST.NEW_ACCOUNT_DAYS - 1 && days <= TRUST.NEW_ACCOUNT_DAYS, `listed in ${days} days`);
 
@@ -64,6 +67,7 @@ test("an established account's set is listed at once", async () => {
   assert.equal(res.status, 201);
   const created = await res.json();
   assert.ok((await categories()).includes("Physics"));
+  await fill(created._id);
   assert.ok((await sitemap()).includes(created._id));
   assert.equal((await overview(created._id)).listed, true);
   assert.equal((await overview(ids.js)).listed, true, "sets from before the field existed count as listed");
