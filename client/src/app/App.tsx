@@ -7,11 +7,11 @@ import type { ClassMode } from "@retainlearn/core";
 import { SiteFooter } from "#components/layout/SiteFooter.tsx";
 import { CrashScreen } from "#components/layout/CrashScreen.tsx";
 import { useSession, useSessionCheck } from "#app/session.ts";
+import { isFullScreen } from "#app/screens.ts";
 import { TabBar } from "#components/layout/TabBar.tsx";
 import { TopBar } from "#components/layout/TopBar.tsx";
 import { Toasts } from "#components/ui/Toast.tsx";
 import { WorldHost } from "#features/campus/WorldHost.tsx";
-import { isClassPath } from "#features/classes/modes.ts";
 // Each screen's skeleton, loaded with the app, so a screen shows it the moment it's opened, before its own code
 // arrives.
 import { CampusSkeleton } from "#features/campus/CampusSkeleton.tsx";
@@ -86,12 +86,14 @@ const canonicalOf = (pathname: string): string => `${SITE}${pathname.replace(/\/
 const RootLayout = () => {
   useSessionCheck();
   const { pathname } = useLocation();
-  // A class, a match, the daily penalties and training, and signing in or up, take the whole screen: no bars.
-  const inClass = isClassPath(pathname) || pathname.startsWith("/stadium/") || pathname === "/sign-in" || pathname === "/sign-up";
+  // A class, a match, the daily penalties and training, and signing in or up, take the whole screen (no bars), and
+  // stay out of search results (app/screens.ts).
+  const inClass = isFullScreen(pathname);
   return (
   <CrashScreen>
     <Helmet>
       <link rel="canonical" href={canonicalOf(pathname)} />
+      {inClass && <meta name="robots" content="noindex" />}
     </Helmet>
     <div className={`bg-chalk min-h-dvh flex flex-col ${inClass ? "" : "max-md:pb-[calc(3.75rem+max(0.25rem,env(safe-area-inset-bottom,0px)))]"}`}>
       {!inClass && <TopBar />}

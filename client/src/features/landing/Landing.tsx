@@ -1,10 +1,10 @@
 // The home page for a visitor (/ signed out; with what the old home page did well): the promise beside a class
 // happening (ClassDemo), a class to try with no account (the most-written subject's first set, as a guest: kept on the
-// device till they sign in), free and open source said up front, what it looks like (Screens: the campus, a class and
-// a match), today's numbers from the subjects, how it works (HowItWorks: the loop, step by step), what else you get,
-// and one closing call. A round is built to about 16 recall points, about four minutes, and its quiz a minute more: so
-// a 5-minute class. Loaded with the app (most visitors land here), so it needs no skeleton of its own: its two live
-// parts have a placeholder (today's numbers) and a way on meanwhile (Browse subjects).
+// device till they sign in), free and open source said up front, what it looks like (Screens: the campus and a match),
+// how it works (HowItWorks: the loop, step by step), what else you get, and one closing call. No live counts of
+// subjects or cards: small numbers say little to a visitor. A round is built to about 16 recall points, about four
+// minutes, and its quiz a minute more: so a 5-minute class. Loaded with the app (most visitors land here), so it needs
+// no skeleton of its own: its live part, the class to try, has a way on meanwhile (Browse subjects).
 import { useEffect, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,13 +12,11 @@ import { Helmet } from "@dr.pogodin/react-helmet";
 import { buttonClass } from "#components/ui/Button.tsx";
 import { Icon } from "#components/ui/Icon.tsx";
 import type { IconName } from "#components/ui/Icon.tsx";
-import { SkeletonText } from "#components/ui/Skeleton.tsx";
 import { setPath } from "#features/classes/modes.ts";
 import { useGetSubjectQuery, useGetSubjectsQuery } from "#features/subjects/subjectsApi.ts";
 import { useGetPathsQuery } from "#features/paths/pathsApi.ts";
 import { pathPath } from "#features/paths/pathView.ts";
 import { cx } from "#utils/cx.ts";
-import { plural } from "#utils/format.ts";
 import { ClassDemo } from "./ClassDemo.tsx";
 import { HowItWorks } from "./HowItWorks.tsx";
 
@@ -34,11 +32,11 @@ function useTrial() {
   const subject = useGetSubjectQuery(top?.name ?? "", { skip: !top || top.flashcards === 0 });
   const set = subject.data?.sets.find((s) => s.flashcards > 0);
   const pending = subjects.isLoading || (!!top && top.flashcards > 0 && !subject.data && !subject.isError);
-  return { top, total: subjects.data?.total ?? null, set, loading: subjects.isLoading, pending };
+  return { set, pending };
 }
 
 export default function Landing() {
-  const { top, total, set, loading, pending } = useTrial();
+  const { set, pending } = useTrial();
   const trial = set ? `${setPath(set._id)}/review` : "/subjects";
   // A click on Try before the class is known (the first second or two on a slow connection) waits for it, rather than
   // opening the list of subjects (dimmed meanwhile, as the app's lists are while they fetch); it goes there only if
@@ -88,23 +86,6 @@ export default function Landing() {
 
       <Screens />
 
-      <div className="border-y border-ink/6 bg-surface">
-        <div className="mx-auto max-w-6xl px-4 py-5 text-center text-[15px] text-ink/70 sm:px-6">
-          {top && total != null ? (
-            <p className="text-pretty">
-              Today on RetainLearn: <strong className="font-semibold text-ink">{plural(total, "subject")}</strong>, written by the people who use them. {top.name} alone has{" "}
-              <strong className="font-semibold text-ink">{plural(top.flashcards, "flashcard")}</strong> and <strong className="font-semibold text-ink">{plural(top.questions, "quiz question")}</strong>.
-            </p>
-          ) : loading ? (
-            <p>
-              <SkeletonText className="mx-auto w-full max-w-xl" />
-            </p>
-          ) : (
-            <p>Flashcards and quizzes written by the people who use them, in every subject.</p>
-          )}
-        </div>
-      </div>
-
       <HowItWorks />
 
       <WhatElse />
@@ -131,12 +112,12 @@ export default function Landing() {
   );
 }
 
-// What it looks like, right under the hero: three screenshots of the real thing, taken on a local test account
-// (public/images/*-{640,960,1280}.webp; nothing from live data), each with its heading and a line. Narrow: stacked;
+// What it looks like, right under the hero: two screenshots of the real thing, the campus and a match (a class is the
+// hero's demo), taken on a local test account (public/images/*-{640,960,1280}.webp; nothing from live data; to take
+// them again after the screens change: e2e/retake-screens.mjs), each with its heading and a line. Narrow: stacked;
 // wider: each picture beside its words; widest: side by side (a container query, guide: css-layout). sizes says how
 // wide each shows at those three layouts, so the smallest picture that covers it is fetched. Below the first screen,
-// so lazy and with no fetchpriority, and their size known so nothing moves when they arrive (guide:
-// optimize-image-priority).
+// so lazy and with no fetchpriority, and their size known so nothing moves when they arrive (guide: performance).
 const SCREENS: { title: string; body: string; image: string; alt: string }[] = [
   {
     title: "Your campus",
@@ -145,28 +126,22 @@ const SCREENS: { title: string; body: string; image: string; alt: string }[] = [
     alt: "A campus at night: six subject buildings with lit windows around a clock tower, and History under a rain cloud.",
   },
   {
-    title: "A class",
-    body: "Recall first, then reveal and tick what you knew. Things you've seen before come back other ways too: fill the gap, match the pairs, true or false.",
-    image: "class-sky",
-    alt: "A class on why the sky is blue: two of its three points revealed, the first ticked as known, and the buttons Didn't know and Knew it.",
-  },
-  {
     title: "A match",
     body: "Right answers become player cards you play in the stadium, against bots. Each day there are penalties too: the same five questions for everyone, and a table of scores.",
     image: "match-sky",
-    alt: "A match in a 3D stadium: you answered Blue light, the bot picked a wrong answer, and your player scored.",
+    alt: "A match in a 3D stadium: your card asks which scatters more in the air, blue light or red, the bot answers, and beside the pitch it says why it is blue light.",
   },
 ];
-const SCREEN_SIZES = "(min-width: 72rem) 22rem, (min-width: 67rem) calc((100vw - 7rem) / 3), (min-width: 45rem) calc((100vw - 5rem) * 0.6), calc(100vw - 2rem)";
+const SCREEN_SIZES = "(min-width: 72rem) 33.5rem, (min-width: 67rem) calc((100vw - 5rem) / 2), (min-width: 45rem) calc((100vw - 5rem) * 0.6), calc(100vw - 2rem)";
 
 function Screens() {
   return (
-    <section aria-labelledby="screens-heading" className="mx-auto max-w-6xl px-4 pb-14 sm:px-6 md:pb-20">
+    <section aria-labelledby="screens-heading" className="mx-auto max-w-6xl px-4 sm:px-6">
       <h2 id="screens-heading" className="sr-only">
         What it looks like
       </h2>
       <div className="@container">
-        <div className="grid gap-10 @5xl:grid-cols-3 @5xl:gap-8">
+        <div className="grid gap-10 @5xl:grid-cols-2 @5xl:gap-8">
           {SCREENS.map((screen) => (
             <figure key={screen.image} className="grid content-start items-center gap-4 @2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @2xl:gap-8 @5xl:grid-cols-1 @5xl:gap-4">
               <img

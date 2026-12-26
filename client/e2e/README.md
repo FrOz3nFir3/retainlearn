@@ -139,10 +139,16 @@ After `setup-stadium.mjs` and `setup-campus.mjs Programming`:
   find one (2D, 3D, and the 3D lobby).
 - `campus-3d-moves.mjs` (WebGL): the match period's walk, a tap behind a page, a double-click in, a missing page.
 
+The home page's pictures, on a fresh seed with the API and the dev server:
+
+- `retake-screens.mjs` (WebGL): the campus and match screenshots under the home page's hero, taken again when those
+  screens change (`public/images/campus-night-*` and `match-sky-*`, from sets it makes up). The frames it took are in
+  `shots/retake-*.png`: look at them before committing the pictures.
+
 With a build:
 
-- `loop-check.mjs` (WebGL, `vite preview`, after `setup-stadium.mjs`): no reload loop on the 3D pages, and the flat
-  pitch when three.js won't load.
+- `loop-check.mjs` (WebGL, `vite preview`, after `setup-stadium.mjs`): no reload loop on the 3D pages, the flat
+  pitch when three.js won't load, and the home page when its player card's file won't.
 - `campus3d-build.mjs` (WebGL, served by the API): the live site's headers: no CSP violations, three.js only on the campus.
 - `chunk-cycles.mjs [assets folder]`: no built chunks importing each other.
 

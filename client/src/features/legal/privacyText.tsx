@@ -1,8 +1,8 @@
-// The Privacy Policy's text (last updated December 10, 2026: what the browser keeps, and the visit counts). Its page is
-// Legal.tsx.
+// The Privacy Policy's text (last updated December 26, 2026: what your public profile shows, and that search engines
+// may list it and the study sets you make). Its page is Legal.tsx.
 import type { LegalSection } from "./LegalSkeleton.tsx";
 
-export const PRIVACY_UPDATED = "December 10, 2026";
+export const PRIVACY_UPDATED = "December 26, 2026";
 
 export const PRIVACY: LegalSection[] = [
   {
@@ -36,7 +36,7 @@ export const PRIVACY: LegalSection[] = [
       <ul>
         <li>To create and authenticate your account.</li>
         <li>To provide the core service — saving your decks, computing spaced repetition schedules, and showing your progress.</li>
-        <li>To display public profile information (username, public decks, public stats) only where you have made it public.</li>
+        <li>To show your public profile: every account has a page with your name and username, the study sets you've made and their subjects, and the days you studied if you choose to show them. The study sets and skill paths you make, and the changes you make to other people's, show your username too. Anyone can see these pages, and search engines such as Google may list them. Your email address is never shown, and you can change your name and username, or stop showing the days you studied, under Your profile at any time.</li>
         <li>To protect the service against abuse, brute-force login attempts, and DDoS via rate limiting and Cloudflare.</li>
       </ul>
       <p>

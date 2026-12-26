@@ -87,17 +87,37 @@ try {
     // The science by name, and how far apart what you knew comes back.
     check((await page.locator("main").innerText()).includes("That's active recall and spaced repetition."), "the hero names active recall and spaced repetition");
     check((await page.locator('section[aria-labelledby="how-heading"]').innerText()).includes("the next day; what you knew, three days later, then a week"), "How it works says how far apart things come back");
+    // The card a right answer wins is the stadium's own (PlayerCard), not a drawing of it: it follows the real one, and
+    // plays as the app makes that question play: a Winger (an easy question, short to read: 1 energy), as in the match
+    // screenshot above it. It loads just after the page.
+    const card = page.locator('section[aria-labelledby="how-heading"] article[aria-label^="Winger card: Which scatters more in the air"]');
+    await card.waitFor({ timeout: 10000 }).catch(() => {});
+    check((await card.count()) === 1, "How it works shows the stadium's own player card, for the sky question");
+    // No live numbers on the page: small ones say little, and they go stale in a screenshot.
+    check(!(await page.locator("main").innerText()).includes("Today on RetainLearn"), "no line of today's numbers");
+    // The app's own screens stay out of search results, a class (Try's) and signing in; the home page doesn't.
+    const robots = () => page.evaluate(() => [...document.head.querySelectorAll('meta[name="robots"]')].map((m) => m.content).join(","));
+    check((await robots()) === "", "the home page can be found");
+    const tryLink = page.getByRole("link", { name: "Try a 5-minute class" }).first();
+    await page.waitForFunction(() => document.querySelector('a[href$="/review"]'), null, { timeout: 10000 }).catch(() => {});
+    for (const path of [await tryLink.getAttribute("href"), "/sign-in"]) {
+      await page.goto(`${BASE}${path}`);
+      await page.waitForFunction(() => document.head.querySelector('meta[name="robots"]'), null, { timeout: 10000 }).catch(() => {});
+      check((await robots()) === "noindex", `${path}: kept out of search results (${await robots()})`);
+    }
     await page.close();
   }
 
-  // Under the hero, what it looks like: the campus, a class and a match, each a real screenshot with its heading and
-  // what it shows; further down, six more things you get; the closing is just its words and its button now.
+  // Under the hero, what it looks like: the campus and a match, each a real screenshot with its heading and what it
+  // shows (a class is the hero's demo, so it has no picture); further down, six more things you get; the closing is just
+  // its words and its button now.
   for (const w of [1280, 360]) {
     const page = await browser.newPage({ viewport: { width: w, height: 900 } });
     const errors = collectErrors(page);
     await page.goto(`${BASE}/`);
     await page.getByRole("region", { name: "A class, step by step" }).waitFor({ timeout: 20000 });
-    for (const name of ["Your campus", "A class", "A match"]) {
+    check((await page.locator("figure").count()) === 2, `${w}px: two pictures in the band`);
+    for (const name of ["Your campus", "A match"]) {
       const figure = page.locator("figure", { has: page.getByRole("heading", { name, exact: true }) });
       if ((await figure.count()) !== 1) {
         check(false, `${w}px: "${name}" is there, with its picture`);
@@ -124,10 +144,10 @@ try {
     await page.close();
   }
 
-  // The campus picture: the smallest that covers its box's pixels. A desktop at 1x the 640 one (three side by side,
-  // it shows at about 350px); a tablet at 1.5x (beside its words, about 490px) and a phone at 2x the 960 one; a phone at
-  // 3x the 1280 one.
-  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [900, 1200, 1.5, 960], [390, 844, 2, 960], [390, 844, 3, 1280]]) {
+  // The campus picture: the smallest that covers its box's pixels. A desktop at 1x the 640 one (two side by side, it
+  // shows at about 540px) and at 2x the 1280 one; a tablet at 1.5x (beside its words, about 490px) and a phone at 2x the
+  // 960 one; a phone at 3x the 1280 one.
+  for (const [w, h, dpr, want] of [[1280, 900, 1, 640], [1280, 900, 2, 1280], [900, 1200, 1.5, 960], [390, 844, 2, 960], [390, 844, 3, 1280]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr });
     const errors = collectErrors(page);
     const asked = [];

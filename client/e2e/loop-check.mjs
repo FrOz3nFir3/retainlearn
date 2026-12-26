@@ -1,6 +1,7 @@
 // The reload loop #80 shipped (2026-11-30), against a production build: a guest's penalties and Lee's 3D campus, the
 // stadium and a match, with WebGL: page loads counted over 15 s each (1 is right), console errors, and whether a 3D
-// canvas drew; then, with the three.js chunk refused, one reload at most and the flat pitch.
+// canvas drew; then, with the three.js chunk refused, one reload at most and the flat pitch; and the home page with
+// its player card's file refused stays up.
 // Needs: a seed, then setup-stadium.mjs (questions enough for the penalties and a match); the API; a build in
 // `vite preview` (built with VITE_API_URL for the local API: see README.md). WebGL.
 // Run from client/: node e2e/loop-check.mjs
@@ -34,6 +35,27 @@ await guest.close();
   await page.waitForTimeout(12000);
   const flat = (await page.getByRole("button", { name: "Take the first penalty" }).count()) === 1 && (await page.locator("canvas").count()) === 0;
   check(loads <= 2 && flat, `three.js refused: loads ${loads} (at most 2), the flat pitch: ${flat}`);
+  await context.close();
+}
+
+// The home page's player card (How it works) whose file won't load: the page stays, the card's space kept; never the
+// crash screen. The app's reload handler is held off (as within a minute of its last reload), and Vite's preload error
+// is cancelled the way that handler cancels it, so if a build ever let the error reach it, the import would come back
+// empty: the fallback has to survive that too.
+{
+  const context = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+  await context.route(/\/assets\/PlayerCard-[^/]+\.js$/, (route) => route.abort());
+  await context.addInitScript(() => {
+    sessionStorage.setItem("retainlearn:reloaded-for-update", String(Date.now()));
+    window.addEventListener("vite:preloadError", (event) => event.preventDefault());
+  });
+  const page = await context.newPage();
+  const errors = collectErrors(page, { ignore: /PlayerCard|Failed to fetch dynamically imported module|ERR_FAILED/ });
+  await page.goto(`${BASE}/`);
+  await page.waitForTimeout(6000);
+  const crashed = (await page.getByRole("heading", { name: "Something went wrong" }).count()) > 0;
+  const how = (await page.getByRole("heading", { name: "How it works" }).count()) === 1;
+  check(!crashed && how && errors.length === 0, `the home page with its player card refused: no crash screen (${!crashed}), How it works there (${how}), errors ${JSON.stringify(errors.slice(0, 2))}`);
   await context.close();
 }
 

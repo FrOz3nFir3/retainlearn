@@ -154,7 +154,7 @@ function ClassroomView({ set, progress, when, signedIn, view: picked, onView, ov
   const hrefOf = (action: NextStep["action"]) => (isClassStep(action) ? stepPath(set._id, action) : stadiumHref({ subject: set.category, topic: stadium?.topic ?? set.topic, set: action.stadium.set ? set._id : null }));
   const upNextButton = next && upNextView(next, rounds, view, hrefOf(next.action));
 
-  const head = setHead({ topic: set.topic, subtopic: set.subtopic, category: set.category, description: textOf(set.description), listed: set.listed });
+  const head = setHead({ topic: set.topic, subtopic: set.subtopic, category: set.category, description: textOf(set.description), listed: set.listed, flashcards: set.flashcards.length, questions: set.questions.length });
   return (
     <Page
       title={set.subtopic}
