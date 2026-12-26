@@ -2,11 +2,15 @@
 // piece of the screen where it happens. They follow the hero's flashcard (ClassDemo): a point of it recalled and
 // marked, the player card its quiz question wins, and the next day's timetable bringing back the point that was
 // missed. A dashed line then runs back to the first step: what you miss is tomorrow's class. The pieces are pictures,
-// hidden from screen readers (the steps' words say it all), in the kit's colours, so they follow the theme. The steps
-// sit side by side once their own box is wide enough (a container query, guide: form-factor-adaptation).
+// hidden from screen readers (the steps' words say it all), in the kit's colours, so they follow the theme; the player
+// card is the stadium's own (PlayerCard), so it never drifts from the real one. The steps sit side by side once their
+// own box is wide enough (a container query, guide: form-factor-adaptation).
+import { Suspense, lazy } from "react";
 import type { ReactNode } from "react";
+import { costOf, powerOf } from "@retainlearn/core";
 import { Icon } from "#components/ui/Icon.tsx";
 import type { IconName } from "#components/ui/Icon.tsx";
+import type { PlayerCardFace } from "#features/stadium/PlayerCard.tsx";
 import { cx } from "#utils/cx.ts";
 
 const STEPS: { title: string; body: string; picture: ReactNode }[] = [
@@ -101,30 +105,30 @@ function MarkPicture() {
   );
 }
 
-// Step 2: the player card a right answer wins, drawn like the stadium's (PlayerCard: its band, topic, question, goal
-// worth and level pips), as a quiz shows it.
+// Step 2: the player card the hero's quiz question wins, as a quiz gives it: new, at level 1, its cost (and so the role
+// it plays and what a goal from it is worth) worked out as the app works out any question's (core's costOf), from the
+// hero's question and answers: an easy one, quick to read, so a Winger, as in the match screenshot above.
+const SKY_QUIZ = { question: "Which scatters more in the air, blue light or red?", answer: "Blue light", wrongAnswers: ["Red light", "Both the same"] };
+const SKY_COST = costOf(SKY_QUIZ);
+const SKY_CARD: PlayerCardFace = { cost: SKY_COST, level: 1, power: powerOf(SKY_COST, 1), fading: false, topic: "Science", question: SKY_QUIZ.question };
+// The card's file brings its "Your card" dialog and rich text too (7 KB the first visit doesn't need), so it loads just
+// after the page: below the fold, in a box the card's size meanwhile (PlayerCard's "card" size), so nothing moves.
+// If it can't load, the box stays: a picture missing shouldn't take the page down.
+const CardSpace = () => <div className="h-36 w-28 rounded-2xl bg-surface ring-1 ring-ink/8 sm:h-40 sm:w-32" />;
+const PlayerCard = lazy(() =>
+  import("#features/stadium/PlayerCard.tsx").then(
+    (m) => ({ default: m.PlayerCard }),
+    () => ({ default: CardSpace }),
+  ),
+);
+
 function CardPicture() {
   return (
     <div className="flex items-center gap-4">
-      <div className="flex min-h-40 w-30 shrink-0 -rotate-3 flex-col overflow-hidden rounded-2xl border-2 border-brand bg-surface shadow-[0_10px_24px_-12px_rgb(30_27_75/0.5)]">
-        <span className="flex items-center gap-1.5 bg-brand px-1.5 py-1 text-white">
-          <span className="grid size-4.5 shrink-0 place-items-center rounded-full bg-white text-[0.625rem] font-extrabold text-brand-ink">3</span>
-          <span className="text-[0.6875rem] font-bold">Captain</span>
-        </span>
-        <span className="flex flex-1 flex-col px-2 pt-1 pb-1.5">
-          <span className="text-[0.625rem] font-semibold text-brand-ink">Science</span>
-          <span className="mt-0.5 text-[0.6875rem] leading-snug text-ink/85">Which scatters more in the air, blue light or red?</span>
-          <span className="mt-auto flex items-center justify-between pt-1">
-            <span className="flex items-center gap-0.5 text-[0.6875rem] font-bold text-bell-ink">
-              <Icon name="ball" className="size-3.5" />6
-            </span>
-            <span className="flex gap-0.5">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <span key={i} className={cx("size-1.5 rounded-full", i < 1 ? "bg-brand" : "bg-ink/15")} />
-              ))}
-            </span>
-          </span>
-        </span>
+      <div className="-rotate-3">
+        <Suspense fallback={<CardSpace />}>
+          <PlayerCard card={SKY_CARD} />
+        </Suspense>
       </div>
       <div>
         <p className="font-display text-lg font-semibold text-mint-ink">New card!</p>
